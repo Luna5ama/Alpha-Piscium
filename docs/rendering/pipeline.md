@@ -24,3 +24,12 @@ is disabled.
 
 See [compute pass registration](../development/generators.md#add-a-compute-pass-controlled-by-a-setting) for source
 ownership and the generation command.
+
+## Whole-renderer GPU measurements, November 2026
+
+The default path omits two unused shadow-depth mip chains, reuses setup-time material flags in shadow
+geometry, bounds initial GI screen traversal by the nearest eligible voxel hit, and dispatches deferred
+visibility in groups of 64. On the RTX 3080 Ti, the measured shader-pack interval fell from 11.247 to
+10.869 ms in the 720p night scene and from 17.265 to 16.831 ms in the 1080p Basilica. The
+[experiment record](../experiments/2026-11-28-whole-renderer.md) gives the timer boundaries, normal and
+moving-image comparisons, rejected layouts and exact package identities.

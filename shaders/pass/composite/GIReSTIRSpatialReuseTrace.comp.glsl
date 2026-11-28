@@ -2,7 +2,7 @@
 #pragma optionNV(unroll none)
 #include "/Base.glsl"
 
-layout(local_size_x = 128) in;
+layout(local_size_x = 64) in;
 const vec2 workGroupsRender = vec2(1.0, 1.0);
 
 layout(rgba16f) uniform restrict writeonly image2D uimg_rgba16f;

@@ -53,7 +53,7 @@ vec3 gi_screenSurface(ivec2 pixel, float z) {
 }
 
 // Hi-Z bounds select cells. The pixel's depth and geometric plane decide the hit.
-int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage,
+int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float winningEnd,
                    out float hitT, out ivec2 hitPixel) {
     hitT = GI_RAY_END;
     hitPixel = ivec2(-1);
@@ -92,6 +92,17 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage,
                     return GI_SCREEN_CLEAR;
                 }
             }
+        }
+    }
+    float maxU = 1.0;
+    if (winningEnd < span.y && winningEnd >= span.x) {
+        vec2 z = fma(vec2(winningEnd, span.y), vec2(d.z), vec2(p.z));
+        float pixelLength = max(abs(delta.x), abs(delta.y));
+        if (pixelLength > 4.0 && z.x < -nearPlane && z.y < -nearPlane) {
+            // Perspective maps the ray fraction to projected distance by zEnd / zAtLimit.
+            // Keep three extra pixels for the cell footprint and rounded raster endpoints.
+            float fraction = (winningEnd - span.x) / (span.y - span.x);
+            maxU = min(1.0, fraction * (z.y / z.x) + 3.0 / pixelLength + 1e-4);
         }
     }
     float u = 0.0;
@@ -139,10 +150,14 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage,
         vec2 pixelUlp = max(abs(edge), vec2(1.0)) * 1.2e-7;
         vec2 du = pixelUlp / max(abs(delta.xy), vec2(1e-30));
         u = max(uintBitsToFloat(floatBitsToUint(u) + 1u), endU + (crossU.x <= crossU.y ? du.x : du.y));
-        if (u >= 1.0) return GI_SCREEN_CLEAR;
+        if (u >= maxU) return GI_SCREEN_CLEAR;
         level = min(level + 1, maxLevel);
     }
     return GI_SCREEN_EXHAUSTED;
+}
+
+int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, out float hitT, out ivec2 hitPixel) {
+    return gi_traceScreen(p, d, segment, requireCoverage, GI_RAY_END, hitT, hitPixel);
 }
 
 #endif
