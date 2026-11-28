@@ -9,7 +9,6 @@
 #include "/techniques/voxel/Voxelization.glsl"
 #define VOXEL_FACE_TEXCOORD_MODIFIER buffer
 #include "/techniques/voxel/VoxelFaceTexcoords.glsl"
-#include "/util/HardcodedPBR.glsl"
 
 #ifdef SHADOW_PASS_VOXELIZE
 layout(std430, binding = 8) restrict readonly buffer VoxelTreeData {
@@ -76,18 +75,19 @@ void main() {
     // -------------------------------------------------------------------
     #ifdef SHADOW_PASS_VOXELIZE
     if ((gl_VertexID & 3) == 0 && materialID != MATERIAL_ID_WATER) {
-        HardcodedPBR hardcoded = hardcodedpbr_decode(materialID);
-        uint lookupMaterial = hardcoded.isKnown ? materialID : 0u;
-        uint blockModelMetadata = texelFetch(usam_pbrLUT2, ivec2(63, int(lookupMaterial)), 0).x;
+        uint safeMaterial = materialID < VOXEL_FACE_TEXCOORD_MATERIALS ? materialID : 0u;
+        uint flags = voxel_modelBounds[safeMaterial * 8u + VOXEL_SHADOW_FLAGS_OCTANT].w;
+        uint lookupMaterial = (flags & 4u) != 0u ? materialID : 0u;
+        bool fullCube = (flags & 1u) != 0u;
         // Absolute integer block position of the center of this block.
         // scenePos is camera-relative; add camera's integer + fractional parts.
         ivec3 blockWorldPos = ivec3(floor(scenePos.xyz + cameraPositionFract + at_midBlock.xyz / 64.0))
         + cameraPositionInt;
 
-        uint tint = hardcoded.tintIndex;
+        uint tint = flags >> 3u;
         // Dirt sides and untinted overlay quads must not seed the grass colour.
         bool grassTop = worldNormal.y > 0.99;
-        bool tintedGrassPart = hardcoded.isFullCube ? grassTop :
+        bool tintedGrassPart = fullCube ? grassTop :
             any(notEqual(gl_Color.rgb, gl_Color.gbr));
         if (tint != 0u && (tint != 1u || tintedGrassPart)) {
             uint face = voxel_faceIndexFromNormal(worldNormal);
@@ -111,7 +111,7 @@ void main() {
         // (assigned by last frame's VoxelAllocator begin pass)
         uint allocID = voxel_brickAllocID[brickMorton];
 
-        if (hardcoded.isFullCube || blockModelMetadata != 0u || hardcoded.emissive > 0.0) {
+        if ((flags & 2u) != 0u) {
             if (all(greaterThanEqual(brickRelCoord, ivec3(0))) &&
                     all(lessThan(brickRelCoord, ivec3(VOXEL_GRID_SIZE)))) {
 
@@ -123,7 +123,7 @@ void main() {
                     uint matIdx = voxel_materialIndex(allocID, blockMorton);
                     uint leaf = blockMorton >> 6u;
                     // Unmapped geometry contributes occupancy through placeholder material 1.
-                    uint materialData = materialID != 0u ? (materialID << 1u) | uint(hardcoded.isFullCube) : 2u;
+                    uint materialData = materialID != 0u ? (materialID << 1u) | uint(fullCube) : 2u;
                     atomicMax(voxel_materials[matIdx], materialData);
                     uint previous = voxel_tree[uint(VOXEL_TREE_OFFSET_L2) + brickMorton][leaf >> 5u];
                     if ((previous & (1u << (leaf & 31u))) == 0u) {
