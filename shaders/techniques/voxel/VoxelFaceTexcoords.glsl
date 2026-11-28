@@ -13,6 +13,8 @@
 // ---------------------------------------------------------------------------
 
 #define VOXEL_FACE_TEXCOORD_MATERIALS 16384
+// The six face alpha bounds occupy w for octants 0 through 5.
+const uint VOXEL_SHADOW_FLAGS_OCTANT = 6u;
 #define VOXEL_FACE_TEXCOORD_COUNT (VOXEL_FACE_TEXCOORD_MATERIALS * 6)
 
 #ifndef VOXEL_FACE_TEXCOORD_MODIFIER
@@ -26,6 +28,7 @@ layout(std430, binding = 3) VOXEL_FACE_TEXCOORD_MODIFIER VoxelFaceTexcoordData {
     uint voxel_faceAlpha[VOXEL_FACE_TEXCOORD_COUNT];
     // Local model boxes for each direction octant. The top two bits of x select the split quarter (zero for one box).
     // z is the directional block-model header. The first six w lanes cache the pre-shadow face alpha bits.
+    // The next w lane stores full-cube, voxel-eligible and known-material bits, then tint in bits 3 and up.
     uvec4 voxel_modelBounds[VOXEL_FACE_TEXCOORD_MATERIALS * 8];
 };
 

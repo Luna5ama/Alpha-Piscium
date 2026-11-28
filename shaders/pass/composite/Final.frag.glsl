@@ -1,7 +1,7 @@
-#include "/base/Configs.glsl"
 #include "/base/TextOptions.glsl"
 #include "/util/Dither.glsl"
 #include "/util/Rand.glsl"
+#include "/base/Configs.glsl"
 
 layout(location = 0) out vec4 rt_out;
 
