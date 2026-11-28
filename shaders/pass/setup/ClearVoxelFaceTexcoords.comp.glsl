@@ -29,6 +29,16 @@ uint packBounds(ModelBounds bounds) {
         (hi.x << 15u) | (hi.y << 20u) | (hi.z << 25u);
 }
 
+#include "/util/HardcodedPBR.glsl"
+
+uint voxel_shadowMaterialFlags(uint material) {
+    HardcodedPBR pbr = hardcodedpbr_decode(material);
+    uint mapped = pbr.isKnown ? material : 0u;
+    bool hasModel = texelFetch(usam_pbrLUT2, ivec2(63, int(mapped)), 0).x != 0u;
+    return (pbr.tintIndex << 3u) | (uint(pbr.isKnown) << 2u)
+        | (uint(pbr.isFullCube || hasModel || pbr.emissive > 0.0) << 1u) | uint(pbr.isFullCube);
+}
+
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index < VOXEL_FACE_TEXCOORD_COUNT) {
@@ -38,15 +48,16 @@ void main() {
     }
     uint material = index >> 3u;
     if (material >= VOXEL_FACE_TEXCOORD_MATERIALS) return;
+    uint flags = (index & 7u) == VOXEL_SHADOW_FLAGS_OCTANT ? voxel_shadowMaterialFlags(material) : 0u;
     if (material >= uint(textureSize(usam_pbrLUT2, 0).y)) {
-        voxel_modelBounds[index] = uvec4(0u);
+        voxel_modelBounds[index] = uvec4(0u, 0u, 0u, flags);
         return;
     }
     uint octant = index & 7u;
     uint faceMask = 42u - (octant & 1u) - ((octant & 2u) << 1u) - ((octant & 4u) << 2u);
     uint model = texelFetch(usam_pbrLUT2, ivec2(faceMask, material), 0).x;
     if (model == 0u) {
-        voxel_modelBounds[index] = uvec4(0u);
+        voxel_modelBounds[index] = uvec4(0u, 0u, 0u, flags);
         return;
     }
     bool axisAligned = (model & 0x80000000u) != 0u;
@@ -112,5 +123,5 @@ void main() {
             }
         }
     }
-    voxel_modelBounds[index] = uvec4(packedBounds, model, 0u);
+    voxel_modelBounds[index] = uvec4(packedBounds, model, flags);
 }

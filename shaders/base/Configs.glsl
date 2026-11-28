@@ -1,11 +1,10 @@
 const float ambientOcclusionLevel = 0.0;
 const float shadowDistanceRenderMul = 1.0;
 const float shadowIntervalSize = 0.0;
+#ifdef SETTING_DEBUG_RTWSM
 const bool generateShadowMipmap = true;
+#endif
 const bool shadowHardwareFiltering = true;
-const bool shadowtexMipmap = true;
-const bool shadowtex0Mipmap = true;
-const bool shadowtex1Mipmap = true;
 
 /*
 const int colortex0Format = RGBA16F; // Main 1
