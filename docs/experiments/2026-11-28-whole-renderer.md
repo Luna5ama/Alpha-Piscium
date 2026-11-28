@@ -93,6 +93,23 @@ An additional full-density run bound the captured cache indirection, both reserv
 
 The package compiler linked C20, C21, C29 and C30 with spatial reuse enabled and disabled. Switching the option preserves the C20/C21 token streams, switches C29 and disables the C30 registration. A fresh complete game timing group with spatial reuse off and an enclosing render timer for the selected tree remain outstanding. Initial tracing remains the largest individually measured GI stage after the changes.
 
+## Stock ReSTIR chain with spatial reuse on and off
+
+The second standalone experiment ran the released C20, C21, C23, C25, C29 and C30 shaders at 1920×1080 on the captured non-cube input described above. Seven spatial proposals produced roughly 863,000 deferred rays per frame. With spatial reuse off, the package registered C20, C21, C23 and C29. Each arm cleared the transient state and ran four consecutive frames. The timings below use the last three. Two OpenGL timestamps enclose the first dispatch through the last dispatch and its memory barrier. Geometry, cache production, denoising, presentation, state reset and readback lie outside this interval.
+
+| Spatial reuse | First frame | Baseline, ms | Selected, ms | Savings in adjacent pairs, ms |
+|---|---:|---:|---:|---|
+| On | 106 | 10.022 | 9.601 | 0.412, 0.357, 0.506, 0.430 |
+| On | 196 | 11.033 | 10.668 | 0.385, 0.402, 0.361, 0.337 |
+| Off | 106 | 7.631 | 7.414 | 0.221, 0.208, 0.212, 0.233 |
+| Off | 196 | 8.552 | 8.395 | 0.151, 0.157, 0.164, 0.161 |
+
+Across two independently launched contexts and four starting frames, all eight comparisons matched on packed diffuse and specular light, visibility hint, primary surface and temporal sample after the fourth frame. Every frame contained 2,073,600 pixels. Both the selected-versus-baseline and baseline-reload controls gave zero for relative RGB P99, maximum and fraction above 1%. These checks use identical offline inputs. The camera-motion results in the native game are reported separately above. See `stock-chain-noncube-matched.json` and `stock-chain-noncube-repeated.json`.
+
+A separate camera-translation test reprojected up to 1,488,583 previous samples through C21. For the selected package, the destination and metadata of each source matched the baseline at all four translations. The order of colliding atomic writes can differ. Coalescing equal destinations within a subgroup increased C21 time by 0.011–0.026 ms. Suppressing every splat placed the upper bound on the work at 0.062–0.099 ms. Dropping a quarter of the eligible splats triggered the retained comparison. See `stock-c20-c21-noncube-temporal.json`.
+
+Changing the C30 launch to indirect or persistent dispatch gave no repeatable chain gain across full queues and deterministic 1/16 and 1/256 subsets. Removing C29 direction grouping and appending by subgroup cost 0.115–0.148 ms per full chain in the two default-density inputs. Grouping by logarithmic hit distance saved 0.024–0.042 ms on four additional default-density starting frames. Its screen-space inputs came from the same archived scene. It remains a candidate for a second scene and native timing. See `stock-chain-noncube-schedule.json`, `stock-chain-bins-0.json` and `stock-chain-distance-repeat-0.json`.
+
 ## Reproduction
 
 Use the base and selected packages with the listed scene names and unchanged default options. The native request and result for each group, arm order, package SHA-256 values, effective settings, camera poses and device samples are included. `experimental.bundle` and the package manifest retain discarded implementations and the exact package bytes or their verified binary deltas. `motion-tail-diagnostics.json` records the absolute colors associated with the relative-error tails. See `precursor-readback.json`, `rollup-stack-d.json`, `pre-freeze-qualified.json` and `quality-review-stack-d.json` for the identities and sampling boundaries. Additional reports include `research-ledger.json`, `joint-arbitration-noncube-proposal-lit-warm-full.json`, `spd-query-noncube-audit.json` and `release-options-coverage.json`. The build export is `builds/whole-render-8h-20261128/evidence.zip` in the main checkout.
