@@ -3103,7 +3103,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                         lang {
                             name = "Display Rendering Transform"
                             0 value "Skibidi"
-                            1 value "Blender AgX"
+                            1 value "AgX"
                             2 value "OpenDRT"
                             3 value "PsychoV30"
                         }
