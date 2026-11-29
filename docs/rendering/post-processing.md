@@ -213,6 +213,22 @@ The AgX choice image, input identifiers and baseline script are in project Vela 
 
 2026-11-22 17:00（洛杉矶）关闭的专用实例运行云实验 `031e136d5` 加 `c66921dd` 补丁。冻结源码中的 `setup23` 清空体素数据，包内没有 Skibidi 程序。Vibris 重试同一快照后，单独记录到重载 64.30 s、应用场景 16.64 s。云分支早先在同卡回放另一快照 `7f787bf60`，五个程序的驱动链接合计 73.79 s。此次中断缺逐程序计时，具体调用仍待定位。源包和重试回执在云检出 `.vibris/jobs/100ff5af-0088-47b8-b646-64ef2fd0c924/`，现场摘录在主检出 `builds/skibidi-setup-20261122/incident.json`。
 
+### 已发布 v44 的普通包与 Look 补验
+
+`2.1/dev@0a7bbd813` 在默认 1.21.11-Vibris、Iris 1.10.6-vibris.3、RTX 3080 Ti / 617.42 补验。固定 Display P3、SDR sRGB、+6.68 EV。原普通 ZIP 首次选择的可归因制表为 84.86 ms，含整个融合程序编译、链接为 493.78 ms。饱和度与对比度分开及组合应用后到新表就绪。制表仅 74–86 ms，超出 500 ms 的完整融合编译量经原 ZIP 正反序旁路核对后，对比度和组合的 DRT 可归因上界为 178.85 和 177.56 ms。进程与驱动缓存保留，整包重载 24.66–25.90 秒。空驱动缓存首编译待测。
+
+1080p 暖灯庭院的两轮固定机位 ABBA 各组 384 帧，DRT 派发差含下游 final 增量的保守上界为 0.178 ms。完整 composite68 + final 的 P95 为 0.300 ms，最坏 0.497 ms。最坏帧的 DRT 派发为 0.214 ms。普通 ZIP 另一场景去重载开头 32 帧后，3 个在用 DRT 的融合派发仍达 0.432–0.435 ms，旁路 456 帧无超限。普通 ZIP 全帧门槛待在原机位用同帧输入重放差分并检查 GPU 调度。庭院 ABBA 用于固定条件下的预算对照。
+
+发布修订的 720p 同帧探针验证了 Neutral、默认 Custom、饱和度 0.85、RGB 幂 1.20 及其组合。实机输出与同参数独立 float64 参照的 P95 最大 0.098 个 8-bit 码，最坏 4.956 个码。三个手调组合在同一 AP0 上与默认 Custom 的 P95 至少相差 9.37 码。
+
+<!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"report.md"} -->
+<!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"timing-summary.json"} -->
+<!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"same-frame/summary.json"} -->
+<!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"native-1080p.raw.json"} -->
+<!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"ordinary/iris-timing.tsv"} -->
+<!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"ordinary-paired/iris-timing.tsv"} -->
+<!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"same-frame.raw.json"} -->
+
 ## Debug and special modes
 
 The Debug page exposes the output stage and text overlay directly. **Debug → Display** contains temporary textures and
