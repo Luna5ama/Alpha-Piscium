@@ -229,6 +229,21 @@ The AgX choice image, input identifiers and baseline script are in project Vela 
 <!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"ordinary-paired/iris-timing.tsv"} -->
 <!-- vela:evidence {"run":"82b7d10d-e755-4e84-b2a7-10dc037fafb0","path":"same-frame.raw.json"} -->
 
+### 原机位尖峰与隔离驱动缓存
+
+原三个普通 ZIP 尖峰对应暖缓存下的 `qa467-sr472-horizon`。发布版 `0a7bbd813` 在原机位重采 1920×1080 的同帧 AP0、进入融合的场景纹理和 Bloom 图集。相同资源在 OpenGL 4.6 交错重放，DRT 与 Look 的同输入融合差 P95 为 0.024 ms，完整融合派发最大 0.078 ms。+6.68 EV 的该帧压到白顶。该机位另有 448 帧实机 A，计算派发最大 0.070 ms，整个 composite68 + final 最大 0.185 ms。
+
+另一场景的普通 ZIP 用预分配时间戳复查了 16 个超限帧，贴边窗口仍超 0.4 ms。旁路有三帧超限，最慢 0.579 ms，旧查询分配窗口最多解释 0.002 ms。超限可能发生在共同管线或派发区间调度。WPR GPU.Light.Memory 返回 0xc5585011，仍需有权限的 WDDM GPU 事件与帧对齐才能归因原尖峰。
+
+独立进程已验证 NVIDIA 617.42 的隔离空 OpenGL 缓存，运行的 Neutral 源是普通 ZIP 的 setup25、setup26 和 composite68_a 原件。首次两道 setup 编译与链接共 104.12 ms，加上传与同步 215.49 ms。全融合编译与链接 438.02 ms，独立空缓存的旁路 323.64 ms。此条件的可归因合计约 329.87 ms，完整融合全计 653.51 ms。目录写入和新进程复用均见原件。完整 Iris 冷启动仍未单独计时。
+
+<!-- vela:evidence {"run":"9179d86b-178f-422c-899d-5b2c60760943","path":"report.md"} -->
+<!-- vela:evidence {"run":"9179d86b-178f-422c-899d-5b2c60760943","path":"live-summary.json"} -->
+<!-- vela:evidence {"run":"9179d86b-178f-422c-899d-5b2c60760943","path":"horizon.raw.json"} -->
+<!-- vela:evidence {"run":"9179d86b-178f-422c-899d-5b2c60760943","path":"replay-combined-1920-horizon-first.json"} -->
+<!-- vela:evidence {"run":"9179d86b-178f-422c-899d-5b2c60760943","path":"cold-summary.json"} -->
+<!-- vela:evidence {"run":"9179d86b-178f-422c-899d-5b2c60760943","path":"wpr-gpu.txt"} -->
+
 ## Debug and special modes
 
 The Debug page exposes the output stage and text overlay directly. **Debug → Display** contains temporary textures and
