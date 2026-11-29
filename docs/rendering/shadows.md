@@ -52,6 +52,13 @@ Profiles scale shadow resolution, distance, blocker search, and sample count. Se
 `scripts/options.main.kts`](../../scripts/options.main.kts); project properties derive RTWSM minimum values as custom
 uniforms.
 
+On `2.0/dev`, default shadow sampling uses level zero of both shadow-depth textures.
+With `SETTING_DEBUG_RTWSM` enabled, [the pack configuration](../../shaders/base/Configs.glsl) requests their mip chains
+through `generateShadowMipmap`. The [final entry](../../shaders/pass/composite/Final.frag.glsl) includes the options
+before that configuration. On Iris 1.10.6-vibris.3, a reload of the 720p shadow-forest preset exposed one level per
+texture by default and eleven per texture with RTWSM debug enabled. The [original measurement](../experiments/2026-11-28-whole-renderer.md)
+also records the timing for the default path on two other scenes.
+
 ## Distant Horizons
 
 [`scripts/shaders.properties`](../../scripts/shaders.properties) currently sets `dhShadow.enabled=false` because the
