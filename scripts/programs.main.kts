@@ -145,7 +145,13 @@ programs {
             constDefine("VOXEL_CLEAR_ALL", 1)
         }
         pass("/pass/setup/SkibidiGamut.comp.glsl") {
-            cond("SETTING_DRT_TYPE == 0 && SETTING_TARGET_GAMUT != 0")
+            cond("SETTING_DRT_TYPE == 0 && SETTING_TARGET_GAMUT != 0 && defined(HDR_MOD_INSTALLED) && defined(HDR_ENABLED)")
+        }
+        pass("/pass/setup/SkibidiShell.comp.glsl") {
+            cond("SETTING_DRT_TYPE == 0 && (!defined(HDR_MOD_INSTALLED) || !defined(HDR_ENABLED))")
+        }
+        pass("/pass/setup/SkibidiEnvelope.comp.glsl") {
+            cond("SETTING_DRT_TYPE == 0 && (!defined(HDR_MOD_INSTALLED) || !defined(HDR_ENABLED))")
         }
     }
 

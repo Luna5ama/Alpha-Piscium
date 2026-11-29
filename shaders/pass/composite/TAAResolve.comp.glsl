@@ -136,6 +136,15 @@ void main() {
         if (bool(clipFlag)) {
             vec2 prevTexelPos = prevScreenPos * uval_mainImageSize;
             vec4 prevResult = vec4(0.0);
+            #if defined(SETTING_SCREENSHOT_MODE) && !defined(SETTING_VIDEO_RENDER_MODE)
+            // Near the pixel center, the bilinear lookup can round away the
+            // subpixel shift while the signed outer filter weights remain.
+            // Fetch the center texel directly for these long histories.
+            vec2 historyOffset = prevTexelPos - texelCenter;
+            if (all(lessThanEqual(abs(historyOffset), vec2(1.0 / 512.0)))) {
+                prevResult = history_taa_fetch(texelPos);
+            } else
+            #endif
             {
                 #if SETTING_TAA_HISTORY_FILTER == 0
                 prevResult = history_taa_sample(prevScreenPos);

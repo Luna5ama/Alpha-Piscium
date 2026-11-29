@@ -14,8 +14,14 @@ float hdrPeakRatio() {
 }
 #endif
 
+#include "DisplayLookParameters.glsl"
+
 #if SETTING_DRT_TYPE == 0
+#ifdef AP_HDR_OUTPUT
 #include "Skibidi.glsl"
+#else
+#include "SkibidiV44.glsl"
+#endif
 #elif SETTING_DRT_TYPE == 1
 #ifdef AP_HDR_OUTPUT
 #include "AgXHDR.glsl"
@@ -62,30 +68,9 @@ vec3 displayLook(vec3 val) {
     #if SETTING_TONE_MAPPING_LOOK == 0
     return val;
     #else
-    // Default
-    vec3 offset = vec3(0.0);
-    vec3 slope = vec3(1.0);
-    vec3 power = vec3(1.0);
-    float sat = 1.0;
-
-    #if SETTING_TONE_MAPPING_LOOK == 1
-    // Golden
-    slope = vec3(1.0, 0.9, 0.5);
-    power = vec3(0.8);
-    sat = 0.8;
-    #elif SETTING_TONE_MAPPING_LOOK == 2
-    // Punchy
-    slope = vec3(1.0);
-    power = vec3(1.35, 1.35, 1.35);
-    sat = 1.4;
-    #elif SETTING_TONE_MAPPING_LOOK == 3
-    // Custom
-    offset = vec3(SETTING_TONE_MAPPING_OFFSET_R, SETTING_TONE_MAPPING_OFFSET_G, SETTING_TONE_MAPPING_OFFSET_B);
-    slope = vec3(SETTING_TONE_MAPPING_SLOPE_R, SETTING_TONE_MAPPING_SLOPE_G, SETTING_TONE_MAPPING_SLOPE_B);
-    power = vec3(SETTING_TONE_MAPPING_POWER_R, SETTING_TONE_MAPPING_POWER_G, SETTING_TONE_MAPPING_POWER_B);
-    sat = SETTING_TONE_MAPPING_SATURATION;
-    #endif
-
+    vec3 slope, offset, power;
+    float sat;
+    displayLookParameters(slope,offset,power,sat);
     // ASC CDL
     vec3 adjusted = val * slope + offset;
     #ifdef AP_HDR_OUTPUT
@@ -149,6 +134,8 @@ void _displaytransform_DRT_apply(inout vec4 color) {
     }
     #endif
 
+    #if SETTING_DRT_TYPE != 0
     color.rgb = saturate(displayLook(saturate(color.rgb)));
+    #endif
     #endif
 }
