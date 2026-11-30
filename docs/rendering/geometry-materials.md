@@ -140,3 +140,14 @@ In the Dump Forest report the sun lay on the tangent plane of the affected leaf 
 <!-- vela:evidence {"run":"4605290f-70c4-4d6c-82fb-8c3bd133cfc8","path":"AP20-leaf-grazing-fix.zip"} -->
 
 <!-- vela:evidence {"run":"4605290f-70c4-4d6c-82fb-8c3bd133cfc8","path":"storage.json"} -->
+### Random dark specks on the first-person hand in 2.0
+
+The Dump Forest comparison used the ordinary 2.0 ZIPs from `c6f0261dc` and `ae0b2f02`, Minecraft 1.21.11, Iris 1.10.6-vibris.3, SPBR-21, built-in PBR, 1920 × 1080 and fixed −1.06 EV. Vibris used HUD-only capture with an empty right hand. The two runs matched all 16 camera poses, including eight stationary frames and a small turn.
+
+The artefact starts in the solid G-buffer. Transparent hand fragments with alpha 0 and Iris cutoff 0.10 were accepted at pixels with seed 0 and texture LOD between −5.62 and −4.73. The negative exponent in the alpha-dither power produced a nonfinite result, then the zero dither weight contaminated the cutoff. Clamp the LOD to zero before the power. Minification still uses the original positive LOD, and magnification uses the original Iris cutoff.
+
+On the common 29,607-pixel hand interior, the ordinary ZIP's black base-color readings fell from 118 to zero. Stationary display specks fell from 121–131 per frame to zero. Median sRGB luma on the remaining common hand surface moved from 0.34250 to 0.34502. The packaged lighting, GI and temporal compute programs are byte-identical. This comparison exercised empty-hand lighting and geometry.
+
+<!-- vela:evidence {"run":"1c940b07-838d-4106-b5fc-6a0f20e498a0","path":"alpha-lod-verification.json"} -->
+<!-- vela:evidence {"run":"1c940b07-838d-4106-b5fc-6a0f20e498a0","path":"ordinary-verification.json"} -->
+<!-- vela:evidence {"run":"1c940b07-838d-4106-b5fc-6a0f20e498a0","path":"hand-before-after.png"} -->
