@@ -13,7 +13,7 @@ const vec2 workGroupsRender = vec2(0.25, 0.25);
 void main() {
     ivec2 texelPos = ivec2(gl_GlobalInvocationID.xy) << 2;
     texelPos += ivec2(morton_8bDecode(uint(frameCounter + morton_32bEncode(gl_GlobalInvocationID.xy)) & 15u));
-    if (any(greaterThanEqual(texelPos, uval_mainImageSizeI))) {
+    if (any(greaterThanEqual(texelPos, uval_renderImageSizeI))) {
         return;
     }
     float viewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).x;
@@ -27,7 +27,7 @@ void main() {
         return;
     }
 
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
     vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
     vec3 geomNormal = normalize(transient_geomViewNormal_fetch(texelPos).xyz * 2.0 - 1.0);
     uint slot = pathGuide_faceSlot(viewPos, geomNormal);

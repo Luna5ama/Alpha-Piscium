@@ -334,7 +334,7 @@ void main() {
     localMe += uval_restirSpatialTileOffset;
 
     ivec2 texelMe = tileOrigin + localMe;
-    uint validMe = uint(all(lessThan(ivec4(texelMe, ivec2(-1)), ivec4(uval_mainImageSizeI, texelMe))));
+    uint validMe = uint(all(lessThan(ivec4(texelMe, ivec2(-1)), ivec4(uval_renderImageSizeI, texelMe))));
 
     float viewZMe = -65536.0;
     vec3 primaryViewPosMe = vec3(0.0);
@@ -380,7 +380,7 @@ void main() {
                 global_camProjInverse
             );
         } else {
-            vec2 screenPos = coords_texelToUV(texelMe, uval_mainImageSizeRcp)
+            vec2 screenPos = coords_texelToUV(texelMe, uval_renderImageSizeRcp)
                 - uval_taaJitterUV;
             primaryViewPosMe = coords_toViewCoord(
                 screenPos,

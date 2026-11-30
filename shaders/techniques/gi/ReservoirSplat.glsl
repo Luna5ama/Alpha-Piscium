@@ -25,7 +25,7 @@ uint restir_splatFetchCurrentPrimary(ivec2 texelPos) {
 }
 
 uint restir_splatPackPrimary(ivec2 texelPos, vec3 viewPos, mat4 projection) {
-    vec2 screenPixel = coords_viewToScreen(viewPos, projection).xy * uval_mainImageSize;
+    vec2 screenPixel = coords_viewToScreen(viewPos, projection).xy * uval_renderImageSize;
     vec2 relativePixel = clamp(screenPixel - vec2(texelPos) + 0.5, vec2(0.0), vec2(1.999999));
     uvec2 packedSubpixel = uvec2(relativePixel * RESTIR_SPLAT_PRIMARY_SUBPIXEL_SCALE);
     // The center depth already survives the frame at full precision. Quantize
@@ -46,7 +46,7 @@ vec2 restir_splatUnpackPrimaryOffset(uint packedPrimary) {
 
 vec3 restir_splatUnpackPrimaryAtDepth(ivec2 texelPos, uint packedPrimary, mat4 projectionInverse, float centerZ) {
     vec2 relativePixel = restir_splatUnpackPrimaryOffset(packedPrimary);
-    vec2 screenPos = (vec2(texelPos) + relativePixel) * uval_mainImageSizeRcp;
+    vec2 screenPos = (vec2(texelPos) + relativePixel) * uval_renderImageSizeRcp;
     float viewZ = centerZ + uintBitsToFloat((packedPrimary << 1u) & 0xfffff800u);
     return coords_toViewCoord(screenPos, viewZ, projectionInverse);
 }

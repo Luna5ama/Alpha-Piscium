@@ -8,9 +8,12 @@
 
 #include "/techniques/gi/Common.glsl"
 #include "/techniques/HiZCheck.glsl"
+#ifdef SETTING_TAA
+#include "/techniques/temporal/History.glsl"
+#endif
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform restrict image2D uimg_rgba16f;
 
@@ -39,7 +42,7 @@ void loadSharedDataRCRS(uint index) {
             }
         }
         ivec2 srcXY = ivec2(groupOriginTexelPos) + ivec2(sharedXY) - 1;
-        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_mainImageSize - 1));
+        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_renderImageSize - 1));
 
         vec4 d = transient_gi1AntiFireFlyInput_fetch(srcXY);
         vec4 s = transient_gi3AntiFireFlyInput_fetch(srcXY);
@@ -74,7 +77,7 @@ void antiFireFlyRCRS(ivec2 texelPos) {
     loadSharedDataRCRS(gl_LocalInvocationIndex + 256u);
     barrier();
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         ivec2 localPos = ivec2(gl_LocalInvocationID.xy) + 1; // +1 for padding
 
         vec2 minMaxLumDiff = vec2(FLT_MAX, 0.0);
@@ -97,7 +100,12 @@ void antiFireFlyRCRS(ivec2 texelPos) {
         vec4 centerSpec = transient_gi3AntiFireFlyInput_fetch(texelPos);
 
         // Fixes vignette-like fade in
-        float viewHistoryLength = history_taa_fetch(texelPos).a;
+        #ifdef SETTING_TAA
+        vec2 outputUV = (vec2(texelPos) + 0.5) * uval_renderImageSizeRcp;
+        float viewHistoryLength = frameCounter > 1 ? temporal_previousColor(outputUV).a : 0.0;
+        #else
+        float viewHistoryLength = 0.0;
+        #endif
         float antiFireFlyMix = linearStep(1.0, 4.0, viewHistoryLength);
 
         vec4 newDiff = centerDiff;

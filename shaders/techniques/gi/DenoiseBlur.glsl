@@ -16,7 +16,7 @@
 #include "/util/ThreadGroupTiling.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform restrict writeonly image2D uimg_rgba16f;
 layout(rgba8) uniform restrict writeonly image2D uimg_rgba8;
@@ -138,8 +138,8 @@ void getSpecularKernelBasis(
 }
 
 void main() {
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     uvec2 mortonPos = morton_8bDecode(threadIdx);
@@ -147,7 +147,7 @@ void main() {
     ivec2 texelPos = ivec2(mortonGlobalPosU);
 
     if (hiz_groupGroundCheckSubgroup(swizzledWGPos, 4)) {
-        vec2 centerScreenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+        vec2 centerScreenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
         GeomData centerGeomData = _gi_readGeomData(texelPos, centerScreenPos);
         #if GI_DENOISE_PASS == 2
         history_viewZ_store(texelPos, vec4(centerGeomData.viewPos.z));
@@ -218,12 +218,12 @@ void main() {
                     float16_t radialSample = (float16_t(i) + jitterR) * rcpSamples;
                     float16_t baseRadius = sqrt(radialSample);
                     f16vec2 offsetTexel = dir * (baseRadius * kernelRadius2);
-                    vec2 sampleUV = centerScreenPos + vec2(offsetTexel) * uval_mainImageSizeRcp;
+                    vec2 sampleUV = centerScreenPos + vec2(offsetTexel) * uval_renderImageSizeRcp;
                     if (saturate(sampleUV) != sampleUV) {
                         sampleUV = _gi_mirrorUV(sampleUV);
                     }
                     float16_t kernelWeight = exp2(sigma * radialSample);
-                    ivec2 sampleTexelPos = ivec2(sampleUV * uval_mainImageSize);
+                    ivec2 sampleTexelPos = ivec2(sampleUV * uval_renderImageSize);
 
                     GeomData geomData = gi_readTap(sampleTexelPos, sampleUV);
 
@@ -287,7 +287,7 @@ void main() {
                 kernelRadius *= specDistanceScale;
                 kernelRadius = max(kernelRadius, baseKernelRadius.y * 0.25);
                 kernelRadius = min(kernelRadius, baseKernelRadius.z);
-                float worldRadius = kernelRadius * abs(centerGeomData.viewPos.z) * uval_mainImageSizeRcp.y;
+                float worldRadius = kernelRadius * abs(centerGeomData.viewPos.z) * uval_renderImageSizeRcp.y;
                 vec3 specTFP32, specBFP32;
                 getSpecularKernelBasis(
                     centerGeomData.viewPos,
@@ -328,7 +328,7 @@ void main() {
                         sampleUV = _gi_mirrorUV(sampleUV);
                     }
                     float16_t kernelWeight = exp2(sigma * radialSample);
-                    ivec2 sampleTexelPos = ivec2(sampleUV * uval_mainImageSize);
+                    ivec2 sampleTexelPos = ivec2(sampleUV * uval_renderImageSize);
 
                     GeomData geomData = gi_readTap(sampleTexelPos, sampleUV);
 

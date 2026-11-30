@@ -16,13 +16,13 @@
 #include "/util/BSDF.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform restrict writeonly image2D uimg_rgba16f;
 layout(rgba16f) uniform restrict image2D uimg_main;
 
 void main() {
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         vec4 outputColor = texelFetch(usam_main, texelPos, 0);
 
         ivec2 waterNearDepthTexelPos = csr32f_tile1_texelToTexel(texelPos);
@@ -41,7 +41,7 @@ void main() {
         float solidViewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;
 
         if (startViewZ > -65536.0 && startViewZ > solidViewZ) {
-            vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
             vec3 startViewPos = coords_toViewCoord(screenPos, startViewZ, global_camProjInverse);
 
             GBufferData gData = gbufferData_init();

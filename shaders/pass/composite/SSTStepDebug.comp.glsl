@@ -2,7 +2,7 @@
 #include "/techniques/debug/SSTStepBuffer.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba8) uniform restrict image2D uimg_temp5;
 
@@ -19,7 +19,7 @@ vec3 interpolateTurbo(float x) {
 
 void main() {
     ivec2 texelPos = ivec2(gl_GlobalInvocationID.xy);
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         vec2 texelPosCenter = vec2(texelPos) + vec2(0.5);
         const uint MAX_ITER = 1024u;
         uint count = global_atomicCounters[15];
@@ -37,7 +37,7 @@ void main() {
             vec4 data2 = ssbo_testBuffer[i + 2048u];
 
             vec2 screenPos = data1.xy;
-            vec2 texelPos = vec2(screenPos * uval_mainImageSize);
+            vec2 texelPos = vec2(screenPos * uval_renderImageSize);
 
             float distanceToPoint = distance(texelPos, texelPosCenter);
 

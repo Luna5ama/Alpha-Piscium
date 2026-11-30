@@ -276,7 +276,7 @@ ScatteringResult raymarchWaterVolume(
 ScatteringResult raymarchScreenViewWater(ivec2 texelPos, float startZ, float endZ, uint steps, float noiseV) {
     ScatteringResult result = scatteringResult_init();
 
-    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
+    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_renderImageSizeRcp;
     vec3 startViewPos = coords_toViewCoord(screenPos, startZ, global_camProjInverse);
     vec3 endViewPos = coords_toViewCoord(screenPos, max(endZ, -4096.0), global_camProjInverse);
 
@@ -320,8 +320,8 @@ void main() {
             float sliceSampleP = float(sliceSampleIndex) / float(SETTING_SLICE_SAMPLES - 1);
             vec2 screenPos = mix(sliceEndPoints.xy, sliceEndPoints.zw, sliceSampleP) * 0.5 + 0.5;
 
-            vec2 texelPos = screenPos * uval_mainImageSize;
-            texelPos = clamp(texelPos, vec2(0.5), vec2(uval_mainImageSize - 0.5));
+            vec2 texelPos = screenPos * uval_renderImageSize;
+            texelPos = clamp(texelPos, vec2(0.5), vec2(uval_renderImageSize - 0.5));
             ivec2 texelPosI = ivec2(texelPos);
             float noiseV = rand_stbnVec1(ivec2(gl_GlobalInvocationID.x, sliceSampleIndex), frameCounter);
 

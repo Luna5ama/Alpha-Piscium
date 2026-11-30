@@ -23,7 +23,7 @@
 #include "/util/ThreadGroupTiling.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 #ifdef DISTANT_HORIZONS
 uniform sampler2D dhDepthTex0;
@@ -107,7 +107,7 @@ vec4 compShadow(ivec2 texelPos, float viewZ, GBufferData gData) {
     if (dot(gData.normal, uval_upDirView) < -0.99 && !isSSS) {
         return vec4(0.0);
     }
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
     vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
 
     float cosLightTheta = abs(dot(uval_shadowLightDirView, gData.geomNormal));
@@ -201,7 +201,7 @@ vec4 compShadow(ivec2 texelPos, float viewZ, GBufferData gData) {
 
                     #ifdef SETTING_WATER_CAUSTICS
                     vec2 causticsTexelPos = texelPosCenter + baseOffset * causticsSampleRadius;
-                    float caustics = transient_caustics_final_sample(causticsTexelPos * uval_mainImageSizeRcp).r;
+                    float caustics = transient_caustics_final_sample(render_atlasSampleUV(causticsTexelPos * uval_renderImageSizeRcp)).r;
                     sampleColor *= float16_t(mix(1.0, caustics, pow2(linearStep(0.0, 4.0, waterDepth))));
                     #endif
                 }
@@ -244,14 +244,14 @@ void main() {
     shared_warpTexelY[localThreadIdx] = persistent_rtwsm_warp_fetch(ivec2(localThreadIdx, 1)).r;
     barrier();
 
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
 
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     ivec2 texelPos = ivec2(workGroupOrigin + morton_8bDecode(threadIdx));
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         float viewZ = hiz_groupGroundCheckSubgroupLoadViewZ(swizzledWGPos.xy, 4, texelPos);
 
         if (viewZ > -65536.0) {

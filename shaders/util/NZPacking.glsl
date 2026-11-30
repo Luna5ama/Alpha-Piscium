@@ -4,9 +4,9 @@
 #include "/util/Coords.glsl"
 
 vec2 nzpacking_fullResGatherUV(vec2 gatherTexelPos) {
-    vec2 clampedGatherTexelPos = clamp(gatherTexelPos, vec2(1.0), uval_mainImageSize - 1);
-    clampedGatherTexelPos.y += uval_mainImageSize.y;
-    vec2 sizeRcp = uval_mainImageSizeRcp;
+    vec2 clampedGatherTexelPos = clamp(gatherTexelPos, vec2(1.0), uval_renderImageSize - 1);
+    clampedGatherTexelPos.y += uval_renderImageSize.y;
+    vec2 sizeRcp = uval_renderImageSizeRcp;
     sizeRcp.y *= 0.5;
     return clampedGatherTexelPos * sizeRcp;
 }
