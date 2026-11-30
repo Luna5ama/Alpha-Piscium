@@ -794,6 +794,7 @@ void main() {
     }
 
     current = currentWeight > 0.0 ? current / currentWeight : nearestColor;
+    uint translucentMaterial = texelFetch(usam_gbufferTranslucentData1, center, 0).a >> 16;
     #ifdef SETTING_SCREENSHOT_MODE
     #ifdef SETTING_VIDEO_RENDER_MODE
     float maxFrames = 32.0;
@@ -802,7 +803,6 @@ void main() {
     #endif
     #else
     float maxFrames = mix(4.0, 128.0, global_motionFactor.w);
-    uint translucentMaterial = texelFetch(usam_gbufferTranslucentData1, center, 0).a >> 16;
     if (translucentMaterial == MATERIAL_ID_WATER) maxFrames = min(maxFrames, 8.0);
     #endif
     float overlay = texelFetch(usam_overlays, center, 0).a;
