@@ -30,6 +30,8 @@ float hdrPeakRatio() {
 #endif
 #elif SETTING_DRT_TYPE == 2
 #include "OpenDRT.glsl"
+#elif SETTING_DRT_TYPE == 4
+#include "LegacyAgX.glsl"
 #else
 #include "Psychov30.glsl"
 #endif
@@ -57,6 +59,8 @@ vec3 displayLinear(vec3 scene) {
     #endif
     #elif SETTING_DRT_TYPE == 2
     return drt_openDRT(colors_colorspaces_convert(COLORS_COLORSPACES_ACES_AP0, COLORS_COLORSPACES_CIE_XYZ, ap0));
+    #elif SETTING_DRT_TYPE == 4
+    return drt_agx_legacy(scene);
     #elif defined(AP_HDR_OUTPUT)
     return drt_psychov(ap0, hdrPeakRatio(), uint(!targetIsRec709()));
     #else
