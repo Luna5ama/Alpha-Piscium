@@ -88,6 +88,16 @@
         "history_avgViewZ": "R32F"
     },
     "fixed": {
+        "persistent_skibidiShell": {
+            "format": "R32F",
+            "width": 513,
+            "height": 257
+        },
+        "persistent_skibidiEnvelope": {
+            "format": "R32F",
+            "width": 79,
+            "height": 257
+        },
         "persistent_drtGeometry": {
             "format": "R32F",
             "width": 145,
