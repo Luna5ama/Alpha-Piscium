@@ -7,7 +7,7 @@
 #include "/util/AgxInvertible.glsl"
 
 // Receives the same exposed working-space RGB as the other display transforms.
-vec3 drt_agx_legacy(vec3 scene) {
+vec3 drt_agx(vec3 scene) {
     vec3 linear709 = colors_colorspaces_convert(
         COLORS_WORKING_COLORSPACE, COLORS_COLORSPACES_SRGB, max(scene, 0.0));
     vec3 inset = agx_mat * max(linear709, 0.0);

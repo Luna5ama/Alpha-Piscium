@@ -22,16 +22,11 @@ float hdrPeakRatio() {
 #else
 #include "SkibidiV44.glsl"
 #endif
-#elif SETTING_DRT_TYPE == 1
-#ifdef AP_HDR_OUTPUT
-#include "AgXHDR.glsl"
-#else
-#include "AgXSDR.glsl"
-#endif
+// Iris still loads the previously saved AgX value 4.
+#elif SETTING_DRT_TYPE == 1 || SETTING_DRT_TYPE == 4
+#include "AgX.glsl"
 #elif SETTING_DRT_TYPE == 2
 #include "OpenDRT.glsl"
-#elif SETTING_DRT_TYPE == 4
-#include "LegacyAgX.glsl"
 #else
 #include "Psychov30.glsl"
 #endif
@@ -41,26 +36,10 @@ vec3 displayLinear(vec3 scene) {
     vec3 ap0 = colors_colorspaces_convert(COLORS_WORKING_COLORSPACE, COLORS_COLORSPACES_ACES_AP0, scene);
     #if SETTING_DRT_TYPE == 0
     return drt_skibidi_ap0(ap0);
-    #elif SETTING_DRT_TYPE == 1
-    vec3 encoded = blenderAgX(vec4(ap0, 1.0)).rgb;
-    #ifdef AP_HDR_OUTPUT
-    // The Blender formation LUT specifies a 1000-nit peak and 100-nit reference white.
-    const float a = 0.17883277, b = 0.28466892, c = 0.55991073;
-    vec3 e = mix(encoded * encoded / 3.0, (exp((encoded - c) / a) + b) / 12.0, greaterThan(encoded, vec3(0.5)));
-    vec3 rgb = e * pow(max(dot(e, vec3(.2627, .6780, .0593)), 0.0), .2);
-    float m = max(rgb.r, max(rgb.g, rgb.b));
-    const float referenceWhite = 100.0 / 1000.0;
-    float level = m <= referenceWhite ? m / referenceWhite
-        : mix(1.0, hdrPeakRatio(), clamp((m - referenceWhite) / (1.0 - referenceWhite), 0.0, 1.0));
-    rgb *= level / max(m, 1e-20);
-    return colors_colorspaces_convert(COLORS_COLORSPACES_REC2020, COLORS_COLORSPACES_SRGB, rgb);
-    #else
-    return colors_eotf(COLORS_TF_SRGB, clamp(encoded, 0.0, 1.0));
-    #endif
+    #elif SETTING_DRT_TYPE == 1 || SETTING_DRT_TYPE == 4
+    return drt_agx(scene);
     #elif SETTING_DRT_TYPE == 2
     return drt_openDRT(colors_colorspaces_convert(COLORS_COLORSPACES_ACES_AP0, COLORS_COLORSPACES_CIE_XYZ, ap0));
-    #elif SETTING_DRT_TYPE == 4
-    return drt_agx_legacy(scene);
     #elif defined(AP_HDR_OUTPUT)
     return drt_psychov(ap0, hdrPeakRatio(), uint(!targetIsRec709()));
     #else

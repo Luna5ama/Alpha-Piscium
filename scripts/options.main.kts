@@ -3041,18 +3041,19 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                     lang(Locale.SIMPLIFIED_CHINESE) {
                         name = "色调映射"
                     }
-                    toggle("SETTING_DRT_TYPE", 0, 0..4) {
+                    toggle("SETTING_DRT_TYPE", 0, 0..3) {
                         lang {
                             name = "Display Rendering Transform"
                             0 value "Skibidi"
                             1 value "AgX"
                             2 value "OpenDRT"
                             3 value "PsychoV30"
-                            4 value "AgX (Legacy)"
+                            // Label the old saved value without making it selectable.
+                            4 value "AgX"
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
                             name = "显示渲染变换"
-                            4 value "AgX（旧版）"
+                            4 value "AgX"
                         }
                     }
                     toggle("SETTING_TARGET_GAMUT", 1, 0..3) {
