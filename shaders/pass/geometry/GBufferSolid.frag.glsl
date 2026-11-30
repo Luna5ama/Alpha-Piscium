@@ -93,7 +93,9 @@ void processAlbedo() {
     #ifdef GBUFFER_PASS_ALPHA_TEST
     float alphaTestThreshold = alphaTestRef;
     #ifndef SETTING_SCREENSHOT_MODE
-    float alphaLod = textureQueryLod(gtexture, materialTexCoord).y;
+    // Magnification has no alpha dither. Keep the exponent positive so a zero noise sample
+    // cannot produce infinity in pow and NaN in the zero-weight product.
+    float alphaLod = max(textureQueryLod(gtexture, materialTexCoord).y, 0.0);
     float alphaDither = pow(rand_stbnVec1(texelPos, 0), alphaLod * 2.0 + 1.0) * saturate(alphaLod);
     alphaTestThreshold = mix(alphaTestRef, 1.0, alphaDither);
     #endif
