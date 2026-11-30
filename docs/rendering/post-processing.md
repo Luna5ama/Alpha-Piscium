@@ -125,11 +125,11 @@ complete Bloom result.
 
 Default post-exposure gray is 8/255 (0.031) for the darkest scenes and 40/255 (0.157) for daylight, in scene-linear units before Bloom and the DRT. The camera blends between these targets using metered log luminance from −13 to −2 EV and clamps its gain to −6.5 through +10 EV. The bright target sets the level for the retained log average. Individual sunlit surfaces can be much brighter.
 
-Reprojection reads unexposed scene-linear history from the previous frame. TemporalExpose applies the camera multiplier after reconstruction, and TemporalResolve applies it directly with TAA disabled. Bloom and the display transform use the same camera exposure. The histogram debug view shows the retained frame's bin weights, target EV and camera EV.
+Reprojection reads unexposed scene-linear history from the previous frame. TemporalExpose applies the camera multiplier after reconstruction, and TemporalResolve applies it directly with TAA disabled. Bloom and every display transform use the same camera exposure. The histogram debug view shows the retained frame's bin weights, target EV and camera EV.
 
 ## Display transform
 
-[`PostComposite`](../../shaders/pass/composite/PostComposite.comp.glsl) adds Bloom and calls [`DRT`](../../shaders/techniques/displaytransform/DRT.glsl). The default is Skibidi v41 with neutral Look and Display P3 target primaries. SDR grading retains the primary calibration and HSL mixer, converts to the chosen output primaries and transfer function, then applies the common Look to encoded RGB. Final output dithers SDR to eight bits.
+[`PostComposite`](../../shaders/pass/composite/PostComposite.comp.glsl) adds Bloom and calls [`DRT`](../../shaders/techniques/displaytransform/DRT.glsl). The default is Skibidi (v44 SDR and v41 HDR) with neutral Look and Display P3 target primaries. SDR grading retains the primary calibration and HSL mixer, converts to the chosen output primaries and transfer function, then applies the common Look to encoded RGB. Final output dithers SDR to eight bits.
 
 | DRT | Input and reference | Target gamut |
 | --- | --- | --- |
@@ -137,6 +137,9 @@ Reprojection reads unexposed scene-linear history from the previous frame. Tempo
 | AgX | Blender 5.0.0 `a37564c4df7a9b604809e5192918400e46a0205f` OCIO transforms from ACES2065-1 to sRGB AgX or Rec.2100-HLG AgX HDR 1000 nits. The 57³ LUTs use tetrahedral interpolation. | View-defined primaries. |
 | OpenDRT | Standard v1.1.0 from the same drt-bench revision, via XYZ. | Uses the selected display basis for its output rendering. |
 | Psychov30 | RenoDX `6d563066956190c8b9a2c7a907398bfac3629a3c` test30, via linear BT.709 with white-point adaptation. | Uses the existing 709 or 2020 operator. Other targets use the native SDR or HDR default. |
+| AgX (Legacy) | AP’s analytical AgX from `792ffe98a`. After the same camera EV, its inset BT.709 is log encoded over −12.47393 to +4.02607 EV. A scene-linear 0.18 neutral maps to the old contrast curve’s midpoint. | Fixed BT.709 formation. The common Look applies at the display stage. With HDR Mod active, the legacy SDR curve is expressed in scene paper-white units. |
+
+The Skibidi v44 shell (513 × 257) and envelope (79 × 257) occupy separate tiles in the fixed R32F atlas. Setup writes each table once per pipeline load. The display pass samples each tile at its original texel centers with linear filtering. Sharing the image leaves the normal-mapped temporal pipeline within the Iris 1.10.4 limit of 16 custom images.
 
 For Skibidi, preset D65 and user-entered primary coordinates feed the same gamut matrix. An invalid triangle falls back to Display P3. Rec.709 uses the pinned v41 scalar fields. For other targets [`SkibidiGamut`](../../shaders/pass/setup/SkibidiGamut.comp.glsl) generates the per-hue boundary seeds, red cusp and EO12 fit when Iris runs setup. Its coefficients and weighted bins occupy 670,728 bytes after the 16 KiB global block in SSBO 0. The persistent 145 × 81 tile begins at (0, 256) in the fixed R32F image. Expanding that image from 256 × 264 to 256 × 345 costs 82,944 bytes. One 256-lane workgroup carries the four setup phases. Each workgroup barrier follows a group memory barrier. The fitter reads the newly stored boundary fields through coherent image loads with bilinear interpolation. The steady-state display pass uses the filtered sampler. This allows the existing frame passes to use concurrent compute.
 
