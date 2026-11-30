@@ -5,7 +5,7 @@
 
 uniform sampler3D usam_skibidiFamily;
 uniform sampler2D usam_skibidiCurves;
-layout(r32f) writeonly uniform image2D uimg_skibidiEnvelope;
+layout(r32f) writeonly uniform image2D uimg_fr32f;
 layout(local_size_x = 32) in;
 const ivec3 workGroups = ivec3(79, 257, 1);
 shared float bounds[32];
@@ -34,7 +34,7 @@ void main() {
     skLookWeights(gain, bias, power, sat, w, guard);
     if (guard <= 0. || t <= 0. || t >= 1.) {
         if (lane == 0u)
-            imageStore(uimg_skibidiEnvelope, dst, vec4(0.));
+            persistent_skibidiEnvelope_store(dst, vec4(0.));
         return;
     }
     float limit = .6;
@@ -73,5 +73,5 @@ void main() {
         barrier();
     }
     if (lane == 0u)
-        imageStore(uimg_skibidiEnvelope, dst, vec4(bounds[0]));
+        persistent_skibidiEnvelope_store(dst, vec4(bounds[0]));
 }

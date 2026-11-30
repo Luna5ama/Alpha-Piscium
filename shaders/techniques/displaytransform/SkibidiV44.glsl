@@ -3,8 +3,6 @@
 uniform sampler2D usam_skibidiCurves;
 uniform sampler3D usam_skibidiAnchor;
 uniform sampler3D usam_skibidiBlueAnchor;
-uniform sampler2D usam_skibidiShell;
-uniform sampler2D usam_skibidiEnvelope;
 const mat3 skAP0To2020 = mat3(1.4904095205, -.08016749979, .0032276311892, -.26617091926, 1.1821671211,
                               -.034776475744, -.22423860133, -.10199962124, 1.0315488446);
 const mat3 skAP0ToXYZ = mat3(.93827984924, .33736889082, .0011739508494, -.0044514458123, .72952156668,
@@ -99,7 +97,7 @@ vec3 drt_skibidi_ap0(vec3 ap0) {
     float outer = mix(envelope.x, envelope.y, w) * sat / (1. + .3 * w) * width;
     if (guard > 0.) {
         float level = 1. - sqrt(max(1. - jab.x, 0.));
-        float cap = textureLod(usam_skibidiEnvelope, vec2(row, (level * 256. + .5) / 257.), 0.).r;
+        float cap = persistent_skibidiEnvelope_sample(vec2(row, (level * 256. + .5) / 257.)).r;
         float start = .93 * cap, band = .07 * cap, excess = max(outer - start, 0.);
         float limited = min(outer, start) + band * excess / max(length(vec2(band, excess)), 1e-20);
         outer = mix(outer, limited, guard);
@@ -117,7 +115,7 @@ vec3 drt_skibidi_ap0(vec3 ap0) {
     if (skMin(rgb) < 0. || skMax(rgb) > 1.) {
         float ah = fract(atan(dir.y, dir.x) / 6.28318530718 + 1.);
         float cap =
-            textureLod(usam_skibidiShell, (vec2(ah, jab.x) * vec2(512., 256.) + .5) / vec2(513., 257.), 0.).r;
+            persistent_skibidiShell_sample((vec2(ah, jab.x) * vec2(512., 256.) + .5) / vec2(513., 257.)).r;
         rgb = skTargetRGB(jab.x, dir * min(cap, radius));
     }
     return inverse(rec709ToXYZ()) * targetGamutToXYZ() * clamp(rgb, 0., 1.);
