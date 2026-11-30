@@ -3104,7 +3104,7 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                         }
                     }
                     empty()
-                    toggle("SETTING_TONE_MAPPING_LOOK", 0, 0..3) {
+                    toggle("SETTING_TONE_MAPPING_LOOK", 3, 0..3) {
                         lang {
                             name = "Display Look"
                             comment =
