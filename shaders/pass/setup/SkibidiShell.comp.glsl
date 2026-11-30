@@ -4,7 +4,7 @@
 
 layout(local_size_x = 8, local_size_y = 8) in;
 const ivec3 workGroups = ivec3(65, 33, 1);
-layout(r32f) writeonly uniform image2D uimg_skibidiShell;
+layout(r32f) writeonly uniform image2D uimg_fr32f;
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
@@ -24,5 +24,5 @@ void main() {
                 hi = mid;
         }
     }
-    imageStore(uimg_skibidiShell, p, vec4(lo));
+    persistent_skibidiShell_store(p, vec4(lo));
 }
