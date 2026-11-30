@@ -148,6 +148,10 @@ When HDR Mod supplies both presence and enable macros, DRTs read game paper whit
 
 ### 2.1 validation record
 
+Iris 1.10.6-vibris.3 loaded the `7e2f6c461` package on Frutiger Aero with Custom as the default and rendered Neutral when selected explicitly.
+
+<!-- vela:evidence {"run":"29f355b7-769a-4c97-bed2-d2aace47710d","path":"native-result.json"} -->
+
 The original four-DRT port was compared with the three ACES sample frames 0017, 0061 and 0067 plus gray, primary and signed probes at −2, 0 and +2 EV in AP0, neutral Look, sRGB output and Rec.709 target. Across these exposures the largest 8-bit channel difference was one code for Skibidi and the Blender view used at that time, and zero for OpenDRT and Psychov30. The analytical AgX restored here is the curve previously shipped as AgX (Legacy).
 
 The restored analytical AgX in `36b0255ee` produced bit-identical output to the former AgX (Legacy) at 283 fixed inputs with the Neutral and Custom Looks. The test covered SDR with the HDR mod absent or disabled and HDR handoff at UI whites of 203 and 160 nits. The packed display pass compiled for all four menu values and saved value `4` in those three HDR interface states. Iris 1.10.6-vibris.3 rendered Frutiger Aero with menu value `1`, saved value `4`, and Custom Look in screenshot mode.
