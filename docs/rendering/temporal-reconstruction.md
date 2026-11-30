@@ -626,3 +626,19 @@ RTX 3080 Ti 上，以试用版 `050ed335` 为基线，在同一张计时票内�
 <!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"captures-sha256-884cce49.tsv"} -->
 <!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"production-motion-884cce49.json"} -->
 <!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"packed-layout-884cce49.json"} -->
+
+### 2.1/dev 合入与普通包复验
+
+用户实玩接受的着色器是 `884cce49`。合入以 `b0b650c87` 的 2.1 为基线，保留混合 GI 的四通道 Hi-Z、手持换槽修复和 Skibidi v44。混合 GI 的光线与深度金字塔使用内部渲染尺寸。最终代码 `3062f53f` 同时接入已批准的 AgX (Legacy)，截图和视频截图的水材质判断沿用同一个输入。普通显示下的时域历史、覆盖率和独立叶面辐亮度沿用受测版。上一节的三路画质和耗时来自 AP-13 的实测。
+
+合入初版在官方 Iris 1.10.4 开启法线时超过 16 张自定义 image。Iris 日志报告拒绝 Hi-Z 和材质深度，即使仍显示着色器已启用。将 Skibidi 的两张 R32F 表迁入固定图集后，100% 和 67% 两档的法线关／开分别实载 15／16 张，字节数分别为 1,208,623,508／1,309,286,804。四组合的 1920×1080 奇偶帧均有输出，GL 错误码为零。软件 OpenGL 用包内的写入和读取坐标检查了两张表的所有 texel，并各与独立纹理比了 8,192 个线性过滤位置，最大归一化误差低于 0.000034。时域九个图集区域的格式、位置和奇偶读写映射与 `884cce49` 一致。
+
+普通 ZIP 的 SHA-256 为 `bd2c591e278b8035110485e1e7a96e4bb1d12294ef23cd63edb5b41a7cc6ad08`。CPU 回放通过海晶灯／火把换槽与树叶回归。以成品入口编译原生截图、视频截图及普通模式与五种 DRT、SDR／HDR 的 30 种组合，检查截图 1024 帧和视频截图 32 帧的历史上限与 Legacy 分支。
+
+<!-- vela:evidence {"run":"ff1ff0de-fe81-4bb5-a2ac-3ccaddbb1422","path":"official-e6116cf3/mirror-100-normal-launcher.log"} -->
+<!-- vela:evidence {"run":"9c94101f-cae1-4212-b893-9a1bcd85ce3d","path":"AP-2.1-3062f53f.zip"} -->
+<!-- vela:evidence {"run":"9c94101f-cae1-4212-b893-9a1bcd85ce3d","path":"official-3062f53f/verification.json"} -->
+<!-- vela:evidence {"run":"9c94101f-cae1-4212-b893-9a1bcd85ce3d","path":"packed-layout-3062f53f.json"} -->
+<!-- vela:evidence {"run":"9c94101f-cae1-4212-b893-9a1bcd85ce3d","path":"display-modes.json"} -->
+<!-- vela:evidence {"run":"9c94101f-cae1-4212-b893-9a1bcd85ce3d","path":"lookup-validation.json"} -->
+<!-- vela:evidence {"run":"9c94101f-cae1-4212-b893-9a1bcd85ce3d","path":"cpu/result.json"} -->
