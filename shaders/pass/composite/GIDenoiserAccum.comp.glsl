@@ -18,7 +18,7 @@
 #include "/util/ThreadGroupTiling.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform writeonly image2D uimg_temp1;
 layout(rgba16f) uniform writeonly image2D uimg_temp2;
@@ -67,15 +67,15 @@ float specAccumReduction(float roughness, float NoV, float parallax) {
 }
 
 void main() {
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     uvec2 mortonPos = morton_8bDecode(threadIdx);
     uvec2 mortonGlobalPosU = workGroupOrigin + mortonPos;
     ivec2 texelPos = ivec2(mortonGlobalPosU);
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         #if SETTING_DEBUG_OUTPUT
         imageStore(uimg_temp2, texelPos, vec4(0.0));
         #endif
@@ -86,7 +86,7 @@ void main() {
         loadSharedHistoryData5(workGroupOrigin, gl_LocalInvocationIndex + 256u);
         barrier();
 
-        if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+        if (all(lessThan(texelPos, uval_renderImageSizeI))) {
             float viewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).x;
             if (viewZ > -65536.0) {
                 vec4 newDiffuse = transient_ssgiDiffOut_fetch(texelPos);
@@ -118,7 +118,7 @@ void main() {
                     transient_specularPBRData_store(texelPos, vec4(sqrt(material.roughness), material.dielectric, 0.0, 0.0));
 
                     // [ZHD20]
-                    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+                    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
                     vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
                     vec3 V = normalize(-viewPos);
                     float NoV = saturate(dot(gData.normal, V));

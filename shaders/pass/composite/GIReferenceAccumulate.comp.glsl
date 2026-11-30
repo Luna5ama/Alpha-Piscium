@@ -3,7 +3,7 @@
 #include "/Base.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba32ui) uniform restrict uimage2D uimg_rgba32ui;
 
@@ -12,7 +12,7 @@ layout(rgba32ui) uniform restrict uimage2D uimg_rgba32ui;
 
 void main() {
     ivec2 texelPos = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(texelPos, uval_mainImageSizeI))) {
+    if (any(greaterThanEqual(texelPos, uval_renderImageSizeI))) {
         return;
     }
 
@@ -26,7 +26,7 @@ void main() {
         // Furnace: E[cos / (pi q)] = 1 over the sampled hemisphere when the pdf matches the sampler.
         diffSample = vec3(max(dot(geomNormal, candidate.rayDirView), 0.0) * RCP_PI / candidate.pdf);
         #else
-        vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+        vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
         vec3 V = normalize(-coords_toViewCoord(screenPos, viewZ, global_camProjInverse));
         vec3 normal = normalize(transient_viewNormal_fetch(texelPos).xyz * 2.0 - 1.0);
         ResampleMaterial material = resampleMaterial_unpack(transient_restir_resampleMaterial_fetch(texelPos));

@@ -18,16 +18,16 @@ vec4 spd_reduce4(vec4 v0, vec4 v1, vec4 v2, vec4 v3) {
     return result;
 }
 vec4 spd_loadInput(ivec2 texelPos, uint slice) {
-    ivec2 pixel = clamp(texelPos, ivec2(0), uval_mainImageSizeI - 1);
+    ivec2 pixel = clamp(texelPos, ivec2(0), uval_renderImageSizeI - 1);
     float viewZ = texelFetch(usam_gbufferSolidViewZ, pixel, 0).r;
     float revZ = coords_viewZToReversedZ(viewZ, near);
     vec4 bounds = vec4(revZ);
     if (viewZ > -65536.0) {
         GBufferData data = gbufferData_init();
         gbufferData1_unpack(texelFetch(usam_gbufferSolidData1, pixel, 0), data);
-        vec2 uv = coords_texelToUV(pixel, uval_mainImageSizeRcp) - uval_taaJitterUV;
+        vec2 uv = coords_texelToUV(pixel, uval_renderImageSizeRcp) - uval_taaJitterUV;
         vec3 viewRay = coords_toViewCoord(uv, -1.0, global_camProjInverse);
-        vec2 halfPixel = abs(vec2(global_camProjInverse[0][0], global_camProjInverse[1][1])) * uval_mainImageSizeRcp;
+        vec2 halfPixel = abs(vec2(global_camProjInverse[0][0], global_camProjInverse[1][1])) * uval_renderImageSizeRcp;
         // On a plane, reciprocal depth is affine in raster coordinates. Bound its
         // variation to all four pixel corners, retaining the leaf's 2% depth gate.
         float slope = dot(abs(data.geomNormal.xy), halfPixel);
@@ -35,7 +35,7 @@ vec4 spd_loadInput(ivec2 texelPos, uint slice) {
         float radius = min(0.02, (slope + 2e-6) / max(incidence, 1e-20));
         bounds.zw = revZ * vec2(1.0 + radius, 1.0 - radius);
     }
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         imageStore(uimg_hiz, texelPos, bounds);
     }
     return bounds;
@@ -53,7 +53,7 @@ void spd_storeOutput(ivec2 texelPos, uint level, uint slice, vec4 value) {
     }
 }
 uint spd_mipCount() {
-    return min(findMSB(min(uval_mainImageSizeI.x, uval_mainImageSizeI.y)), 12u);
+    return min(findMSB(min(uval_renderImageSizeI.x, uval_renderImageSizeI.y)), 12u);
 }
 void spd_init() {
     // Do nothing

@@ -16,7 +16,7 @@
 // layout(r32i) uniform iimage2D uimg_fr32f;
 
 void importance(ivec2 texelPos, float viewZ, GBufferData gData, out uint p, out float v) {
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
     vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
     vec4 scenePos = gbufferModelViewInverse * vec4(viewPos, 1.0);
 

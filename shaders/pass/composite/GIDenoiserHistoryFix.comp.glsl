@@ -10,7 +10,7 @@
 #include "/util/Dither.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform writeonly image2D uimg_temp1;
 layout(rgba16f) uniform writeonly image2D uimg_temp2;
@@ -50,7 +50,7 @@ shared vec2 shared_variance[20][20];
 void loadSharedVariance(uvec2 groupOriginTexelPos, uint index) {
     if (index < 400u) {
         uvec2 sharedXY = uvec2(index % 20u, index / 20u);
-        ivec2 srcXY = clamp(ivec2(groupOriginTexelPos) + ivec2(sharedXY) - 2, ivec2(0), uval_mainImageSizeI - 1);
+        ivec2 srcXY = clamp(ivec2(groupOriginTexelPos) + ivec2(sharedXY) - 2, ivec2(0), uval_renderImageSizeI - 1);
         shared_variance[sharedXY.y][sharedXY.x] = transient_gi_variance_fetch(srcXY).xy;
     }
 }
@@ -106,7 +106,7 @@ void loadSharedDataMoments(uvec2 groupOriginTexelPos, uint index) {
     if (index < 400u) { // 20 * 20 = 400
         uvec2 sharedXY = uvec2(index % 20u, index / 20u);
         ivec2 srcXY = ivec2(groupOriginTexelPos) + ivec2(sharedXY) - 2;
-        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_mainImageSize - 1));
+        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_renderImageSize - 1));
 
         vec4 diffData = transient_gi2Reprojected_fetch(srcXY);
         vec4 specData = transient_gi4Reprojected_fetch(srcXY);
@@ -122,8 +122,8 @@ void loadSharedDataMoments(uvec2 groupOriginTexelPos, uint index) {
 #endif
 
 void main() {
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     uvec2 mortonPos = morton_8bDecode(threadIdx);
@@ -151,7 +151,7 @@ void main() {
         loadSharedVariance(workGroupOrigin, gl_LocalInvocationIndex + 256u);
         barrier();
 
-        if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+        if (all(lessThan(texelPos, uval_renderImageSizeI))) {
             float viewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).x;
             #ifndef SETTING_DENOISER_SPATIAL
             storeHistorySurfaceData(texelPos, viewZ);
@@ -195,14 +195,14 @@ void main() {
 
                         vec2 texelPosMipTile = clamp(texelPosMip, vec2(1.5), vec2(giMipTile.zw) - vec2(1.5));
                         texelPosMipTile += vec2(giMipTile.xy);
-                        vec2 screenPosMipTile = texelPosMipTile * uval_mainImageSizeRcp;
+                        vec2 screenPosMipTile = texelPosMipTile * uval_renderImageSizeRcp;
 
-                        vec4 mipDiff = transient_gi_diffMip_sample(screenPosMipTile);
+                        vec4 mipDiff = transient_gi_diffMip_sample(render_atlasSampleUV(screenPosMipTile));
 
                         ivec4 hizTile = global_hizTiles[mip];
                         vec2 hiZReadPos = hizTile.xy + ivec2(texelPosMip);
                         vec4 hiZData = texelFetch(usam_hiz, ivec2(hiZReadPos), 0);
-                        vec4 geomNormalMipRaw = transient_geomNormalMip_sample(screenPosMipTile);
+                        vec4 geomNormalMipRaw = transient_geomNormalMip_sample(render_atlasSampleUV(screenPosMipTile));
 
                         float geomNormalBaseWeight = ldexp(0.1 + 0.5 * pow2(historyFixMix), mip + SETTING_DENOISER_HISTORY_FIX_NORMAL_WEIGHT);
                         float zBaseWeight = max(2.0, abs(viweZ0)) * ldexp(4.0 + 24.0 * pow2(1.0 - historyFixMix), -(mip + SETTING_DENOISER_HISTORY_FIX_DEPTH_WEIGHT));
@@ -230,7 +230,7 @@ void main() {
 
                         float specMipWeight = saturate(specMaxMip - float(mip) + 1.0);
                         if (specMipWeight > 0.0) {
-                            vec4 mipSpec = transient_gi_specMip_sample(screenPosMipTile);
+                            vec4 mipSpec = transient_gi_specMip_sample(render_atlasSampleUV(screenPosMipTile));
                             // Leave the unfilled weight for finer mips, including fractional mip transitions.
                             float specSampleWeight = sampleWeight * specMipWeight * (1.0 - saturate(specWeightSum)) * mipSpec.a;
                             specWeightedSum += mipSpec.rgb * specSampleWeight;

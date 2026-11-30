@@ -1,24 +1,18 @@
-#include "/util/Morton.glsl"
-
-layout(std430, binding = 7) writeonly buffer ThreadGroupTilingData {
-    uvec2 ssbo_threadGroupTiling[];
-};
+#define THREAD_GROUP_TILING_WRITER
+#include "/util/ThreadGroupTiling.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
 const vec2 workGroupsRender = vec2(1.0625, 0.0625);
 
 void main() {
-    uvec2 actualNumGroups = uvec2((uval_mainImageSizeI + 15) / 16);
+    uvec2 actualNumGroups = threadGroupTiling_dimensions();
     uint actualTotalGroups = actualNumGroups.x * actualNumGroups.y;
 
     uint globalThreadIdx = gl_GlobalInvocationID.x + (gl_GlobalInvocationID.y * gl_NumWorkGroups.x * gl_WorkGroupSize.x);
     // Linear work group index
     uint workGroupIdx = globalThreadIdx;
 
-    if (workGroupIdx >= actualTotalGroups) {
-        ssbo_threadGroupTiling[workGroupIdx] = uvec2(0xFFFFFFFFu, 0xFFFFFFFFu);
-        return;
-    }
+    if (workGroupIdx >= actualTotalGroups) return;
 
     // Find the smallest power of 2 that covers both dimensions
     uvec2 size = actualNumGroups;

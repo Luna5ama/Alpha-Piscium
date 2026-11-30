@@ -20,8 +20,8 @@ void main() {
 
     vec2 lightNdc = lightClip.xy / lightW;
     vec2 lightPixel = vec2(
-        (lightNdc.x * 0.5 + 0.5) * uval_mainImageSize.x,
-        (lightNdc.y * -0.5 + 0.5) * uval_mainImageSize.y
+        (lightNdc.x * 0.5 + 0.5) * uval_renderImageSize.x,
+        (lightNdc.y * -0.5 + 0.5) * uval_renderImageSize.y
     );
 
     // Bend Studio SSS Dispatch Logic
@@ -30,14 +30,14 @@ void main() {
     else if (xy_light_w < 0.0 && xy_light_w > -fpLimit) xy_light_w = -fpLimit;
 
     vec4 lightCoordInternal;
-    lightCoordInternal.x = ((lightClip.x / xy_light_w) * 0.5 + 0.5) * uval_mainImageSize.x;
-    lightCoordInternal.y = ((lightClip.y / xy_light_w) * 0.5 + 0.5) * uval_mainImageSize.y;
+    lightCoordInternal.x = ((lightClip.x / xy_light_w) * 0.5 + 0.5) * uval_renderImageSize.x;
+    lightCoordInternal.y = ((lightClip.y / xy_light_w) * 0.5 + 0.5) * uval_renderImageSize.y;
     lightCoordInternal.z = lightClip.w == 0.0 ? 0.0 : (lightClip.z / lightClip.w);
     lightCoordInternal.w = lightClip.w > 0.0 ? 1.0 : -1.0;
 
     ivec2 lightXY = ivec2(round(lightCoordInternal.xy));
     ivec2 minRenderBounds = ivec2(0);
-    ivec2 maxRenderBounds = uval_mainImageSizeI;
+    ivec2 maxRenderBounds = uval_renderImageSizeI;
 
     ivec4 biased_bounds = ivec4(
         minRenderBounds.x - lightXY.x,

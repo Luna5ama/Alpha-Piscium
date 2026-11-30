@@ -30,6 +30,7 @@ out float frag_emissiveOverride;
 
 void main() {
     gl_Position = global_taaJitterMat * ftransform();
+    gl_Position.xy = gl_Position.xy * uval_renderToOutputUV + (uval_renderToOutputUV - 1.0) * gl_Position.w;
 
     vec3 viewNormal = gl_NormalMatrix * normalize(gl_Normal.xyz);
     vec3 viewTangent = gl_NormalMatrix * normalize(at_tangent.xyz);

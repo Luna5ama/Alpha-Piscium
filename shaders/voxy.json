@@ -1,4 +1,7 @@
 {
+    "includeSettings": "
+        #include "/base/Options.glsl"
+    ",
 	"version": 1,
     "excludeLodsFromVanillaDepth": true,
 	"uniforms": [
@@ -16,6 +19,13 @@
     "samplers": {},
 	"opaqueDrawBuffers": [16],
 	"translucentDrawBuffers": [17, 18],
+#if defined(SETTING_TAA) && SETTING_TEMPORAL_RENDER_SCALE == 50
+    "renderScale": [0.5],
+    "useViewportDims": true,
+#elif defined(SETTING_TAA) && SETTING_TEMPORAL_RENDER_SCALE == 67
+    "renderScale": [0.666667],
+    "useViewportDims": true,
+#endif
     "blending": {
         "-1": "off",
         "1": "SRC_ALPHA SRC_COLOR ONE ONE"

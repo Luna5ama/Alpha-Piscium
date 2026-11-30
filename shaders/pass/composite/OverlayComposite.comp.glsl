@@ -8,16 +8,25 @@ const vec2 workGroupsRender = vec2(1.0, 1.0);
 
 layout(rgba16f) restrict uniform image2D uimg_main;
 
+#ifdef SETTING_TAA
+layout(rgba16f) uniform writeonly image2D uimg_rgba16f;
+#endif
+
 void main() {
     ivec2 texelPos = ivec2(gl_GlobalInvocationID.xy);
     if (all(lessThan(texelPos, uval_mainImageSizeI))) {
         vec4 outputColor = texelFetch(usam_main, texelPos, 0);
 
-        vec4 basicColor = texelFetch(usam_overlays, texelPos, 0);
+        #if defined(SETTING_TAA) && SETTING_DEBUG_OUTPUT == 0
+        history_temporalAppearance_store(texelPos, outputColor);
+        outputColor.a = 1.0;
+        #endif
+        ivec2 renderPixel = render_fromOutputPixel(texelPos);
+        vec4 basicColor = texelFetch(usam_overlays, renderPixel, 0);
         outputColor.rgb = mix(outputColor.rgb, basicColor.rgb, basicColor.a);
 
         #ifdef SETTING_DOF_SHOW_FOCUS_PLANE
-        float viewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;
+        float viewZ = texelFetch(usam_gbufferSolidViewZ, renderPixel, 0).r;
         float alpha = float(viewZ < -global_focusDistance);
         outputColor.rgb = mix(outputColor.rgb, vec3(1.0, 0.0, 1.0), alpha * 0.25);
         #endif
