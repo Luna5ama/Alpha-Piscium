@@ -11,10 +11,9 @@
 #include "/util/MaterialIDConst.glsl"
 #include "/util/Fresnel.glsl"
 #include "/util/BSDF.glsl"
-#include "/util/Sampling.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform restrict writeonly image2D uimg_rgba16f;
 
@@ -24,10 +23,19 @@ float sst_edgeReductionFactor(vec2 screenPos, float squirclePow, vec2 edgeStart,
     return saturate(1.0 - (squircle.x + squircle.y));
 }
 
+vec3 sst_sampleSceneColor(vec2 screenUV) {
+    // The former Catmull-Rom call used zero sharpness, leaving a single
+    // bilinear read with a cubic subpixel weight. Main uses the output stride.
+    vec2 inputPixel = screenUV * uval_renderImageSize - 0.5;
+    vec2 texel = floor(inputPixel) + smoothstep(0.0, 1.0, fract(inputPixel)) + 0.5;
+    texel = clamp(texel, vec2(0.5), uval_renderImageSize - 0.5);
+    return texture(usam_main, texel * uval_mainImageSizeRcp).rgb;
+}
+
 void main() {
     sst_init(0.005);
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         ivec2 waterNearDepthTexelPos = csr32f_tile1_texelToTexel(texelPos);
 
         ivec2 translucentNearDepthTexelPos = csr32f_tile3_texelToTexel(texelPos);
@@ -40,7 +48,7 @@ void main() {
         float solidViewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;
 
         if (startViewZ > -65536.0) {
-            vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
             vec3 startViewPos = coords_toViewCoord(screenPos, startViewZ, global_camProjInverse);
 
             GBufferData gData = gbufferData_init();
@@ -111,7 +119,7 @@ void main() {
 
             bool refractHit = refractRay.currT < 0.0 && refractRay.currT > -1.0;
             vec3 refractHitScreen3D = refractRay.pRayStart + refractRay.pRayDir * (refractRay.pRayVecLen * abs(refractRay.currT));
-            vec2 refractHitScreen2D = refractHitScreen3D.xy + (uval_taaJitter * uval_mainImageSizeRcp);
+            vec2 refractHitScreen2D = refractHitScreen3D.xy + (uval_taaJitter * uval_renderImageSizeRcp);
             if (isEyeInWater == 1) {
                 vec3 refractDirWorld = coords_dir_viewToWorld(refractDir);
                 if (refractDirWorld.y > 0.0) {
@@ -119,7 +127,7 @@ void main() {
                     refractColor = atmospherics_air_lut_sampleSkyViewLUT(atmosphere, skyParams, 0.0).inScattering;
                     if (refractHit) {
                         vec2 refractCoord = refractHitScreen2D;
-                        vec3 hitColor = sampling_catmullBicubic5Tap(usam_main, saturate(refractCoord) * uval_mainImageSize, 0.0, uval_mainImageSizeRcp).rgb;
+                        vec3 hitColor = sst_sampleSceneColor(saturate(refractCoord));
                         refractColor = mix(refractColor, hitColor, sst_edgeReductionFactor(refractCoord.xy, 2.0, vec2(0.0), vec2(1.5)));
                     }
                 }
@@ -130,7 +138,7 @@ void main() {
                 if (refractDepth > startViewZ) {
                     refractCoord = screenPos;
                 }
-                vec3 hitColor = sampling_catmullBicubic5Tap(usam_main, saturate(refractCoord) * uval_mainImageSize, 0.0, uval_mainImageSizeRcp).rgb;
+                vec3 hitColor = sst_sampleSceneColor(saturate(refractCoord));
                 refractColor = hitColor.rgb;
             }
 
@@ -165,9 +173,9 @@ void main() {
             }
             if (reflectRay.currT < 0.0 && reflectRay.currT > -1.0) {
                 vec3 reflectHitScreen = reflectRay.pRayStart + reflectRay.pRayDir * (reflectRay.pRayVecLen * abs(reflectRay.currT));
-                vec2 sampleCoord = saturate(reflectHitScreen.xy + (uval_taaJitter * uval_mainImageSizeRcp));
-                vec3 hitGeomNormal = transient_geomViewNormal_sample(sampleCoord).rgb;
-                vec3 hitColor = sampling_catmullBicubic5Tap(usam_main, sampleCoord * uval_mainImageSize, 0.0, uval_mainImageSizeRcp).rgb;
+                vec2 sampleCoord = saturate(reflectHitScreen.xy + (uval_taaJitter * uval_renderImageSizeRcp));
+                vec3 hitGeomNormal = transient_geomViewNormal_sample(render_atlasSampleUV(sampleCoord)).rgb;
+                vec3 hitColor = sst_sampleSceneColor(sampleCoord);
                 float mixFactor = sst_edgeReductionFactor(reflectHitScreen.xy, 4.0, vec2(0.5), vec2(0.95));
                 hitGeomNormal = normalize(hitGeomNormal * 2.0 - 1.0);
                 float hitDot = dot(-reflectDir, hitGeomNormal);

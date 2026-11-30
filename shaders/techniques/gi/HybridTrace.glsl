@@ -44,11 +44,11 @@ bool gi_screenInterval(vec3 p, vec3 d, inout vec2 interval) {
 
 vec3 gi_rasterPos(vec3 p) {
     vec2 uv = coords_viewToScreen(p, global_camProj).xy + uval_taaJitterUV;
-    return vec3(uv * uval_mainImageSize, near / -p.z);
+    return vec3(uv * uval_renderImageSize, near / -p.z);
 }
 
 vec3 gi_screenSurface(ivec2 pixel, float z) {
-    vec2 uv = coords_texelToUV(pixel, uval_mainImageSizeRcp) - uval_taaJitterUV;
+    vec2 uv = coords_texelToUV(pixel, uval_renderImageSizeRcp) - uval_taaJitterUV;
     return coords_toViewCoord(uv, z, global_camProjInverse);
 }
 
@@ -67,14 +67,14 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
     vec3 delta = gi_rasterPos(fma(d, vec3(span.y), p)) - a;
     vec2 stepDir = sign(delta.xy);
     int level = 0;
-    int maxLevel = min(findMSB(min(uval_mainImageSizeI.x, uval_mainImageSizeI.y)), 12);
+    int maxLevel = min(findMSB(min(uval_renderImageSizeI.x, uval_renderImageSizeI.y)), 12);
     // The common ancestor bounds the solid depth of every cell the segment visits.
     // A disjoint ray grows one level per step and clears this node before its step limit.
     vec2 endXY = a.xy + delta.xy;
     vec2 firstXY = min(a.xy, endXY);
     vec2 lastXY = max(a.xy, endXY);
     if (all(greaterThanEqual(firstXY, vec2(1.0))) &&
-        all(lessThan(lastXY, uval_mainImageSize - 1.0))) {
+        all(lessThan(lastXY, uval_renderImageSize - 1.0))) {
         // Keep a margin for the forward ULP step and separately rounded raster endpoints.
         vec2 pixelPad = max(vec2(0.001), 2.4e-7 * lastXY);
         ivec2 lo = ivec2(floor(firstXY - pixelPad));

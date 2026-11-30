@@ -6,7 +6,7 @@
 #include "/techniques/HiZCheck.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba32ui) uniform restrict writeonly uimage2D uimg_rgba32ui;
 
@@ -76,9 +76,9 @@ const float WEIGHT_EPSILON = 0.0001;
 void main() {
     ivec2 texelPos = ivec2(gl_GlobalInvocationID.xy);
     if (hiz_groupSkyCheckSubgroup(gl_WorkGroupID.xy, 3)) {
-        if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+        if (all(lessThan(texelPos, uval_renderImageSizeI))) {
             vec2 texelCenter = vec2(texelPos) + 0.5;
-            vec2 uv = texelCenter * uval_mainImageSizeRcp;
+            vec2 uv = texelCenter * uval_renderImageSizeRcp;
             ivec2 texelPosDownScale = DOWNSCALE_DIVIDE(texelPos);
 
             vec3 currView = coords_toViewCoord(uv, -65536.0, global_camProjInverse);
@@ -93,7 +93,7 @@ void main() {
             if (bool(clipFlag)) {
                 vec2 curr2PrevNDC = curr2PrevClip.xy / curr2PrevClip.w;
                 vec2 curr2PrevScreen = curr2PrevNDC * 0.5 + 0.5;
-                vec2 curr2PrevTexel = curr2PrevScreen * uval_mainImageSize;
+                vec2 curr2PrevTexel = curr2PrevScreen * uval_renderImageSize;
 
                 vec2 centerPixel = curr2PrevTexel - 0.5;
                 vec2 centerPixelOrigin = floor(centerPixel);

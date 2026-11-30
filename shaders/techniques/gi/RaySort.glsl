@@ -15,7 +15,7 @@ bool checkBinRayCount(uvec2 binIdx);
 
 void main() {
     uint clusterIdx = gl_WorkGroupID.x + gl_WorkGroupID.y * gl_NumWorkGroups.x;
-    uvec2 numClusters = (uvec2(uval_mainImageSizeI) + 31u) >> 5u; // 32x32 cluster
+    uvec2 numClusters = (uvec2(uval_renderImageSizeI) + 31u) >> 5u; // 32x32 cluster
     uint totalClusters = numClusters.x * numClusters.y;
 
     uvec2 binId = uvec2(clusterIdx % numClusters.x, clusterIdx / numClusters.x);

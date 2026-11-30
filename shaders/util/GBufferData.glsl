@@ -5,6 +5,7 @@
 #include "NZPacking.glsl"
 
 const uint MATERIAL_ID_UNDEFINED = 65535u;
+const int GBUFFER_TERRAIN_CUTOUT_BIT = 28;
 
 // GBuffer Data 32UI (RGBA32UI):
 // r:
@@ -34,6 +35,8 @@ struct GBufferData {
 
     vec3 albedo; // Still in its input space (Typically gamma encoded sRGB)
     bool isHand;
+    bool temporalReactive;
+    bool terrainCutout;
     bool forceBuiltInPBR;
     int bitangentSign;
 };
@@ -49,6 +52,8 @@ GBufferData gbufferData_init() {
 
     gData.albedo = vec3(0.0);
     gData.isHand = false;
+    gData.temporalReactive = false;
+    gData.terrainCutout = false;
     gData.forceBuiltInPBR = false;
 
     return gData;
@@ -84,6 +89,8 @@ void gbufferData2_pack(out uvec4 packedData, GBufferData gData) {
     packedData.r = bitfieldInsert(packedData.r, uint(gData.isHand), 24, 1);
     packedData.r = bitfieldInsert(packedData.r, uint(clamp(gData.bitangentSign, 0, 1)), 25, 1);
     packedData.r = bitfieldInsert(packedData.r, uint(gData.forceBuiltInPBR), 26, 1);
+    packedData.r = bitfieldInsert(packedData.r, uint(gData.temporalReactive), 27, 1);
+    packedData.r = bitfieldInsert(packedData.r, uint(gData.terrainCutout), GBUFFER_TERRAIN_CUTOUT_BIT, 1);
 }
 
 void gbufferData2_unpack(uvec4 packedData, inout GBufferData gData) {
@@ -91,6 +98,8 @@ void gbufferData2_unpack(uvec4 packedData, inout GBufferData gData) {
     gData.isHand = bool(bitfieldExtract(packedData.r, 24, 1));
     gData.bitangentSign = int(bitfieldExtract(packedData.r, 25, 1)) * 2 - 1;
     gData.forceBuiltInPBR = bool(bitfieldExtract(packedData.r, 26, 1));
+    gData.temporalReactive = bool(bitfieldExtract(packedData.r, 27, 1));
+    gData.terrainCutout = bool(bitfieldExtract(packedData.r, GBUFFER_TERRAIN_CUTOUT_BIT, 1));
 }
 
 #endif

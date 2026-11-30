@@ -46,8 +46,8 @@ void restir_temporalSplat(ivec2 texelPos) {
     }
 
     vec2 currScreen = currClip.xy / currClip.w * 0.5 + 0.5 + uval_taaJitterUV;
-    ivec2 outputTexelPos = ivec2(floor(currScreen * uval_mainImageSize));
-    if (any(lessThan(outputTexelPos, ivec2(0))) || any(greaterThanEqual(outputTexelPos, uval_mainImageSizeI))) {
+    ivec2 outputTexelPos = ivec2(floor(currScreen * uval_renderImageSize));
+    if (any(lessThan(outputTexelPos, ivec2(0))) || any(greaterThanEqual(outputTexelPos, uval_renderImageSizeI))) {
         return;
     }
 
@@ -56,7 +56,7 @@ void restir_temporalSplat(ivec2 texelPos) {
         return;
     }
 
-    vec2 centerScreen = coords_texelToUV(outputTexelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+    vec2 centerScreen = coords_texelToUV(outputTexelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
     vec3 centerViewPos = coords_toViewCoord(centerScreen, currViewZ, global_camProjInverse);
     vec3 previousGeomNormal = history_geomViewNormal_fetch(texelPos).xyz * 2.0 - 1.0;
     vec3 prevGeomNormal = normalize(previousGeomNormal);

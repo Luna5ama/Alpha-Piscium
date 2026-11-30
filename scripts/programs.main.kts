@@ -58,8 +58,9 @@ class ProgramScope internal constructor() {
                 defines.add(if (value != null) "#define $name $value" else "#define $name")
             }
 
-            fun constDefine(name: String, value: Any? = null) {
-                constDefines.add(if (value != null) "#define $name $value" else "#define $name")
+            // Shadesmith substitutes values here before Iris evaluates conditional directives.
+            fun constDefine(name: String, value: Any) {
+                constDefines.add("#define $name $value")
             }
 
             internal fun build() {
@@ -152,6 +153,9 @@ programs {
         }
         pass("/pass/setup/SkibidiEnvelope.comp.glsl") {
             cond("SETTING_DRT_TYPE == 0 && (!defined(HDR_MOD_INSTALLED) || !defined(HDR_ENABLED))")
+        }
+        pass("/pass/setup/ClearTemporalHistory.comp.glsl") {
+            cond("defined(SETTING_TAA)")
         }
     }
 
@@ -346,32 +350,29 @@ programs {
         pass("/pass/composite/VoxelDebug.comp.glsl") {
             cond("defined(SETTING_DEBUG_VOXEL_TRACE)")
         }
-        pass("/pass/composite/TAAPrepare.comp.glsl")
-        pass("/pass/composite/TAAResolve.comp.glsl")
-        pass("/pass/composite/FXAA.comp.glsl") {
-            cond("defined(SETTING_TAA)")
-        }
-        pass("/pass/composite/RCAS.comp.glsl") {
+        pass("/pass/composite/TAAPrepare.comp.glsl", "/pass/composite/CoveredRadiance.comp.glsl")
+        pass("/pass/composite/TemporalResolve.comp.glsl")
+        pass("/pass/composite/TemporalExpose.comp.glsl") {
             cond("defined(SETTING_TAA)")
         }
         val bloomLevels = 8
         for (i in 1..bloomLevels) {
             pass("/techniques/Bloom.comp.glsl") {
-                constDefine("BLOOM_DOWNSAMPLE")
-                constDefine("BLOOM_PASS", i)
+                define("BLOOM_DOWNSAMPLE")
+                define("BLOOM_PASS", i)
                 constDefine("BLOOM_RENDER_SCALE", 1.0 / (1 shl i))
                 cond("defined(SETTING_BLOOM)")
             }
         }
         pass("/pass/composite/BloomShape.comp.glsl") {
-            constDefine("BLOOM_PASS", 1)
+            define("BLOOM_PASS", 1)
             cond("defined(SETTING_BLOOM) && SETTING_BLOOM_SHAPE != 0")
         }
         for (i in bloomLevels downTo 2) {
             pass("/techniques/Bloom.comp.glsl") {
-                constDefine("BLOOM_PASS", i)
+                define("BLOOM_PASS", i)
                 if (i == bloomLevels) {
-                    constDefine("BLOOM_FIRST_UPSAMPLE")
+                    define("BLOOM_FIRST_UPSAMPLE")
                 }
                 constDefine("BLOOM_RENDER_SCALE", 1.0 / (1 shl (i - 1)))
                 cond("defined(SETTING_BLOOM)")

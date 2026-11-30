@@ -11,7 +11,7 @@
 #include "/util/SplitSumSpecular.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform restrict image2D uimg_main;
 layout(rgba16f) uniform writeonly image2D uimg_temp2;
@@ -22,7 +22,7 @@ layout(rgba8) uniform writeonly image2D uimg_rgba8;
 layout(rgba16f) uniform writeonly image2D uimg_rgba16f;
 
 void main() {
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         vec4 outputColor = texelFetch(usam_main, texelPos, 0);
         float solidViewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;
         vec4 exposureWeights = vec4(1.0, 0.0, 0.0, 0.0);
@@ -31,7 +31,7 @@ void main() {
         exposureWeights.x *= sqrt(BASE_VIEWZ_WEIGHT / (BASE_VIEWZ_WEIGHT + log2(1.0 + abs(solidViewZ))));
 
         if (solidViewZ > -65536.0) {
-            vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
             vec3 solidViewPos = coords_toViewCoord(screenPos, solidViewZ, global_camProjInverse);
             vec3 V = normalize(-solidViewPos);
             GBufferData gData = gbufferData_init();

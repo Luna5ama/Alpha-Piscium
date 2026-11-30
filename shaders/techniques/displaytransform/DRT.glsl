@@ -89,8 +89,8 @@ vec3 displayLook(vec3 val) {
     #endif
 }
 
-void _displaytransform_DRT_apply(inout vec4 color) {
-    color.rgb = displayLinear(color.rgb);
+vec3 displayGraded(vec3 scene) {
+    vec4 color = vec4(displayLinear(scene), 1.0);
     #ifdef AP_HDR_OUTPUT
     #if SETTING_TONE_MAPPING_LOOK != 0
     // One maps to the scene paper white. Retain signed wide-gamut channels and highlights above one.
@@ -98,8 +98,6 @@ void _displaytransform_DRT_apply(inout vec4 color) {
     encoded = displayLook(encoded);
     color.rgb = sign(encoded) * colors_eotf(COLORS_TF_SRGB, abs(encoded));
     #endif
-    vec3 scaled = color.rgb * (HdrGamePaperWhiteBrightness / max(HdrUIBrightness, 1.0));
-    color.rgb = sign(scaled) * colors_oetf(COLORS_TF_SRGB, abs(scaled));
     #else
     #if defined(SETTING_PRIMARY_COLOR_CALIBRATION) || defined(SETTING_HCM_COLOR_MIXER)
     {
@@ -137,5 +135,32 @@ void _displaytransform_DRT_apply(inout vec4 color) {
     #if SETTING_DRT_TYPE != 0
     color.rgb = saturate(displayLook(saturate(color.rgb)));
     #endif
+    #endif
+    return color.rgb;
+}
+
+#ifdef AP_HDR_OUTPUT
+vec3 displayEncodeHDR(vec3 linearColor) {
+    vec3 scaled = linearColor * (HdrGamePaperWhiteBrightness / max(HdrUIBrightness, 1.0));
+    return sign(scaled) * colors_oetf(COLORS_TF_SRGB, abs(scaled));
+}
+#endif
+
+void _displaytransform_DRT_apply(inout vec4 color) {
+    color.rgb = displayGraded(color.rgb);
+    #ifdef AP_HDR_OUTPUT
+    color.rgb = displayEncodeHDR(color.rgb);
+    #endif
+}
+
+vec3 displayCoverage(vec3 backgroundScene, vec3 foregroundScene, float coverage) {
+    vec3 foreground = displayGraded(foregroundScene);
+    vec3 background = displayGraded(backgroundScene);
+    #ifdef AP_HDR_OUTPUT
+    return displayEncodeHDR(mix(background, foreground, coverage));
+    #else
+    foreground = colors_eotf(COLORS_OUTPUT_TF, foreground);
+    background = colors_eotf(COLORS_OUTPUT_TF, background);
+    return colors_oetf(COLORS_OUTPUT_TF, mix(background, foreground, coverage));
     #endif
 }

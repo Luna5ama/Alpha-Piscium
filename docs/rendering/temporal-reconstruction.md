@@ -45,7 +45,7 @@
 
 **AP 现有画面的三个条件。**
 
-- **静止细节。** 同一表面重投影可靠、画面稳定时，AP 原生 TAA 使用对历史改动最小的邻域颜色 AABB。它在 YCoCg 中取包围邻域颜色的范围；范围内的历史可以保留。用均值和标准差构造的方差盒可能排除真实的少数亮色，连续多帧会把细线和纹理对比压低。实现按相机速度和转向平滑改变裁剪方式，在方差椭球、方差 AABB 和颜色 AABB 间过渡。水面与截图模式另有处理。新重建器以普通静止表面的颜色 AABB 结果作清晰度基准。[裁剪实现](../../shaders/pass/composite/TAAResolve.comp.glsl#L245-L300) · [相机运动与裁剪选择](../../shaders/pass/begin/UpdateGlobalData.comp.glsl#L239-L328)
+- **静止细节。** 同一表面重投影可靠、画面稳定时，AP 原生 TAA 使用对历史改动最小的邻域颜色 AABB。它在 YCoCg 中取包围邻域颜色的范围；范围内的历史可以保留。用均值和标准差构造的方差盒可能排除真实的少数亮色，连续多帧会把细线和纹理对比压低。实现按相机速度和转向平滑改变裁剪方式，在方差椭球、方差 AABB 和颜色 AABB 间过渡。水面与截图模式另有处理。新重建器以普通静止表面的颜色 AABB 结果作清晰度基准。[裁剪实现](https://github.com/Luna5ama/Alpha-Piscium/blob/22226662bb94683df4ef5fb864280b966905b413/shaders/pass/composite/TAAResolve.comp.glsl#L245-L300) · [相机运动与裁剪选择](../../shaders/pass/begin/UpdateGlobalData.comp.glsl#L239-L328)
 - **粗糙玻璃。** 半透明屏幕空间反射与折射先合成进场景颜色，最终时域累积负责平均残余随机噪声。`649eaa672` 已同时移除透明表面向 reactive、composition mask 写入的专用覆盖，并撤下当时不可靠的独立 SST 时域降噪。现有原型随底层不透明深度和运动重投影，仍处理实体、overlay 与无效重投影。新方案须保留玻璃的累积机会，同时观察镜头横移时的视差错误和拖尾。[移除专用覆盖的提交](https://github.com/Luna5ama/Alpha-Piscium/commit/649eaa67287b9631d4411ec4cf4a1d8cd25b142c)
 - **移动时的 GI 亮点。** 用户报告 FSR 原型在 GI 降噪之后仍会显出零星噪点和 fireflies，镜头运动时尤其干扰观感，这是原型一直未合入的原因之一。代码里有可选的 GI anti-firefly，混合强度随重投影历史长度从 1 到 4 帧逐渐上升。短历史像素是待核对的线索；现有记录还没有把这些亮点逐帧归到具体阶段。[原型 anti-firefly](https://github.com/Luna5ama/Alpha-Piscium/blob/b72a8b5fddeb2e52ea20a2c36eb16e0c30b0661b/shaders/pass/composite/GIDenoiserAntiFireFly.comp.glsl#L89-L125)
 
@@ -55,7 +55,7 @@
 | AMD FSR 3.1 | Reactive mask 可降低历史权重，transparency/composition mask 较温和，影响历史锁定和颜色裁剪。AP 原型将两个值都从实体反应标记与 overlay 覆盖生成，重投影无效时只额外提高前者。[AMD 输入说明](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/super-resolution-upscaler/) · [AP 遮罩写入](https://github.com/Luna5ama/Alpha-Piscium/blob/b72a8b5fddeb2e52ea20a2c36eb16e0c30b0661b/shaders/pass/composite/FSR3MotionVectors.comp.glsl#L39-L50) | 把双通道对照限定在有相应信号的实体、粒子或 overlay。粗糙玻璃沿用已移除专用覆盖的接线，核对其历史累积。 |
 | Intel XeSS-SR | 支持低分辨率运动向量加深度，也接受已膨胀的输出分辨率向量。可用连续权重的 responsive mask 提示缺少可靠运动的像素，Intel 建议同时检查历史减少引起的闪烁。[Intel 开发指南](https://www.intel.com/content/www/us/en/developer/articles/technical/xess-sr-developer-guide.html) | 固定相机，让实体横穿静态墙。分开观察前景向量是否串入背景、实体自身是否缺运动数据。前者试深度引导的前景速度选择，后者先用连续权重降低历史；速度膨胀无法补出上一帧骨骼姿态。 |
 | NVIDIA DLSS Super Resolution | NVIDIA 公开说明 DLSS 4.5 在场景线性空间训练和推理；Streamline 的 SR 接口使用颜色、深度、运动和曝光信息。[NVIDIA 技术说明](https://www.nvidia.com/en-us/geforce/news/dlss-4-5-dynamic-multi-frame-gen-6x-2nd-gen-transformer-super-res/) · [Streamline 接口](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS.md) | AP 原型把历史存为场景线性颜色，累积时临时进入可逆 AgX 域。固定采样、历史权重与锐化，对比在该域混合，以及在线性辐亮度域混合、用压缩亮度估计可信度。检查细小自发光和反射高光的能量、颜色与闪烁。这个实验用普通 shader 即可检验。 |
-| Playdead INSIDE TAA | 公开 shader 用当前邻域约束重投影历史，并让亮度差调节历史权重。[Playdead 实现](https://github.com/playdeadgames/temporal/blob/master/Assets/Shaders/TemporalReprojection.shader) | AP 原生 TAA 已有邻域与方差裁剪。分别对照 Playdead 的简化路径和 AP 随运动变化的裁剪，检查静止的颜色 AABB 能保住多少细节。[AP 原生 TAA](../../shaders/pass/composite/TAAResolve.comp.glsl) |
+| Playdead INSIDE TAA | 公开 shader 用当前邻域约束重投影历史，并让亮度差调节历史权重。[Playdead 实现](https://github.com/playdeadgames/temporal/blob/master/Assets/Shaders/TemporalReprojection.shader) | AP 原生 TAA 已有邻域与方差裁剪。分别对照 Playdead 的简化路径和 AP 随运动变化的裁剪，检查静止的颜色 AABB 能保住多少细节。[AP 原生 TAA](https://github.com/Luna5ama/Alpha-Piscium/blob/22226662bb94683df4ef5fb864280b966905b413/shaders/pass/composite/TAAResolve.comp.glsl) |
 | Qualcomm Snapdragon GSR 2 | 提供二阶段和三阶段的时域超分版本；三阶段版本把激活判定独立出来。利用深度不一致、亮度历史与局部颜色范围控制重投影。[SGSR 2 开发说明](https://github.com/SnapdragonGameStudios/snapdragon-gsr/blob/main/sgsr/v2/README.md) | 作为较轻的累积器对照。保持相同的 GI、玻璃输入与静态颜色 AABB 基线，比较额外一段历史分析能换来多少运动稳定性，再看 GPU 成本。 |
 | SMAA T2x | 边缘形态判断与时间方向的子像素采样相结合，公开实现可检查空间边缘恢复的贡献。[SMAA 作者项目](https://www.iryoku.com/smaa/) | 用作原生分辨率的边缘对照。先看远处细线与像素纹理在镜头停稳后的对比度；GI 时间降噪由单独的实验评价。 |
 | Adaptive Temporal Antialiasing（ATAA） | 为普通 TAA 难以重建的区域选择性追加光线采样，提高那些位置的观测质量。[ATAA 论文](https://research.nvidia.com/publication/2018-08_Adaptive-Temporal-Antialiasing) | 若短历史区的 GI 输入本身仍有稀疏离群值，可试在少量高风险像素增加 GI 采样。将新增的追踪毫秒计入总成本；原论文的硬件光追路径与 AP 的输入不同。 |
@@ -209,3 +209,420 @@ FSR 3.1 原型把当前帧的抖动位置计入采样距离，用 Lanczos 权重
 同深度纹样移动、消失及灯条熄灭的刷新判据由实现实验选择。从相同清晰历史开始，固定抖动和本帧估色器，比较旧位置残留降至参考幅度 5% 并持续低于该值的帧数，同时检查静止细纹的对比度和单帧 GI 离群值造成的误刷新。使用[相位预测的离线对照](#相位预测的离线对照)中的普通颜色累积作基线。
 
 **持续变化的检测候选。** 在明暗两侧各取得一次观测后，可分别对两侧残差的和、差做带限幅的双向累积和检测（CUSUM），并与两次连续同向超阈值的简化办法对照。以 `99fde776` 设计为起点的离线算例固定历史预测、每帧交替采一侧，每段 24 帧。用 5 万段独立噪声将每种方法的整段误报率校准至约 1%，另用 2.5 万段测试。每段插入一次 10 倍噪声标准差的亮点时，两次同向判据和 CUSUM 的整段误报率分别为 6.4% 与 3.9%。两侧持续变暗 0.75 倍标准差时，在 24 帧内首先正确检出亮度下降的比例分别为 16.9% 与 69.6%。改用一阶相关系数 0.75 的噪声，沿用原阈值，静态输入的 CUSUM 整段误报率升至 35.9%。这些数值描述检测器，在 AP 上还须测实际残差的时间相关、恢复延迟与拖尾。本机从主检出的 `.tmp/taa-sr-design/20261125-history-confidence/` 运行 `python probe.py` 可复现 `results.json`。[CUSUM 方法](https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc323.htm)
+
+## 统一管线实现检查点
+
+从 `2.1/dev@22226662` 接上共用重建，提供 100%、三分之二和 50% 渲染档。旧 FXAA、RCAS pass 和两项时域滤核选项退役。重建读取上一帧图块，写本帧未曝光的颜色、深度、轮廓矩和双色信息。曝光后的未锐化均值供 Bloom 使用。输出锐化从同表面邻域扣除能由覆盖率解释的色差。显示阶段用本帧的有符号 RGB 色差还原两侧，分别走 DRT、Look，再在显示线性 RGB 中混合。
+
+首版对普通像素使用双线性本帧估色与匹配的相位预测。轮廓候选用 3×3 点样本拟合直边或双边细杆，位置矩和旧轮廓用于回投影。可信细杆漏采时仅在当前采样点均避开旧杆投影、背景一致的范围保留旧颜色。两次同向亮度残差可缩短历史。实体、粒子及第一人称手部降低有效观测长度，粗糙玻璃沿用底层不透明表面的重投影。
+
+运行 `c1b50aba-9430-4b17-9370-9368ac06e532` 保存旧 FSR 回执清单、图集分析和软件 OpenGL 对照。旧回执有 32 份可解析结果，两个已知归档根中均未找到回执引用的 1,105 个视觉工件。生成的 1080p 分配在原生和降比例两档一致。法线贴图开、关各有 16、15 个 custom image 声明，理论纹理载荷为 1,200.5、1,104.5 MiB。相对基线增加约 94.9 MiB，来自 RGBA16F 和 RG32UI 图集扩展。数字由声明尺寸和格式计算，实机读回另记。
+
+llvmpipe 执行同一份重建 shader。输入为 AP R2 点采样，输出 72×60，轨迹包含静止、横移和停稳。末六帧在 48×40 输入下，开启历史使斜边平均绝对误差由 0.0645 降至 0.0453，使 0.8 像素杆由 0.1157 降至 0.0859。细杆总贡献仍是面积参考的 111%。原生输入下两组误差分别由 0.0346 降至 0.0254、由 0.0611 降至 0.0496。这组测量不含 GI、玻璃、输出锐化和 GPU 计时。
+
+<!-- vela:evidence {"run":"c1b50aba-9430-4b17-9370-9368ac06e532","path":"baseline-inventory.json"} -->
+<!-- vela:evidence {"run":"c1b50aba-9430-4b17-9370-9368ac06e532","path":"layout-audit.json"} -->
+<!-- vela:evidence {"run":"c1b50aba-9430-4b17-9370-9368ac06e532","path":"footprint-validation.json"} -->
+<!-- vela:evidence {"run":"c1b50aba-9430-4b17-9370-9368ac06e532","path":"software-resolve-final.json"} -->
+
+### 官方 Iris 1.10.4 图集复测
+
+`084fb4c2` 在 Minecraft 1.21.11、Iris 1.10.4、Sodium 0.8.2 的镜面房间固定机位上复测。原生和 1280×720→1920×1080 各开关一次法线贴图。四组都加载同一候选包并启用渲染管线，输出均为 1920×1080。法线开时读到 16 张 custom image，合计 1,258,836,992 字节，关时 15 张，合计 1,158,173,696 字节。数字按实际纹理尺寸与内部格式统计，只覆盖 custom image 的纹素载荷。第 90、91 帧各自读回的两个历史图块均有 2,073,600 个有限 RGBA 样本，GL 错误码为零。
+
+上一版在半透明深度图集上用输入高度跨行清屏，与读者使用的输出高度不一致。改为共用输出图块偏移、按输入范围清屏，并校正透射与反射的颜色采样坐标后，降分辨率四张截图上半屏的纯黑像素从 89.43%–90.15% 降至 0.029%–0.030%。固定机位复测覆盖了半屏故障，运动遮挡恢复、粗糙玻璃历史与整链 GPU 耗时另测。原始截图和探针读回在运行 `43b74ace-99b1-4ac0-83ea-afafa86edff4`，修复后的文件在 `results-csr-fix/`。
+
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"results-csr-fix/verification.json"} -->
+
+### 静止树叶、同深度纹理与异深度边缘
+
+AP-13 的 `130de95e` 与 `084fb4c2` 使用相同着色器。用户在原生档看到静止边缘抖动、树叶孔洞漂移、偶发残点及普通墙纹过锐，在降比例档看到树叶很难收敛。用主检出运行 `5fd141c9-9643-4409-89d8-111ca4150f23` 的 32° 斜边区分两个原因。轮廓颜色会直接覆盖已累积的均值。同一像素交替采到前后景时，单点深度匹配还会逐帧清空历史。单独去掉轮廓覆写可以改善同深度边，但会加重异深度边的抖动。
+
+`cef3fbb4` 在重投影位移小于 0.005 个输出像素、无实体或覆盖层反应、且不属于水面时，按本相位的真实采样位置累积场景线性颜色。降比例时只用落在本输出像素里的点更新计数。单点深度失配时，旧深度仍须在当前邻域有支持。运动继续走重投影和相位预测。轮廓的覆盖率、色差和位置矩参与双色显示与锐化。锐化限制每个通道剩余的邻域亮暗余量。连续两次当前邻域都落在旧亮度同一侧时更新历史，以响应静止视角下真正消失的纹理或灯光。
+
+| 静止复验 | 原生，修改前 → 候选 | 三分之二，修改前 → 候选 |
+| --- | ---: | ---: |
+| 同深度斜边，锐化前亮度峰峰值 | 34.2% → 3.85% | 48.9% → 2.57% |
+| 异深度斜边，锐化前亮度峰峰值 | 43.1% → 3.85% | 54.6% → 2.57% |
+| 白天树叶，最终显示信号峰峰值 | 4.00% → 0.67% | 5.79% → 0.76% |
+| 夜景方块墙纹，最终显示信号峰峰值 | 1.48% → 1.04% | 1.20% → 1.09% |
+
+前两行是 54 个部分覆盖像素的中位数，以前后景亮度差为单位。预热 128 帧，量测 64 帧。候选的异深度斜边在两档中都没有量到仅一帧历史的样本。后两行来自现有 Vibris 实例的 `shadow-forest-1-1080p` 和 `night-gi-1-1080p`，分别固定手动 EV −9 和 +3，预热 64 帧，输出 41 张连续的 1920×1080 图像。对同一裁剪中两版平均图的梯度取最高四分之一，再对逐像素的显示亮度峰峰值取中位数。夜景混合遮挡裁剪在原生档由 1.60% 升到 1.73%，三分之二档由 1.65% 降到 1.62%。
+
+白天树叶的 96 相位原生输入均值作参照，候选两档叶缘区域的场景线性亮度总量分别为参照的 97.2% 和 97.7%。两档全屏各 64 帧的曝光后未锐化结果均未检出非有限样本。软件 GL 另向当前颜色和旧历史注入 NaN 和无穷值，整片邻域无有效样本时清空计数，下一帧有效颜色即可重建。真实游戏中偶发残点的具体来源仍未定位。固定相机撤下同深度墙纹后，两档在第二帧的归一化平均绝对误差均约 0.002。锐化参数 0.0 与 0.5 的墙纹显示输出差异 P95，原生从 0.0189 降到 0.0108，三分之二从 0.00987 降到 0.00474。这是分别加载的两次 48 帧均值之差，包含上游光照波动。
+
+### 原速运动、参照与 GPU 用时
+
+运行 `43b74ace-99b1-4ac0-83ea-afafa86edff4` 的 `vibris-live/frames.html` 可逐帧比较原生、超分、2.1 原生基线和旧 FSR。三个机位保留原速静止、横移 0.75 方块、停稳共 41 帧的 RGBA16F 帧缓冲导出（16 位 RGBA PNG），以及先前的 13 帧对照和三个机位的 64 相位场景线性输入参照。镜面房间与夜景输出为 1920×1080，旧 FSR 测试房预设自身输出为 1280×720。FSR 比较从 `b72a8b5fd` 的 65% 档用测试补丁精确改为三分之二。图像回执记录机位、连续帧号和着色器时间。三个 64 相位参照和白天树叶 96 相位参照同时提供原始工作空间浮点数据和场景线性 sRGB 的全精度 EXR。
+
+RTX 3080 Ti、Iris 1.10.6-vibris.3、夜景固定机位和手动 EV +3。一次 GPU 计时票覆盖每档 64 帧预热、48 帧采样、反序复测与状态恢复。按实际程序入口逐帧相加，包含启用的重建、曝光、Bloom、显示变换及覆盖层程序。同一哨兵在八次测量中均为 0.01024 ms。
+
+| 输出 1080p，受影响程序合计的帧中位数 | 初测 | 反序复测 |
+| --- | ---: | ---: |
+| 2.1 原生基线 | 0.6595 ms | 0.6584 ms |
+| 候选原生 | 0.9175 ms | 0.9247 ms |
+| 旧 FSR，输入 720p | 0.9062 ms | 0.9114 ms |
+| 候选，输入 720p | 0.8888 ms | 0.8883 ms |
+
+最终呈现没有单独的程序计时。原生候选比 2.1 原生基线多约 0.26 ms，超分候选比等比例旧 FSR 少约 0.02 ms。第一版候选 `084fb4c2` 的独立八组计时在 `vibris-live/timing-2/`。镜面与夜景各留了原始 GI 和降噪输出分量，夜景漫反射静止裁剪的闪动 P95 从 0.147 降到 0.00539，镜面房间的镜面分量从 1.13 降到 0.0974。夜景灯具裁剪最亮 1% 的静止显示亮度均值在两档仍约为 0.99。移动光照变化与屏幕上的物体位移同时影响帧差。
+
+在同一夜景轨迹另用诊断着色器同步记录每帧 GI 降噪前后、时域重建前后和锐化后的场景线性亮度。夜景 320×192 裁剪内，每帧筛出非自发光表面上高于 3×3 中位数的最强 0.5% GI 离群点，同时单列材质解码为自发光的像素。原生横移的 16 帧中，前一组的 GI 中位数由 2.25 降至 0.0349，三分之二由 2.40 降至 0.0280。后一组原生的实际入射画面、重建与锐化后中位数为 0.906、0.915、0.910，三分之二为 0.892、0.887、0.885。每帧最强离群点的原图坐标和各段数值保存在 `vibris-live/gi-motion-stages.json`。非自发光表面也可有真实反光，单个点的分类仍须结合图像。
+
+0.8 像素细杆在停稳末六帧的总贡献分别为几何面积参照的 110% 和 103%。以面积参照的半峰值为阈，逐行插值测得的参照宽度为 1.22 个输出像素，两档重建分别为 1.29 和 1.07。截面峰值以两侧颜色差归一，参照为 0.669，两档分别为 0.610 和 0.530。降比例的杆仍偏暗，这些偏差以及原生档的混合遮挡区域应在目视验收中保留。
+
+镜面房间的默认玻璃实读粗糙度约为 0.001。固定机位和轨迹，单独将半透明最小粗糙度选项调到 4.0，四种玻璃材质的 68,903 个初始像素实读粗糙度均为 0.03125。用独立诊断导出识别每帧玻璃覆盖，两版画面使用正常输出。原生玻璃内部静止显示亮度的平均标准差从 0.00353 降到 0.00204，三分之二从 0.00312 降到 0.00209。对横移前被玻璃遮住、停稳阶段已露出的区域，比较停稳首帧与自身末七帧均值，原生绝对差从 0.00912 降到 0.00471，三分之二从 0.00914 降到 0.00442。离线双深度夹具另将前景边一次移开 8 个输出像素，两档在首帧均清除了露出区域内部的旧前景。
+
+候选包 SHA-256 为 `9f4a7102823e0670b2434bc9b4554eec7fa8f49eacccf3f331cfc3dd2f21efbc`。复用官方 Iris 1.10.4 兼容测试配置，在原生和三分之二各开关一次法线贴图，四组均确认加载该包。分配仍为 16 张、1,258,836,992 字节和 15 张、1,158,173,696 字节。每组都核对了实际输出和渲染尺寸、连续两帧的双历史图块读回、GL 错误码。各图块均有 2,073,600 个有限样本，错误码均为零。项目 Vela 运行的 `evidence-index.json` 索引实机原始清单、文件长度和摘要。
+
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"probe-tree-result.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"invalid-history.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"vibris-live/surface-readbacks.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"vibris-live/timing-cef3fbb4/timing-summary.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"vibris-live/frames.html"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"vibris-live/rough-motion.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"results-cef3fbb4-iris-1.10.4/verification.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"evidence-index.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"vibris-live/gi-motion-stages.json"} -->
+
+### 2026-11-26 日间植被、泥土与天空拖尾复验
+
+用户以 SPBR-21、基础级图集分别在 100% 和 50% 试用。泥土上的绿点在重载后保持静止也能出现。按屏幕原点和平铺周期对齐，图五裁剪中的 572 个异常绿点有 550 个落在固定 STBN 零值位置，图七为 433/433。旧 alpha-test 在纹理放大时可能求零的负次幂，随后乘零产生未定义结果。候选显式丢弃全透明纹素，基础级图集按当前相位观测叶片，带 mip 的地形裁剪按输出像素足迹选择纹理级别。曾对真实桦叶贴图试用四点预滤波，单层剪影在第一轮原生测试中的平均覆盖率从参照的 56.1% 升至 68.9%，已撤回这条路径。
+
+修订 `24475d7b` 将相机平移纳入静止判断。树叶移开时，天空投影可保持在原屏幕坐标。运动中的四个历史颜色采样点各自核对深度，重新露出的天空也要经过色度边界检查。静止时从地形裁剪 G-buffer 的第 28 位识别叶孔。地形裁剪和动态表面标记占用历史深度的两个低尾数位，读取深度时清除这两位。这样同一静止像素能积分不同深度的叶片和背景，横移时仍按可见表面选历史。静止时写入半精度场景线性均值，按相位对舍入作抖动。同一表面上的平滑光照过渡使用线性插值，模型拟合另取深度或反照率变化作依据。
+
+在现有 Vibris 实例的 `Dump Forest` 录制五个机位，共用 1920×1080 输出、45° 视场、固定日间时刻及曝光。采用用户实际的 SPBR 资源，诊断补丁将地形颜色图集采样固定在 mip 0，保留其他材质贴图和实例本身的 mip 设置。每条轨迹热身 96 帧，连续读出静止、横移、停稳的 31 帧。近树横移 1.8 格，泥土断面、桦木林、草地与远林分别按同轨迹比较。保存的 `cef3fbb4` 与候选片段可逐帧检查。原有 41 帧运动轨迹、三景 64 帧参照和官方 Iris 1.10.4 四组合读回仍在上一节的独立运行。
+
+在已经露出、与当前几何隔开三个像素的天空，用同机位当前帧的天空颜色衡量偏绿。1× 横移的 503,432 个像素帧中，偏绿超过 8/255 的比例从 1.38% 降至 0，0.5× 的 509,878 个像素帧从 3.02% 降至 0。该筛选不包含紧贴剪影的三像素带。远处桦树裁剪在停稳末八帧的边缘亮度峰峰值 P95，从 0.117 降至 0.049（1×），从 0.185 降至 0.067（0.5×）。显示亮度范围为 0–1。0.5× 桦叶横移段的平均空间梯度从 0.0554 升至 0.0593，停稳后仍有可测闪动。
+
+对宽 0.8 像素、与背景有深度差的细杆，面积参照的半峰值截宽为 1.22 像素。候选在原生、三分之二和半分辨率分别重建为 1.19、1.14 和 1.01 像素，归一峰值分别为 0.621、0.600 和 0.567，参照为 0.669。同深度、仅由亮度形成的细线在半分辨率更容易变细，实测截宽为 0.61 像素。
+
+泥土断面以 1,140×230 的固定裁剪筛出相对邻域突出的绿色像素。静止开场每帧中位数从 949.5 降至 20.5（1×），从 966.5 降至 17（0.5×）。停稳末八帧从 30 降至 12、从 6 降至 0。这些计数含正常纹理交界，用于同一裁剪的前后对照。半分辨率地面阴影仍有块状边缘。以同版原生对照，在横移的高梯度阴影区域，新版显示亮度绝对差均值为 0.0146，旧版为 0.0136。仅输出当前帧重建颜色、将历史置信度及轮廓矩置零时，同一测量为 0.0332。该阴影在当前帧已经损失细节，候选的时域累积能减小误差，最终误差仍略高于旧版。泥土纹理边在相同测法下从 0.0095 降至 0.0080。
+
+RTX 3080 Ti 的 Vibris 反序计时覆盖 64 帧热身与其后 48 帧采样。按帧加总实有计数的地形实体组、读取历史年龄的 GI 去飞点、重建、曝光、Bloom、显示和覆盖层。1× 从 1.7024／1.7014 ms 到 2.0316／2.0383 ms，0.5× 从 1.2360／1.2344 ms 到 1.5375／1.5380 ms，两轮哨兵均为 0.01024 ms。最终呈现没有单列计时。各框架组的可计时总和在 1× 约为 39.9→40.5 ms，在 0.5× 约为 24.7→25.4 ms。分配布局沿用上一版。本轮实机为 Iris 1.10.6-vibris.3，候选 ZIP 的 27 项 GLSL 编译检查包含 TAA 与法线贴图开关。包的 SHA-256 为 `8160c4ff7b33f502884dfad43224097397d5844254f07fcfceedbc50ddbb4f43`。
+
+以 `a27a4687` 单独修正运动历史后，读取开场亮度波动最高的一成桦叶像素，1× 在该组中仍有 52.7% 的样本历史权重低于 4，0.5× 为 89.9%。加入地形裁剪标记后降至 0.48% 和 4.14%，两档该组的历史权重中位数分别为 89.6 和 27.1。RG32UI 的偶、奇帧状态分别使用生成坐标 (0,0) 和 (0,1) 的输出尺寸图块。将每帧当前标记与下一帧的前史标记逐像素核对，两个方向在两档的 30 次相邻帧比较中均无不匹配。
+
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"sky-ghost-live-cutout.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"history-age-cutout.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"parity-cutout.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"wall-speckles-cutout.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"timing-cutout.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"metrics-cutout-sky-grove.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"half-shadow-current.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"half-shadow-cutout.json"} -->
+<!-- vela:evidence {"run":"40da4f45-a311-4aef-8529-393c69f60a35","path":"evidence-index.json"} -->
+<!-- vela:evidence {"run":"43b74ace-99b1-4ac0-83ea-afafa86edff4","path":"strip-width.json"} -->
+
+### 2026-11-26 半分辨率地面阴影复验与正式 ZIP 烟测
+
+在现有 Vibris 实例的 `Dump Forest` 墙面机位，使用 SPBR-21、基础级地形颜色图集、固定曝光与同一段 31 帧轨迹。输出 1920×1080，半分辨率为 960×540。以重新采集的 `24475d7b` 原生画面作为公共参照，在 600×200 的地面阴影裁剪里取原生梯度最高的 20% 像素。下表是显示亮度绝对误差的平均值。组内相邻帧编号和相机位置已核对。相同着色器在半分辨率复跑两次，横移段两次输出之间的平均差也有 0.0100。因此亚千分位的总误差差异需要结合细节差异和分段表现判断。
+
+| 半分辨率路径 | 静止 | 横移 | 停稳 | 受影响阶段 GPU 时间，两轮中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 正式包默认 | 0.0146 | 0.0145 | 0.0158 | 1.775／1.776 ms |
+| 重建末端按近邻同反照率平滑 | 0.0159 | 0.0141 | 0.0175 | 1.904／1.902 ms |
+| 运动时提高贴近目标像素的相位样本权重，静止时拓宽接收足迹 | 0.0109 | 0.0164 | 0.0159 | 1.789／1.787 ms |
+| 平坦同色区域按未抖动的光照网格取样 | 0.0122 | 0.0146 | 0.0153 | 1.703／1.700 ms |
+| 仅在上游阴影接收点反投影时扣除抖动 | 0.0152 | 0.0143 | 0.0163 | 1.788／1.792 ms |
+| 正式包，PCSS 遮挡物搜索 16、可见性采样 64 | 0.0143 | 0.0137 | 0.0161 | 1.988／1.990 ms |
+
+关闭时域贡献并输出当前帧重建颜色时，半分辨率横移对同样关闭历史的原生误差为 0.0332。对公共的已累积原生参照，该半分辨率当前帧误差为 0.0257，累积后为 0.0145。仅补正阴影接收点抖动后，当前帧横移的两档差为 0.0336。该坐标差可以从 `ShadowSample.comp.glsl` 和 `DirectLighting.glsl` 复核；单独补正它并未消除当前帧的块边。
+
+较密 PCSS 在运动时减少阴影边缘的细碎起伏。比较公共原生参照，去除误差图的低频分量（高斯 σ=3 输出像素）后，开场／横移／停稳的局部平均差由 0.00760／0.00986／0.01159 变为 0.00627／0.00847／0.01013。停稳末八帧的边缘亮度峰峰值 P95 却从 3.22% 增至 5.57%；较密采样不能同时保证停稳过程更平顺。默认 PCSS 为搜索 4、采样 16，两项同时改变，数据只支持组合效果。RTX 3080 Ti 的往返计时从热身前持票，按臂预热 64 帧、采样 48 帧，连同 `composite12_a` 阴影生产、地形组和既有时域消费链计数，哨兵均为 0.01024 ms。保留正式包默认重建，可用包内选项复核高采样效果。
+
+正式包着色器修订为 `24475d7be4e4c49f44a2445d563fc14150ad7fe2`。打包输出与官方 Iris 1.10.4 实际加载目录内的 ZIP 均为 SHA-256 `8160c4ff7b33f502884dfad43224097397d5844254f07fcfceedbc50ddbb4f43`。普通 ZIP 在原生和 1280×720→1920×1080、法线贴图开关共四种组合下均启用渲染管线，连续两帧实际输出，GL 错误码均为零。法线开为 16 张 custom image、1,258,836,992 字节，关为 15 张、1,158,173,696 字节；四组历史图块均读到有限值。记录保留官方 Iris JAR、普通包内 G-buffer 和时域入口的散列、启动日志、实际选项和八张原始画面。
+
+仅输出当前帧时，把两档的 PCSS 同时调密，横移段的跨分辨率阴影误差从 0.0332 降到 0.0227，高频误差从 0.0263 降到 0.0109。固定同一张已累积的默认原生参照时，半分辨率当前帧的误差也从 0.0257 降到 0.0179。改善在输入采样端已经出现。正式包开启累积后，半分辨率高采样在距剪影至少三像素的 509,878 个横移天空像素帧中仍有零个超过偏绿阈值。泥土绿点开场／运动／停稳的每帧中位数仍为 17／0／0，远桦叶停稳八帧的亮度峰峰值 P95 两档采样设置均为 6.67%。
+
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"matched.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"dense-input.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"sky-ghost-live.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"wall-speckles.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"grove-check.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"stability.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"ordinary-zip.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"timing-cutout.json"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"shadow-comparison.mp4"} -->
+<!-- vela:evidence {"run":"800179f5-a3a2-41c2-aa1f-f87b6c77e38f","path":"evidence.json"} -->
+
+## 2.1 半分辨率运动重投影与色度矩试验
+
+此轮从 `24475d7b` 的画质试用继续，范围包括收件 411、421 与 `ap-sr-luma-chroma-moment-trial-20261126`。设计修订为 `e6a5d11d` 和 `0e79fd28`。半分辨率原图未记录包 SHA。显露修订 `ca8492c7` 逐样本核对实体标记，分开仅存天空的历史与已采到地形的静止叶孔，按可见面积计算历史年龄。它在受控地形显露时把 0.5× 实心区恢复到 10% 残留所需的 P95 从超过 60 帧缩至 7 帧；实际入场首个测量帧已有约 92% 的探针看到地形。固定相机下，羊离开后露出植被的中位恢复帧为首帧，仍有超阈值长尾。
+
+`f4503a3e`（A）保存两个亮度信号一阶矩。足迹与通过同表面检查的各旧像素分别相交，积分局部线性信号，把颜色及面积矩转换到当前输出像素内再合并。用实际抖动位置和权重拟合横纵斜率，保留采样未约束方向的先验。几何覆盖率与位置矩、pixel lock 和未锐化场景线性历史继续承担原有职责。`e5fbfb68`（B）在同一亮度通路上增加 Co、Cg 的横纵矩。显露、历史年龄、抖动与限幅策略共用。B 追加一对 R32UI tile，始终交替读写。正式 ZIP 均在官方 Iris 1.10.4 上，以 1920×1080 与 1280×720→1920×1080 各试法线开、关，均完成编译、出图和隔帧读回。
+
+日间 SPBR-21、地形 mip 0、FOV 45°、手动 EV −6，960×540→1920×1080。近处同一块实心墙纹的横移和转头位移中位数分别为 23.06、23.04 个输出像素/帧。运动梯度相对各自静止值，ca8492c7 为 86.76%／83.38%，A 为 90.05%／88.79%，A 的同帧 FSR3 对照为 91.05%／89.77%（`b72a8b5f`）。上一版 A（31c5cc81）的两条轨迹中，墙面有效历史和支持面积均为 100%，历史年龄中位数 19.98／19.23 帧。38.29%／47.08% 的墙面探针帧读到了至少一个非零信号矩。普通墙纹的读数与仅凭画面猜测低置信度不符。
+
+对工作色域亮度和 `(R+2G+B)/4` 同为 0.34 的两种砖色，0.5× 横移的 10–90% 色边宽度从 A 的 2.97 降为 B 的 1.31 输出像素，16×16 参考为 0.79。两版灰泥亮度对比度均为参考的 89.34%，单帧有色脉冲在后一帧起均无 RGBA16F 可测残影。静止实机中，0.5× 的 B 比 A 增加0.47 ms 整链 GPU 时间，原生增加0.50 ms；双历史增加 16,588,800 B。堆积天空历史的实体显露、普通墙面的频率损失、亮背景吞叶需分别观察。SPBR 叶片遮罩测试中，保持约 50% 的真实覆盖，0.5× 暗背景下显示等效叶面积为 49.46%，亮背景下为 15.23%。色度矩试验只解决信号搬移中的一部分损失。保留 A 与 B 供同机位复看，画质与成本的选择留给用户。
+
+写端另核对了只有窄范围观测的极限。x=±⅛ 的两个等权样本给出横向斜率 0.4000001；原型 A 31c5cc81 和 B 8e88f62f 在周围极值仅 0.45／0.55 时把它限到 0.15。最终 A／B 保留部分覆盖下拟合所得的范围，编码后斜率为 0.421875，未知纵向沿用先验。停稳后要求色边连续八帧 ≤1.25 像素，0.5× 受控砖纹在 A 的第 351 帧和 B 的第 55 帧达到，首个静止帧计为 0。静止耗时低估运动开销。固定当前墙面输入，回放相邻相机变换，在横移／转头时 B 比 A 的受影响整链分别增加 4.10／3.92 ms，实机轨迹画质另行取帧。
+
+同帧图、运动短片、高采样参照、实际游戏 SHA、时间口径和可试包均从运行 `650f343e-afa4-422f-8670-4d44eda9046f` 的 `results.md` 进入。受控序列和实机结果分别记录；实体 AI 的运动轨迹在两次实录间有差异。
+
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"results.md"} -->
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"delivery-provenance.json"} -->
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"evidence/controlled-fit.json"} -->
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"evidence/moment-traces.json"} -->
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"evidence/timing-e5fbfb68.json"} -->
+
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"evidence/fit-motion-cost.json"} -->
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"evidence/write-corrected.json"} -->
+<!-- vela:evidence {"run":"650f343e-afa4-422f-8670-4d44eda9046f","path":"evidence/apertures.json"} -->
+
+## 2.1 仅亮度矩的运动与远竹复验
+
+收件 452、453 将色度矩 B `e5fbfb68` 归档在 `codex/temporal-moment-chroma-2-1`。从仅亮度矩 A `f4503a3e` 接续。用户的竹林原图没有包 SHA、倍率和轨迹。复验以 1.21.11-Vibris 的日间 Dump Jungle 竹林和 Dump Forest 实心墙为条件，SPBR-21、地形 mip 0、固定 EV −6、FOV 45°。同一帧的 960×540 输入分别由 FSR3 `b72a8b5f`、A 和候选 `ac768a68` 重建至 1920×1080。三个 640 像素宽的窗口保留输出像素原尺寸。
+
+A 的横移墙面 6,120 个有效探针都找到同表面历史，裁剪、混合及最终输出保留的历史与当前色差投影分别为 91.5%、83.0%、82.4%。本次在重投影时以同表面邻域估计搬移造成的局部曲率误差，扣除旧亮度矩已搬运的部分。天空与竹秆交替被采到时，按最近的真实 cutout 深度和前后层相对屏幕位移选择前景运动；完全漏采的单帧只查询上帧实测深度。前景深度写回来自当前观察。在仿射足迹上用有向边和垂直条带计算面积、质心与协方差，移除裁剪顶点数组。20,300 个含剪切、旋转、共边和空交集的输入，相对原面积的绝对误差最大为 1.79×10⁻⁷ 平方像素。
+
+配准同一实心墙，横移／转头的运动梯度相对各自静止值，FSR3 为 91.27%／89.69%，A 为 90.86%／88.89%，候选为 91.37%／89.88%。两处远竹横移的边缘配准 MAE，A 到候选为 0.0590→0.0528、0.0570→0.0528，同帧 FSR3 为 0.0436、0.0383。受控细杆少画面积下降，多画面积上升，轮廓仍有稳定性取舍。RTX 3080 Ti 受影响整链，同一当前墙面输入回放实录前帧变换，横移 A／候选为 6.536／5.624 ms，转头为 6.213／5.412 ms。
+
+原生分辨率在同一竹林横移，左／右边缘的配准 MAE，从 A 的 0.0493／0.0482 到候选 0.0506／0.0465。
+
+运行 `6750fe72-2f45-409e-b2dd-83cf0097157e` 的 `results.md` 含运动视频、同帧图、竹秆与显露的逐帧读回、原生手持物换槽、普通 ZIP、目标版布局比对和实际计时范围。保留先前 B 的真实视频与计时。画质交用户复看。
+
+<!-- vela:evidence {"run":"6750fe72-2f45-409e-b2dd-83cf0097157e","path":"results.md"} -->
+<!-- vela:evidence {"run":"6750fe72-2f45-409e-b2dd-83cf0097157e","path":"verified-candidate.json"} -->
+<!-- vela:evidence {"run":"6750fe72-2f45-409e-b2dd-83cf0097157e","path":"strip-integral.json"} -->
+<!-- vela:evidence {"run":"6750fe72-2f45-409e-b2dd-83cf0097157e","path":"layout-compatibility.json"} -->
+
+## 2.1 植被透空、竹秆漏采与剪影运动
+
+收件 467 复验用户退回的 `83728e22`。日间 SPBR-21，常规材质过滤与 alpha-test，在 1.21.11-Vibris 的同一实例分别用 1×、0.5× 输入输出到 1080p。原图缺机位和内部倍率，替代机位涵盖桦叶横跨亮岸与暗地表、山脊竹秆、同一树冠的中心和周边。回放静止、横移、原地转头与停稳，检查剪影内外各两像素及三像素以外新显露的天空。树冠朝向改变时，用相机姿态配准相同世界视线，并以实机逐相位 G-buffer 辨认内外及孔洞。
+
+候选 `5206f061` 用实测前后深度及 cutout 命中重建叶片覆盖，在前景坐标传递覆盖面积、一阶矩和未锐化的颜色。双色表示把前后景色差直接交给显示。旧版在亮地表前已保留大部分线性均值，却衰减或丢失了显示所需的双色描述。相位相同的半分辨率桦叶运动对照中，高采样参考叶面积为 56.2%，旧版在亮背景上显示 30.3%，候选为 60.0%。实机同一竹梢连续五帧中心采到天空，候选从同深度邻域恢复前景覆盖 0.16–0.49，pixel lock 始终为零。缺少可靠前景观察或层间视差超过阈值时仍会丢弃旧覆盖；受控稀疏杆运动时少画面积下降，但多画面积略升。
+
+横移和转头要分别观看。半分辨率横移的中心树冠剪影内／外两像素配准亮度差从 0.0556／0.0987 降至 0.0485／0.0832，转头时外侧改善但内侧仍会抖动。半分辨率停稳后，原生和半分辨率所有相位均未采到几何的天空里，距轮廓两像素以外未见超阈值绿影；在紧邻轮廓的两像素内，周边机位超出邻近天空 8 个绿色码值的样本升至 2.31%。前后景均为植被时也可能回退。正式试用 ZIP `e78c25d7` 同时修正了 Bloom 程序条件在打包时丢失的问题。对各帧配准后，两档普通 ZIP 与源码的画面平均差均低于一个 8 位码值。正式包保留原历史图集、物理 image 数与双历史字节数；RTX 3080 Ti 亮岸配对的受影响整链增加 0.339 ms（半分辨率）、0.386 ms（原生）。
+
+运行 `cf253c82-8c97-4945-8e1d-2ea807e289ec` 的 `results.md` 保存逐帧竹秆及前景命中、普通成像短片、原件、手持换槽、两档 ZIP 实载与计时。执行回归时先在同相位桦叶遮罩仅替换暗／亮背景，再移走细杆，检查第一帧新显露区域。静止参考、实机、CPU／软件 GL 受控输入各用对应记录。实机继续核实泥土孤立色点、天空与剪影，以及同一世界竹秆漏采和重现的帧。
+
+<!-- vela:evidence {"run":"cf253c82-8c97-4945-8e1d-2ea807e289ec","path":"results.md"} -->
+<!-- vela:evidence {"run":"cf253c82-8c97-4945-8e1d-2ea807e289ec","path":"verified-exports.json"} -->
+<!-- vela:evidence {"run":"cf253c82-8c97-4945-8e1d-2ea807e289ec","path":"bamboo-gaps.json"} -->
+<!-- vela:evidence {"run":"cf253c82-8c97-4945-8e1d-2ea807e289ec","path":"same-crown.json"} -->
+<!-- vela:evidence {"run":"cf253c82-8c97-4945-8e1d-2ea807e289ec","path":"final-receipt.json"} -->
+
+### SR 画质逐条件回归
+
+收件 472 的原图记录了 0.5× 远处植被在天空前持续闪烁、叶丛里出现天空小圈。复跑优先用 960×540 输入、1920×1080 输出，再测原生 1080p。每个实际机位、背景、倍率和运动条件均须有三路同帧输出，分别来自项目 `2.0/fsr3@b72a8b5fddeb2e52ea20a2c36eb16e0c30b0661b`、待修 AP 和新候选。三路共用当前场景线性颜色、深度和材质、抖动、相机姿态、正常材质过滤、曝光与显示条件。原生条件的 FSR3 也用 1×。记录实载修订、采样倍率、当前输入来源和各自的锐化设置。在新增机位或背景时补齐该条件的三路拍摄。
+
+每组先充分热身，再固定机位连续采集多个相位窗口，单独保留横移、原地转头和停稳段。本版 AP 用连续 R2 抖动，远处 cutout 的 alpha 阈值轮换 32 帧。这里固定拍摄 96 帧，覆盖三个完整 alpha 窗口，同时读回 R2 样本在输出像素内的位置。用同一片树冠的中心和周边、亮岸和暗地表前的桦叶、天空前的竹秆以及普通墙纹回放。按输出像素原尺寸、实速导出，局部放大对准三路的同一世界位置。
+
+以多相位几何命中或高采样画面识别叶孔，分别统计叶片内假孔的面积和持续帧数、真实孔洞里的多余前景，以及剪影内外两像素和更远显露区的残色。跟踪同一位置的 alpha/depth 命中、前景覆盖、历史年龄、有效性、lock、锐化前颜色和显示结果。按机位、背景和运动阶段给出相对项目 FSR3 的得失。检查正式 ZIP 的实际着色器和最终画面，再由用户复看。
+
+本机的三路复跑入口为主检出运行 `55844101-5bdc-42e7-9669-860771cb1b3c` 的 `replay.md` 与 `replay-quality.py`。在新运行按七个已登记预设采集。复核现有成片时，运行 `python scripts/test/verify-temporal-comparison.py <运行目录>`。检查器读取每帧真实的 FSR3 完成戳、相机姿态、抖动和曝光，以及两条轨迹的租约和色差读数，最后核对实速视频哈希。新增实际条件时扩展采集和检查矩阵。
+
+### 472 的天空小孔与远岸树冠
+
+在 `e78c25d7` 上，叶簇邻域内的最近深度随相位切换，即使连续两帧都实际采中叶片，也可能丢失前景覆盖历史。近树冠的一次跳变使覆盖由 99% 掉到 61%。第一轮 `27260b74` 改用距输出位置最近的实际叶片命中，分开累计前后景颜色，并为足迹内的一侧漏采保留另一侧的条件颜色。近树冠 1,098 个强前景像素中，锐化前相邻帧相对亮度差从 3.63% 降到 0.24%。远岸仍不稳，26,114 次退出双层历史中有 25,974 次遇到叶片、树干和地表深度交错。
+
+`f815fe6f` 对静止和原地转头保留同一视线上的前后景覆盖。横移时，实测最远和最近层的重投影位移相差小于半个输出像素，才允许共享这段交错表面的覆盖历史。漏采时对靠前地表的回退同时核对已知接收面颜色与深度。投影平面内倒数视深呈仿射分布。这一检查让共面 cutout 与实心纹理继续使用通用颜色矩。普通包内改变的是 `composite49.csh`。
+
+在日间远林天际线，0.5× 的配准帧间亮度变化，按项目 FSR3／旧 AP／候选排序，长静止为 1.09／9.35／0.94，横移为 3.19／10.63／4.89，转头为 5.90／16.77／3.54 个显示码值。原生同机位分别为 2.09／8.87／1.30、5.15／8.72／4.37、9.56／12.73／4.11。半分辨率近树冠的明确前景像素中，旧包假孔最长持续 7 帧，FSR3 和候选都没有跨过假孔阈值。半分辨率远林、山脊竹林横移时的稳定性仍落后 FSR3，近岸亮背景的运动颜色误差也较高。原图的精确机位及包哈希未知，本文数据来自替代机位。
+
+RTX 3080 Ti 上，0.5× 远林固定机位的受影响整链由 1.982 ms 变为 1.953 ms，原生由 2.371 ms 变为 2.343 ms。用固定亮岸输入回放实录横移变换时，0.5× 由 6.395 ms 增至 7.598 ms，原生由 7.392 ms 增至 8.646 ms。每个结果取两次 55 帧中位数的平均，顺序为旧／新／新／旧。
+
+运行 `574abb02-ba44-4b8a-a58b-a80417b02159` 保留近树冠复现、第一轮成片及否决的共面判据。运行 `55844101-5bdc-42e7-9669-860771cb1b3c` 的 `results.md` 汇总最终两档的普通 ZIP 成像、GPU 计时、新显露天空、树冠中心／周边、亮暗地表、两根存档竹秆和泥土墙。打开 `review.html` 查看 1:1 实速比较与同一叶缘的 4× 放大。`comparison.md` 列出每个机位、背景及阶段相对 FSR3 的得失。
+
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"27260b74-fixed-trace.json"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"captures-sha256.tsv"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"comparison.md"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"e78c25d7-fixed-trace.json"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"geometry_trace.py"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"matrix.json"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"ordinary.json"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"physical-history.json"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"replay.md"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"results.md"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"review.html"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"three.py"} -->
+<!-- vela:evidence {"run":"574abb02-ba44-4b8a-a58b-a80417b02159","path":"timing-27260b74.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"captures-sha256.tsv"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"comparison.md"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"farbank-mixed-depth.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"frozen-zip-f815fe6f.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"horizon-50-sky-hole.png"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"leaf-display.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"matrix.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"model-results.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"ordinary.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"ordinary-horizon.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"physical-history.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"replay.md"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"results.md"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"reveal.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"review.html"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"sky-50-sky-hole.png"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"timing-f815fe6f.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"timing-skyline-f815fe6f.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"zip-compatibility.json"} -->
+<!-- vela:evidence {"run":"55844101-5bdc-42e7-9669-860771cb1b3c","path":"zip-vs-comparison.json"} -->
+
+### 远处多层植被的运动不透明度
+
+收件 481 复看了 `f815fe6f` 的静止叶片，退回了移动时透天空的树冠与静止细竹。候选 `cf64fa21` 对有部分透明度的地形纹理，在抖动射线落点读取零级 alpha，使用材质本身的裁剪阈值；叶片颜色仍按输出像素足迹过滤。固定镜头保留较长的覆盖率和前后景颜色历史。横移时用与背景有确定深度顺序的前景重投影，纯转动可共用射线方向。运行 `88e1f7d4-b31e-4811-8e5f-f82a2487edf4` 保存两种对照：旧包和候选各自实际的材质采样，以及相同材质输入上的旧、新重建。项目 FSR3 为 `b72a8b5f`。
+
+七个日间机位在固定 EV −6、FOV 45°、SPBR-21 与正常纹理过滤下，比较 960×540→1920×1080 和原生 1080p。独立参考在相同的静止、横移中段和转头中段冻结相机，每个原生像素以 240 个抖动落点逐射线判断材质、逐样本过显示变换，再平均线性显示光。半分辨率横移，旧包约 95% 的历史支持面积通过，但当前材质输入已漏掉多层叶片。远林实心内部的归一化欠覆盖由 45.1% 降到 7.1%，真孔内多画由 4.6% 增到 5.6%；转头分别为 47.9%→5.1%、4.8%→4.8%。单独固定阈值就改善了内部欠覆盖；再按射线取 alpha，使静止混合边缘 RGB 误差由 18.34 降至 4.73 码值。FSR3 在相同新输入的横移帧内欠覆盖约 1.0%；三路实速对照应同时看内部、真孔和边缘。
+
+固定镜头半分辨率的受测竹秆在 96 帧内仍有最长 11 帧中心漏采。用 240 相位共同端点测得的峰值对比度第 5–95 百分位从 0.492–0.548 收至 0.495–0.511，光学宽度中位数为 1.08 px，参考 0.99 px。RTX 3080 Ti 亮岸横移，受影响整链的半分辨率／原生配对中位数从 `f815fe6f` 的 7.62／8.62 ms 降至 6.88／7.89 ms，早期 `e78c25d7` 为 6.42／7.38 ms。各场景的剩余误差、显露、停稳和性能以该运行的结果表及普通包出图为准。
+
+原生远林横移的内部欠覆盖从 45.1% 降至 3.4%。半分辨率远岸横移，亮地表背景从 19.0% 降至 10.8%，近岸亮底由 6.4% 升至 6.8%。地表控制组另外把同一树冠的背景替换为实测地表颜色，并剔除所有复拍中分类发生变化的探针及相邻像素。远林固定镜头的整链在本次两档配对中分别增加 0.006、0.012 ms。
+
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"results.md"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"comparison.md"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"review.html"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"captures-sha256.tsv"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"reference-panel.png"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"stalk-optics.json"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"ordinary.json"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"physical-history.json"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"matrix.json"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"edge-player.json"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"timing-cf64fa21.json"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"timing-skyline-cf64fa21.json"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"481-notes.md"} -->
+<!-- vela:evidence {"run":"88e1f7d4-b31e-4811-8e5f-f82a2487edf4","path":"replay.md"} -->
+
+### 运动时的亚像素覆盖与天空端点
+
+从 cf64fa21 实施的候选 `82d557e8` 在四个象限上积分实际保留的前景面积，修正限幅后的覆盖总量。每条抖动射线按其真实输出位置更新对应的覆盖证据。前景、背景的颜色权重各用其有效面积和直接命中。当前射线看见天空、邻域天空颜色一致且前景深度集中时，可单独缩短偏离当前观测的背景颜色历史。对角分量占用既有分层状态的六位，两个帧序合计 48 字节／输出像素。实心表面沿用通用亮度矩。
+
+七个日间机位各验 960×540→1080p 与原生 1080p。0.5× 远林横移，项目 FSR3、cf64fa21、候选的配准帧间亮度变化为 2.12／7.05／4.86 码值。横移首帧的两处相邻输出像素属于同一输入格，两者均无直接射线且保留整个旧足迹。其显示亮度差为 -74.31／-34.22／-49.51 码值，96 相位深度投影估计为 -138.52。仅把背景色限制到邻近天空范围的 48da89c5 在此处为 −5.07，固定远林的混合边缘对独立参考误差升至 8.70 码值。候选此处的固定混合边缘误差为 5.11。
+
+固定远竹以 240 相位的线性显示端点测宽，参考 0.988 px。旧／新 AP 的宽度中位数在 0.5× 为 1.069／1.073 px，原生为 1.015／1.058 px；96 帧的 P95−P5 分别为 0.032／0.036 与 0.029／0.024 px。两档中心像素的连续漏采仍分别达到 11、20 帧。RTX 3080 Ti 上亮岸横移的受影响整链相对 cf64fa21 在半分辨率／原生的变化为 +0.671／+0.708 ms，远林固定变化为 +0.124／+0.136 ms。实速对照和分阶段结果用于用户复看。
+
+<!-- vela:evidence {"run":"6b4cef4c-6381-43a9-b11a-2a5452f630bf","path":"ablations.md"} -->
+<!-- vela:evidence {"run":"6b4cef4c-6381-43a9-b11a-2a5452f630bf","path":"511-notes.md"} -->
+<!-- vela:evidence {"run":"c1113003-a9fb-4794-8651-ef5428da10da","path":"endpoint-trials.md"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"trial.md"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"results.md"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"review.html"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"replay.md"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"comparison.md"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"captures-sha256.tsv"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"ordinary.json"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"physical-history.json"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"stalk-optics.json"} -->
+<!-- vela:evidence {"run":"fc41c969-035f-4b2b-99a5-706f983ee745","path":"timing-provenance.json"} -->
+
+### 远林横移时的地表与天空分层
+
+输入 516 从 82d557e8 返工，试用修订 `050ed335`。横移第 96 帧 (1165,374) 和 (1166,374) 在同一输入格，均无直接射线，并完整匹配旧输出足迹。右像素在上个机位的 24 条直接射线中 21 条命中暗实心、3 条命中叶。原分层把天空和暗地表写入同一个背景端点，移动时按相交面积混入邻像素的天空亮度。对同一新姿态独立采样，0.5× 正常过滤的直接参考梯度为 -78.69，原生 240 相位参考为 -87.38。从旧静止帧投影的约 −139 漏了刚显露的天空。
+
+新方案在看到天空的邻域以有限深度地表和叶共同组成遮挡层。用历史分层状态的一个标志检验旧足迹与当前前景定义是否相符。固定屏幕位置、参考自身变化小于 2 码值时，0.5× 远林横移的亮度变化残差为 1.49／2.72／2.42，原地转头为 2.49／2.89／2.51。同帧顺序为项目 FSR3、82d557e8、候选。独立的固定、移动、停稳、真实显露及静止远竹结果在本轮复看页。
+
+在运动中对方向一致的轮廓，按各旧半像素的相交区间搬运覆盖，并用各层实际占用面积加权其颜色。静止且分层定义改变时，检查有效历史颜色能否由新端点重现，再据此初始化覆盖。0.5× 远林的 124 次静止重分类中，最后一步将平均亮度跳变从 10.22 降至 5.09 码值。横移仍比 FSR3 闪，真实显露与停稳结果可在同帧原片复看。
+
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"Alpha-Piscium-2.1-SR-050ed335.zip"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"selected.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"stationary-init.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"same-input-counterexamples.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"050ed335-horizon-50/same-pose-grid.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"050ed335-horizon-50/stage-population.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"050ed335-horizon-50/fixed-pixel.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"stalk-optics.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"timing-050ed335.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"timing-skyline-050ed335.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"series-050ed335.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"zip-compatibility.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"zip-vs-comparison.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"matrix.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"comparison.md"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"edge-player.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"captures-sha256.tsv"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"replay.md"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"results.md"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"trial.md"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"review.html"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"paired-motion.png"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"endpoint-trace.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"normal-reference-horizon-96/reference.npz"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"reference-horizon-96/reference.npz"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"ordinary.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"physical-history.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"physical-parity-readback.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"timing-provenance.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/crest-100.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/crest-100.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/crest-50.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/crest-50.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/farbank-100.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/farbank-100.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/farbank-50.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/farbank-50.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/horizon-100.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/horizon-100.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/horizon-50.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/horizon-50.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/sky-100.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/sky-100.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/sky-50.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/sky-50.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/wall-100.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/wall-100.mp4"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/wall-50.json"} -->
+<!-- vela:evidence {"run":"dd5ad8a9-bb8e-44eb-84f2-af4a911020ee","path":"films-050ed335/wall-50.mp4"} -->
+
+### 同输入下分开衡量叶孔与叶面纹理
+
+AP-13 着色器 `31dd6aca` 在已过显示变换的叶片和背景之间混色。相机横移使两个深度层相差超过一个输出像素时，四个输入深度样本对本帧的可见面积给出一个宽松的上下界。只在显示时应用一次。把同一界限逐帧写回几何历史的试验 `ce15ce94` 会填掉一部分真叶孔。显示混合在叠加层与抖色前保存，按深度、曝光及屏幕运动验证上一帧。
+
+对照项目 FSR3 `b72a8b5f`、上次试用包 `050ed335` 与本次着色器时，固定 1920×1080 输出、镜头、曝光、材质过滤和输入抖动。每个独立参考在同一实际输入倍率与相机位置重放 240 个相位，逐样本经过显示变换，再在线性显示光下平均。半分辨率每个输出像素实际收到 55–65 条射线，原生收到 240 条。以实际覆盖变化划分叶孔边缘，以相邻两个像素均有至少 95% 叶片覆盖划分叶面内部。分别核对有向梯度、超出参考的梯度与光学覆盖，禁止用全图平均误差推论每类细节的优劣。
+
+在半分辨率近树对天空的四个横移机位及一个转头机位，候选的混合像素光学覆盖误差均低于项目 FSR3。第 102 帧为 0.158 对 0.244。该帧叶面内部纵向梯度的误差却为 9.11 对 7.21 个显示码值，去掉 FSR3 的 RCAS 后仍有 6.57。开启横移前的第 95 帧，相同判准下为 2.42 对 6.01。此处能区分移动中丢失纹理与静止时过度锐化。两者的重投影位移在第 102 帧九次都采到叶片、历史有效的区域，差值中位数约 0.00005 个输出像素。GPU 在现有配对场景中相对 `050ed335` 的运动整链增量为半分辨率 0.365 ms、原生 0.381 ms。该计时回放了实测运动矩阵与位移。
+
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"matched-optics-31dd6aca.html"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"coverage-exact-31dd6aca-sky.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"radiance-stages.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"before-rcas-matched.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"production-motion-31dd6aca.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"gpu-31dd6aca.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"Alpha-Piscium-2.1-SR-31dd6aca.zip"} -->
+
+### 横移叶面纹理、镂空与停稳首帧
+
+在半分辨率树冠上，同一输出像素的前景覆盖和已覆盖部分的纹理可能需要不同的历史。试验 `cc4d046f` 独立重建场景线性的叶面辐亮度。3×3 当前输入按抖动后的采样位置加权，在重投影位置用 4×4 旧输出作 Lanczos-2 插值，并把重建值限在中心四个样本的范围内。覆盖充分的近叶在横移时恢复了部分明暗纹理；把这条通路用于原地转头会降低原先保留的细节。试验 `1524b839` 改用前景与天空的相对屏幕位移，在 0.5–1.5 个输出像素之间渐变。使用这条通路要求当前 3×3 至少八次命中 cutout；分层像素还要求前景覆盖大于 90%。普通墙纹继续使用原有的同表面重投影。两个 R32UI 奇偶历史各占一个输出像素大小的图集区域，在 1080p 下合计 16,588,800 字节。
+
+相机停止时，上一运动帧已经到达当前机位。`934c0670` 允许在停稳首帧沿用这次显示结果，逐像素复核旧深度、材质标志、曝光以及当前颜色与历史的差异。近树对天空的 0.5× 横移停止时，混合叶缘首帧的亮度跳变从 6.82 降至 2.53 个显示码值，项目 FSR3 为 2.23。原地转头后从 3.09 降至 0.78，FSR3 为 0.69。转头停下首帧的 RGB 误差从 3.64 升至 5.81，FSR3 为 12.08。对比时分别报告停稳后的亮度跳变、颜色恢复以及叶孔的前景漏画。
+
+RTX 3080 Ti 上，以试用版 `050ed335` 为基线，在同一张计时票内按旧、新、新、旧比较受影响整链。亮岸横移使用实录相机变换，0.5× 从 7.428 增至 8.062 ms，1× 从 8.465 增至 8.809 ms。固定远林在两档分别从 1.580 增至 2.003 ms、1.950 增至 2.203 ms。运动的画面取证另用实际移动的镜头。
+
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"gpu-934c0670.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"stop-grade-934c0670-sky-50.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"parity-radiance-cc4d046f/verification.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"packed-layout-934c0670.json"} -->
+
+### 原地转头时的有限深度叶缘
+
+`884cce49` 把按轮廓方向搬移子像素面积的处理扩展到了实心背景前的叶缘。之前这项处理只用于天空剪影。相机中心固定时，叶片和叶孔中可见的岸边沿同一射线重投影；只要相邻半像素的斜率同向且有足够幅度，就能在移动后的交叠区域内积分。两侧斜率相反时继续分别保存原有均值，以保留叶孔。相机平移时沿用原有的前后景视差判断。
+
+0.5× 亮岸的 64 个混合像素都处于双层路径。第 247 帧的独立参考有 42.3% 射线命中前景，余下全是更远的实心背景；`934c0670` 的覆盖历史中位年龄此时超过 70，个别叶孔的错误能在镜头停下后持续。维持原有历史年龄，只改运动中的面积积分，转头后 32 帧的平均 RGB 误差由 19.56 降到 9.45，项目 FSR3 为 12.27。同期平均帧间亮度变化为 0.61、0.64、1.27 个显示码值。独立试验 `acaa937a` 只按重采样程度缩短历史，亮岸误差为 14.34，帧间变化为 0.78。同帧原图保留了全部四个裁剪，其中一块完全没有前后景交替，便于核对普通地面的表现。
+
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"finite-receiver-grade.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"trace-bank-stop-934c0670.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"finite-receiver-turn-stop.png"} -->
+
+用同一受影响整链复测 `884cce49`，相对 `050ed335` 的耗时增量在 0.5× 横移／固定时为 +0.622／+0.424 ms，原生为 +0.323／+0.252 ms。普通包 SHA-256 为 `659b4455556f01c86517f9fbd58bd53ba198cdaf3996b389072e9df89749e771`。Iris 1.10.4 在 100% 和 67% 两档的正式包读回中，关闭法线得到 15 个自定义物理 image、1,174,762,496 字节，开启法线为 16 个、1,275,425,792 字节。四个组合的奇偶帧均实载出图，GL 错误码均为零。
+
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"gpu-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"official-884cce49/verification.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"ordinary-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"Alpha-Piscium-2.1-SR-884cce49.zip"} -->
+
+实速对照以项目 FSR3 `b72a8b5f`、上次试用的 `050ed335` 与候选 `884cce49` 并列。七个机位各有原生和 960×540→1920×1080 两档，每档保留热身后固定镜头、横移、原地转头及各自停稳段。复跑入口 `scripts/test/verify-temporal-comparison.py` 核对三路裁剪、实际输入倍率、相机位姿和多相位参考。240 相位直接参考只覆盖已登记的机位与帧，连续段的逐帧统计另用同表面配准。150 项区域与运动段对照中，按既有阈值，颜色误差相对 FSR3 有 126 项改善、21 项持平、3 项退化；配准后帧间亮度变化有 55 项改善、95 项持平。三处颜色退化均在横移停稳，分别是画面周边树冠剪影外两像素（两档）和亮岸前的近桦叶（0.5×）。
+
+0.5× 远林横移的帧间亮度变化为 FSR3 2.15、上版 3.94、候选 1.81 个码值，转头分别为 3.97、3.81、1.88。静止 96 帧追踪同一竹秆，半分辨率等效宽度中位数由 FSR3 的 1.86 px 收至 1.10 px，参考 1.05 px；原生分别为 1.45、1.07、0.98 px。0.5× 近树横移的第 102 帧，真叶孔边缘 186 个混合像素的光学覆盖误差分别为 FSR3 0.242、上版 0.148、候选 0.161。同帧叶面内部的纵向对比度分别恢复到参考的 94%、61%、72%。对候选成片试加垂直方向的有界锐化，0.5 增益将此对比度提高到 83%，但梯度绝对误差从 7.98 增至 8.52，梯度过冲也从 1.42 增至 2.65。正式包采用测过的原滤波。
+
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"review-884cce49.html"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"matrix-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"comparison-884cce49.md"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"quality-884cce49.csv"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"matched-optics-884cce49.html"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"matched-coverage-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"matched-stem-width-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"ridge-edges-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"paired-reference-884cce49.csv"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"temporal-reference-error-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"texture-ablation-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"captures-sha256-884cce49.tsv"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"production-motion-884cce49.json"} -->
+<!-- vela:evidence {"run":"3019fa93-a2c6-4d64-b2b9-8cff50d00580","path":"packed-layout-884cce49.json"} -->

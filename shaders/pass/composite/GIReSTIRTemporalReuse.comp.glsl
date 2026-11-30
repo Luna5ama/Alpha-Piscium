@@ -39,7 +39,7 @@ layout(rgba8) uniform restrict writeonly image2D uimg_rgba8;
 #include "/util/ThreadGroupTiling.glsl"
 #include "/util/BSDF.glsl"
 
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 #ifdef SETTING_GI_TEMPORAL_BACKUP_SAMPLE
 const float RESTIR_BACKUP_PRIOR_PROPOSAL_MIX = 0.5;
@@ -328,7 +328,7 @@ bool reconstructPrimaryOnPlane(
     if (!restir_isFinite(planePrimary) || !restir_isFinite(planeGeomNormal)) {
         return false;
     }
-    vec2 screenPos = (vec2(texelPos) + rasterSubpixel) * uval_mainImageSizeRcp - jitterUV;
+    vec2 screenPos = (vec2(texelPos) + rasterSubpixel) * uval_renderImageSizeRcp - jitterUV;
     vec3 rayPoint = coords_toViewCoord(screenPos, viewZ, projectionInverse);
     float planeDenominator = dot(planeGeomNormal, rayPoint);
     if (!restir_isFinite(rayPoint) || !restir_isFinite(planeDenominator) || abs(planeDenominator) <= 1e-8) {
@@ -381,7 +381,7 @@ bool reconstructBackupProposalSourcePrimary(
     out vec3 candidateSourceCurrentPrimary
 ) {
     vec2 candidateScreenPixel = coords_viewToScreen(candidateCurrentPrimary, global_camProj).xy
-        * uval_mainImageSize;
+        * uval_renderImageSize;
     vec2 targetRasterSubpixel = candidateScreenPixel + uval_taaJitter - vec2(outputTexelPos);
     vec2 sourceRasterSubpixel = targetRasterSubpixel - backupSubpixelDelta;
     if (!temporalRasterSubpixelInBounds(targetRasterSubpixel)
@@ -624,8 +624,8 @@ float evaluateSplatProposalTerm(
     }
 
     vec2 prevScreen = prevClip.xy / prevClip.w * 0.5 + 0.5 + uval_prevTaaJitterUV;
-    ivec2 prevTexelPos = ivec2(floor(prevScreen * uval_mainImageSize));
-    if (any(lessThan(prevTexelPos, ivec2(0))) || any(greaterThanEqual(prevTexelPos, uval_mainImageSizeI))) {
+    ivec2 prevTexelPos = ivec2(floor(prevScreen * uval_renderImageSize));
+    if (any(lessThan(prevTexelPos, ivec2(0))) || any(greaterThanEqual(prevTexelPos, uval_renderImageSizeI))) {
         return 0.0;
     }
 
@@ -634,7 +634,7 @@ float evaluateSplatProposalTerm(
         return 0.0;
     }
 
-    vec2 prevCenterScreen = coords_texelToUV(prevTexelPos, uval_mainImageSizeRcp) - uval_prevTaaJitterUV;
+    vec2 prevCenterScreen = coords_texelToUV(prevTexelPos, uval_renderImageSizeRcp) - uval_prevTaaJitterUV;
     vec3 prevCenter = coords_toViewCoord(prevCenterScreen, prevViewZ, global_prevCamProjInverse);
     vec3 prevGeomNormal = normalize(coords_dir_worldToViewPrev(coords_dir_viewToWorld(geomNormal)));
     vec3 prevCenterGeomNormal = normalize(history_geomViewNormal_fetch(prevTexelPos).xyz * 2.0 - 1.0);
@@ -684,15 +684,15 @@ float evaluateTemporalConfidence(
     float canonicalConfidence
 ) {
     vec2 gatherPos = vec2(gatherTexelPos);
-    uvec4 confidenceBits = history_restir_reservoirTemporal_gatherTexel(gatherPos, 1);
+    uvec4 confidenceBits = history_restir_reservoirTemporal_gatherTexel(render_atlasGatherTexel(gatherPos), 1);
     vec4 previousConfidence = uintBitsToFloat(confidenceBits);
     float historyConfidence = dot(bilinearWeights, previousConfidence);
     return min(canonicalConfidence + historyConfidence, float(SETTING_GI_TEMPORAL_REUSE_LIMIT));
 }
 
 void main() {
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     uvec2 mortonPos = morton_8bDecode(threadIdx);
@@ -706,7 +706,7 @@ void main() {
     }
     barrier();
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         ReSTIRReservoir temporalReservoir = restir_initReservoir();
         bool finalReservoirValid = false;
         uint packedReservoirDirection = 0u;
@@ -714,7 +714,7 @@ void main() {
         uint splatHead = readCurrentPrimary(texelPos);
         float viewZ = hiz_groupGroundCheckSubgroupLoadViewZ(swizzledWGPos.xy, 4, texelPos);
         if (viewZ > -65536.0) {
-            vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
             vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
 
             vec3 V = normalize(-viewPos);
@@ -788,9 +788,9 @@ void main() {
             vec4 temporalBilinearWeights = vec4(0.0);
             if (historyReusable) {
                 vec2 previousTexelPos = clamp(
-                    temporalPreviousScreenPos * uval_mainImageSize,
+                    temporalPreviousScreenPos * uval_renderImageSize,
                     vec2(1.0),
-                    uval_mainImageSize - 1.0
+                    uval_renderImageSize - 1.0
                 );
                 vec2 previousBase = previousTexelPos - 0.5;
                 temporalGatherTexelPos = ivec2(floor(previousBase) + 1.0);

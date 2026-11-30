@@ -17,7 +17,6 @@
 layout(local_size_x = 1) in;
 const ivec3 workGroups = ivec3(3, 1, 1);
 
-layout(rgba16f) uniform writeonly readonly image2D uimg_main;
 
 vec3 rotateAxis(vec3 unitAxis) {
     vec4 p1 = global_shadowView * vec4(unitAxis * -65536.0, 0.0);
@@ -57,7 +56,7 @@ mat4 shadowDeRotateMatrix() {
 }
 
 mat4 taaJitterMat(vec2 baseJitter) {
-    vec2 jitter = baseJitter * 2.0 * (1.0 / imageSize(uimg_main));
+    vec2 jitter = baseJitter * 2.0 * uval_renderImageSizeRcp;
     return mat4(
         1.0, 0.0, 0.0, 0.0,
         0.0, 1.0, 0.0, 0.0,
@@ -164,7 +163,7 @@ void main() {
             voxel_faceAlpha[baseIndex + i] = 0u;
         }
     } else if (gl_WorkGroupID.x == 1) {
-        ivec2 mainImageSize = imageSize(uimg_main);
+        ivec2 mainImageSize = uval_renderImageSizeI;
         for (uint i = 0; i < 16; i++) {
             ivec2 mipSize = mainImageSize >> i;
             global_mipmapSizes[i] = vec2(mipSize);
@@ -181,10 +180,10 @@ void main() {
 
         global_dispatchSize1 = uvec4(0u, 1u, 1u, 0u);
 
-        global_dispatchSize2 = uvec4(uvec2((uval_mainImageSizeI + 63) / 64), 3u, 0u);
+        global_dispatchSize2 = uvec4(uvec2((uval_renderImageSizeI + 63) / 64), 3u, 0u);
 
         global_dispatchSize3 = uvec4(0u, 1u, 1u, 0u);
-        ivec2 reuseTileCount = (uval_mainImageSizeI + 255) / 256 + 1;
+        ivec2 reuseTileCount = (uval_renderImageSizeI + 255) / 256 + 1;
         uvec2 restirSpatialGroups = uvec2(reuseTileCount);
         restirSpatialGroups.x *= 2;
         restirSpatialGroups.y *= 256;
@@ -354,25 +353,25 @@ void main() {
         global_turbidity = exp2(SETTING_ATM_MIE_TURBIDITY);
         #endif
     } else {
-        ivec4 mipTileCeil0 = ivec4(0, 0, uval_mainImageSizeI);
-        ivec4 mipTileCeil1 = ivec4(0, 0, ivec2(ceil(uval_mainImageSize / 2.0)));
+        ivec4 mipTileCeil0 = ivec4(0, 0, uval_renderImageSizeI);
+        ivec4 mipTileCeil1 = ivec4(0, 0, (uval_renderImageSizeI + 1) / 2);
         global_mipmapTileCeil[0] = mipTileCeil0;
-        global_mipmapTileCeilPadded[0] = mipTileCeil0;
+        global_mipmapTileCeilPadded[0] = ivec4(0, 0, uval_mainImageSizeI);
         global_hizTiles[0] = mipTileCeil0;
 
         global_mipmapTileCeil[1] = mipTileCeil1;
         ivec4 hizTile1 = mipTileCeil1;
-        hizTile1.y += uval_mainImageSizeI.y;
+        hizTile1.y += uval_renderImageSizeI.y;
         global_hizTiles[1] = hizTile1;
 
-        ivec4 mipTileCeilPadded1 = mipTileCeil1;
-        mipTileCeilPadded1.xy += 1;
+        ivec4 mipTileCeilPadded1 = ivec4(1, 1, (uval_mainImageSizeI + 1) / 2);
         global_mipmapTileCeilPadded[1] = mipTileCeilPadded1;
 
         for (uint i = 2u; i < 16u; i++) {
             ivec4 mipTile = ivec4(0);
-            mipTile.zw = max(ivec2(ceil(ldexp(uval_mainImageSize, ivec2(-int(i))))), ivec2(1));
+            mipTile.zw = max(ivec2(ceil(ldexp(uval_renderImageSize, ivec2(-int(i))))), ivec2(1));
             ivec4 mipTilePadded = mipTile;
+            mipTilePadded.zw = max(ivec2(ceil(ldexp(uval_mainImageSize, ivec2(-int(i))))), ivec2(1));
             ivec4 lastTile = global_mipmapTileCeil[i - 1u];
             ivec4 lastTilePadded = global_mipmapTileCeilPadded[i - 1u];
             if (bool(i & 1u)) {
@@ -390,7 +389,7 @@ void main() {
             global_mipmapTileCeilPadded[i] = mipTilePadded;
 
             ivec4 mipTile1 = mipTile;
-            mipTile1.y += uval_mainImageSizeI.y;
+            mipTile1.y += uval_renderImageSizeI.y;
             global_hizTiles[i] = mipTile1;
         }
     }

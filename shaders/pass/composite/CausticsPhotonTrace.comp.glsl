@@ -163,7 +163,7 @@ void main() {
 
 
             if (intersects) {
-                vec2 startTexelF = pRayStart.xy * uval_mainImageSize;
+                vec2 startTexelF = pRayStart.xy * uval_renderImageSize;
                 float startDepth = hiz_closest_sample(startTexelF, 0);
                 if (pRayStart.z > startDepth) {
                     const uint SST_STEP = 8u;
@@ -180,7 +180,7 @@ void main() {
                             float stepF = float(step) - jitterStep;
                             currT = saturate(stepF * dt);
                             vec3 currScreen = pRayStart + pRayVector * currT;
-                            vec2 currTexelF = currScreen.xy * uval_mainImageSize;
+                            vec2 currTexelF = currScreen.xy * uval_renderImageSize;
                             float depth = hiz_closest_sample(currTexelF / 16, 4);
                             depth = isBackwardRay ? min(depth, pRayStart.z) : max(depth, pRayStart.z);
 
@@ -198,7 +198,7 @@ void main() {
                         for (uint step = 0u; step < 8; step++) {
                             float midT = (minT + maxT) * 0.5;
                             vec3 midScreen = pRayStart + pRayVector * midT;
-                            vec2 midTexelF = midScreen.xy * uval_mainImageSize;
+                            vec2 midTexelF = midScreen.xy * uval_renderImageSize;
                             float depth = hiz_closest_sample(midTexelF, 0);
 
                             if (midScreen.z > depth) {
@@ -211,12 +211,12 @@ void main() {
                         currT = (minT + maxT) * 0.5;
 
                         vec3 camScreenPos = pRayStart + pRayVector * currT;
-                        vec2 camTexelPosF = camScreenPos.xy * uval_mainImageSize;
+                        vec2 camTexelPosF = camScreenPos.xy * uval_renderImageSize;
                         ivec2 camTexelPos = ivec2(camTexelPosF);
 
-                        if (all(greaterThanEqual(camTexelPos, ivec2(0))) && all(lessThan(camTexelPos, uval_mainImageSizeI))) {
+                        if (all(greaterThanEqual(camTexelPos, ivec2(0))) && all(lessThan(camTexelPos, uval_renderImageSizeI))) {
                             float finalDepth = hiz_closest_sample(camTexelPosF, 0);
-                            float currEdgeFactor = smoothstep(0.9, 1.0, min4(transient_edgeMaskDilated_gather(camScreenPos.xy, 0)));
+                            float currEdgeFactor = smoothstep(0.9, 1.0, min4(transient_edgeMaskDilated_gather(render_atlasGatherUV(camScreenPos.xy), 0)));
 
                             float maxThickness = 0.01 + currEdgeFactor * 0.5;
                             float maxThicknessFactor = rcp(1.0 - maxThickness); // 1.0 / (1.0 - maxThickness)

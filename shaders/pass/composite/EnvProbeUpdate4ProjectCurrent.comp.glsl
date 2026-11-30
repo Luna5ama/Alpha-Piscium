@@ -24,9 +24,9 @@ bool envProbe_update(ivec2 sliceTexelPos, ivec2 sliceID, inout EnvProbeData outp
 
     vec2 ndcPos = clipPos.xy / clipPos.w;
     vec2 screenPos = ndcPos * 0.5 + 0.5;
-    ivec2 texelPos = ivec2(screenPos * uval_mainImageSize);
+    ivec2 texelPos = ivec2(screenPos * uval_renderImageSize);
     uint edgeFlag = uint(any(lessThanEqual(texelPos, ivec2(1))));
-    edgeFlag |= uint(any(greaterThanEqual(texelPos, uval_mainImageSizeI - 2)));
+    edgeFlag |= uint(any(greaterThanEqual(texelPos, uval_renderImageSizeI - 2)));
     if (bool(edgeFlag)) {
         return false;
     }

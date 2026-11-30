@@ -32,7 +32,7 @@ layout(rgba8) restrict uniform image2D uimg_overlays;
 layout(rgba16f) restrict writeonly uniform image2D uimg_temp1;
 layout(rgba16f) restrict uniform image2D uimg_temp3;
 
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 // ---------------------------------------------------------------------------
 // Pseudo-random color from a material ID using a fast integer hash.
@@ -82,14 +82,14 @@ void main() {
     voxel_initShared();
 
     ivec2 texelPos = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(texelPos, uval_mainImageSizeI))) return;
+    if (any(greaterThanEqual(texelPos, uval_renderImageSizeI))) return;
 
     #if SETTING_DEBUG_VOXEL_MODE == 0
     // ------------------------------------------------------------------
     // Mode 0: Primary camera ray
     // NDC → view direction → world direction.
     // ------------------------------------------------------------------
-    vec2 uv = (vec2(texelPos) + 0.5) / vec2(uval_mainImageSizeI);
+    vec2 uv = (vec2(texelPos) + 0.5) / vec2(uval_renderImageSizeI);
     vec2 ndc = uv * 2.0 - 1.0;
 
     vec4 viewFar = global_camProjInverse * vec4(ndc, 1.0, 1.0);
@@ -118,7 +118,7 @@ void main() {
     }
 
     // Reconstruct world-space surface position.
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
     vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
     vec3 scenePos = (gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz;
     vec3 worldPos = scenePos + vec3(cameraPositionInt) + cameraPositionFract;
@@ -133,7 +133,7 @@ void main() {
     // ------------------------------------------------------------------
     // Mode 1: Perfect mirror reflection of the primary view ray.
     // ------------------------------------------------------------------
-    vec2 uv2 = (vec2(texelPos) + 0.5) / vec2(uval_mainImageSizeI);
+    vec2 uv2 = (vec2(texelPos) + 0.5) / vec2(uval_renderImageSizeI);
     vec2 ndc2 = uv2 * 2.0 - 1.0;
     vec4 vf2 = global_camProjInverse * vec4(ndc2, 1.0, 1.0);
     vf2.xyz /= vf2.w;

@@ -2553,6 +2553,16 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                             comment = "通过混合多个帧来平滑锯齿边缘。强烈推荐以获得干净的图像质量。"
                         }
                     }
+                    slider("SETTING_TEMPORAL_RENDER_SCALE", 100, listOf(50, 67, 100)) {
+                        lang {
+                            name = "Render Resolution"
+                            comment = "Render at 50%, two thirds, or full resolution. Lower resolutions use temporal reconstruction to restore the output size."
+                        }
+                        lang(Locale.SIMPLIFIED_CHINESE) {
+                            name = "渲染分辨率"
+                            comment = "按一半、三分之二或原生分辨率渲染。较低档位通过时域重建恢复到输出分辨率。"
+                        }
+                    }
                     toggle("SETTING_TAA_JITTER", true) {
                         lang {
                             name = "Sub-Pixel Jittering"
@@ -2564,83 +2574,15 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                             comment = "每帧稍微移动相机以获得更好的TAA质量。TAA有效工作所必需的。"
                         }
                     }
-                    toggle("SETTING_TAA_CURR_FILTER", 2, 0..2) {
-                        Profile.Low preset 1
-                        Profile.Medium preset 1
-                        Profile.Ultra preset 2
-                        Profile.Extreme preset 2
-                        Profile.Insane preset 2
-
-                        lang {
-                            name = "TAA Current Frame Filter"
-                            comment =
-                                """Type of filter used to filter current frame image for TAA.
-B-Spline: Good at smoothing out aliasing but can be a bit blurry.
-Catmull-Rom: Sharper but may causes ringing or halo.
-Lanczos2: Sharp as Catmull-Rom but less ringing or halo. Slightly more performance intensive."""
-                            0 value "B-Spline"
-                            1 value "Catmull-Rom"
-                            2 value "Lanczos2"
-                        }
-                        lang(Locale.SIMPLIFIED_CHINESE) {
-                            name = "TAA当前帧滤镜"
-                            comment =
-                                """用于过滤TAA当前帧图像的滤镜类型。
-B-Spline：适合平滑锯齿，但可能有点模糊。
-Catmull-Rom：更锐利，但可能会引起振铃或光晕。
-Lanczos2：与Catmull-Rom一样锐利，但振铃或光晕较少。性能开销略高。"""
-                            0 value "B-Spline"
-                            1 value "Catmull-Rom"
-                            2 value "Lanczos2"
-                        }
-                    }
-                    toggle("SETTING_TAA_HISTORY_FILTER", 4, 0..4) {
-                        Profile.Low preset 1
-                        Profile.Medium preset 2
-                        Profile.Ultra preset 4
-                        Profile.Extreme preset 4
-                        Profile.Insane preset 4
-
-                        lang {
-                            name = "TAA History Frame Filter"
-                            comment =
-                                """Type of filter used to filter TAA history frame image.
-Bilinear: Fast but blurry.
-Catmull-Rom 5 Tap: Balanced sharpness and performance. May cause minor ringing.
-Catmull-Rom 9 Tap: Sharper but more performance intensive. Less ringing than 5 Tap.
-Catmull-Rom Full: Same quality as 9 Tap but more performance intensive.
-Lanczos2: Sharp as Catmull-Rom but less ringing or halo. Most performance intensive."""
-                            0 value "Bilinear"
-                            1 value "Catmull-Rom 5 Tap"
-                            2 value "Catmull-Rom 9 Tap"
-                            3 value "Catmull-Rom Full"
-                            4 value "Lanczos2"
-                        }
-                        lang(Locale.SIMPLIFIED_CHINESE) {
-                            name = "TAA历史帧滤镜"
-                            comment =
-                                """用于过滤TAA历史帧图像的滤镜类型。
-双线性：快速但模糊。
-Catmull-Rom 5采样：平衡的清晰度和性能。可能会引起轻微的振铃。
-Catmull-Rom 9采样：更清晰但性能开销更大。比5采样振铃更少。
-Catmull-Rom 全采样：与9采样相同的质量，但性能开销更大。
-Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销最大。"""
-                            0 value "双线性"
-                            1 value "Catmull-Rom 5采样"
-                            2 value "Catmull-Rom 9采样"
-                            3 value "Catmull-Rom 全采样"
-                            4 value "Lanczos2"
-                        }
-                    }
                     slider("SETTING_TAA_CAS_SHARPNESS", 0.5, 0.0..1.0 step 0.05) {
                         lang {
                             name = "Sharpening Strength"
                             comment =
-                                "Restores sharpness lost from anti-aliasing using AMD FidelityFX CAS. Higher values create crisper images."
+                                "Adjusts texture sharpness while preserving reconstructed edge coverage."
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
                             name = "锐化强度"
-                            comment = "使用AMD FidelityFX CAS恢复因抗锯齿而失去的锐度。数值越高，图像越清晰。"
+                            comment = "调整纹理锐度，同时保留重建得到的轮廓覆盖率。"
                         }
                     }
                 }

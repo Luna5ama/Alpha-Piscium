@@ -12,7 +12,7 @@ void loadSharedData(uint index) {
     if (index < 324) {
         uvec2 sharedXY = uvec2(index % 18, index / 18);
         ivec2 srcXY = ivec2(groupOriginTexelPos) + ivec2(sharedXY) - 1;
-        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_mainImageSize - 1));
+        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_renderImageSize - 1));
 
         float viewZ = texelFetch(usam_gbufferSolidViewZ, srcXY, 0).r;
 
@@ -50,12 +50,12 @@ void classifyGIDenoiserEdges() {
     loadSharedData(gl_LocalInvocationIndex + 256);
     barrier();
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         ivec2 localPos = ivec2(gl_LocalInvocationID.xy) + 1;
 
         SampleData centerData = loadSampleData(localPos);
 
-        vec2 centerScreenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+        vec2 centerScreenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
         vec3 centerViewPos = coords_toViewCoord(centerScreenPos, centerData.viewZ, global_camProjInverse);
         vec3 centerWorldPos = coords_pos_viewToWorld(centerViewPos, gbufferModelViewInverse);
 
@@ -72,7 +72,7 @@ void classifyGIDenoiserEdges() {
                     SampleData sampleData = loadSampleData(sampleLocalPos);
 
                     ivec2 sampleGlobalPos = texelPos + ivec2(dx, dy);
-                    vec2 sampleScreenPos = coords_texelToUV(sampleGlobalPos, uval_mainImageSizeRcp);
+                    vec2 sampleScreenPos = coords_texelToUV(sampleGlobalPos, uval_renderImageSizeRcp);
                     vec3 sampleViewPos = coords_toViewCoord(sampleScreenPos, sampleData.viewZ, global_camProjInverse);
                     vec3 sampleWorldPos = coords_pos_viewToWorld(sampleViewPos, gbufferModelViewInverse);
 

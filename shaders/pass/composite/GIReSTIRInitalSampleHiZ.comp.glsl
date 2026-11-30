@@ -10,8 +10,6 @@ layout(rg32ui) uniform restrict writeonly uimage2D uimg_rg32ui;
 layout(rgb10_a2) uniform restrict writeonly image2D uimg_rgb10_a2;
 layout(rgba8) uniform restrict writeonly image2D uimg_rgba8;
 
-const vec2 workGroupsRender = vec2(1.0, 1.0);
-
 #define RESTIR_INITIAL_DIRECTION_WRITE
 #include "/techniques/HiZCheck.glsl"
 #include "/techniques/gi/InitialSample.glsl"
@@ -21,9 +19,11 @@ const vec2 workGroupsRender = vec2(1.0, 1.0);
 #include "/util/Morton.glsl"
 #include "/util/ThreadGroupTiling.glsl"
 
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
+
 void main() {
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     uvec2 mortonPos = morton_8bDecode(threadIdx);
@@ -31,13 +31,13 @@ void main() {
 
     restir_InitialCandidate candidate = restir_initialCandidate_init();
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         transient_restir_primary_store(texelPos, uvec4(0u));
 
         float viewZ = hiz_groupGroundCheckSubgroupLoadViewZ(swizzledWGPos, 4, texelPos);
 
         if (viewZ > -65536.0) {
-            vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
             vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
 
             GBufferData gData = gbufferData_init();

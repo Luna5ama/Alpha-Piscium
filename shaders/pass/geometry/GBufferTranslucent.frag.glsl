@@ -268,11 +268,12 @@ float calculateRayBoxIntersection(vec3 p, vec3 d, vec3 halfSize) {
 }
 
 void main() {
+    if (any(greaterThanEqual(gl_FragCoord.xy, uval_renderImageSize))) discard;
     texelPos = ivec2(gl_FragCoord.xy);
     materialID = bitfieldExtract(frag_materialID, 0, 16);
     isWater = materialID == MATERIAL_ID_WATER;
 
-    vec2 screenPos = gl_FragCoord.xy * uval_mainImageSizeRcp;
+    vec2 screenPos = gl_FragCoord.xy * uval_renderImageSizeRcp;
     viewPos = coords_toViewCoord(screenPos, frag_viewZ, global_camProjInverse);
 
     float solidViewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;

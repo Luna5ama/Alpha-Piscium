@@ -80,10 +80,18 @@ void processAlbedo() {
     albedo = vec4(frag_colorMul, 1.0);
 
     #ifdef GBUFFER_PASS_TEXTURED
+    #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(GBUFFER_PASS_ALPHA_TEST) && defined(SETTING_TAA) && !defined(SETTING_SCREENSHOT_MODE)
+    // Jitter integrates a base-level sprite over the output pixel. With mipmaps,
+    // select the footprint of that pixel for both radiance and coverage.
+    vec2 dx = dUVdx * uval_renderToOutputUV.x;
+    vec2 dy = dUVdy * uval_renderToOutputUV.y;
+    albedo *= textureGrad(gtexture, materialTexCoord, dx, dy);
+    #else
     float alphaTestBias = 1.0 - global_taaResetFactor.y * 0.75;
     vec4 sample1 = textureGrad(gtexture, materialTexCoord, dUVdx * alphaTestBias, dUVdy * alphaTestBias);
     vec4 sample2 = textureGrad(gtexture, materialTexCoord, dUVdx * 0.25, dUVdy * 0.25);
     albedo *= vec4(sample2.rgb, sample1.a);
+    #endif
     #endif
 
     #ifdef GBUFFER_PASS_ENTITY
@@ -92,14 +100,19 @@ void processAlbedo() {
 
     #ifdef GBUFFER_PASS_ALPHA_TEST
     float alphaTestThreshold = alphaTestRef;
-    #ifndef SETTING_SCREENSHOT_MODE
-    // Magnification has no alpha dither. Keep the exponent positive so a zero noise sample
-    // cannot produce infinity in pow and NaN in the zero-weight product.
+    #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(SETTING_TAA) && !defined(SETTING_SCREENSHOT_MODE)
+    // The projection jitter already selects a ray inside the output pixel.
+    // Resolve a partially occupied sprite mip against that ray so that
+    // different leaf faces only expose the sky through coincident holes.
+    if (albedo.a > 0.0 && albedo.a < 1.0) {
+        albedo.a = textureLod(gtexture, materialTexCoord, 0.0).a;
+    }
+    #elif !defined(SETTING_SCREENSHOT_MODE)
     float alphaLod = max(textureQueryLod(gtexture, materialTexCoord).y, 0.0);
     float alphaDither = pow(rand_stbnVec1(texelPos, 0), alphaLod * 2.0 + 1.0) * saturate(alphaLod);
     alphaTestThreshold = mix(alphaTestRef, 1.0, alphaDither);
     #endif
-    if (albedo.a < alphaTestThreshold) {
+    if (albedo.a <= 0.0 || albedo.a < alphaTestThreshold) {
         discard;
     }
     #endif
@@ -145,7 +158,7 @@ void processParallax() {
     processGeometryBasis();
     int parallaxLod = max(int(textureQueryLod(normals, materialTexCoord).x + ditherNoise), 0);
 
-    vec2 screenPos = gl_FragCoord.xy * uval_mainImageSizeRcp - uval_taaJitterUV;
+    vec2 screenPos = gl_FragCoord.xy * uval_renderImageSizeRcp - uval_taaJitterUV;
     vec3 viewPos = coords_toViewCoord(screenPos, frag_viewZ, global_camProjInverse);
     vec3 viewRay = -viewPos;
     displacedViewZ = frag_viewZ;
@@ -170,6 +183,12 @@ void processParallax() {
 
 void processData2() {
     gData.albedo = albedo.rgb;
+    #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(GBUFFER_PASS_ALPHA_TEST)
+    gData.terrainCutout = true;
+    #endif
+    #if defined(GBUFFER_PASS_ENTITY) || defined(GBUFFER_PASS_PARTICLE) || defined(GBUFFER_PASS_HAND)
+    gData.temporalReactive = true;
+    #endif
     #ifdef GBUFFER_PASS_HAND
     gData.isHand = true;
     #else
@@ -256,9 +275,10 @@ void processData1() {
 }
 
 void main() {
+    if (any(greaterThanEqual(gl_FragCoord.xy, uval_renderImageSize))) discard;
     #ifdef DISTANT_HORIZONS
     #ifndef GBUFFER_PASS_DH
-    vec2 screenPos = gl_FragCoord.xy * uval_mainImageSizeRcp;
+    vec2 screenPos = gl_FragCoord.xy * uval_renderImageSizeRcp;
     vec3 distantViewPos = coords_toViewCoord(screenPos, frag_viewZ, global_camProjInverse);
     float edgeFactor = linearStep(min(far * 0.75, far - 24.0), far, length(distantViewPos));
     if (ditherNoise < edgeFactor) {

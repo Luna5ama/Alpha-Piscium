@@ -2,7 +2,7 @@
 #include "/util/Math.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba8) uniform writeonly restrict image2D uimg_rgba8;
 
@@ -16,7 +16,7 @@ void loadSharedData(uint index) {
     if (index < 324) { // 18 * 18 = 324
         uvec2 sharedXY = uvec2(index % 18, index / 18);
         ivec2 srcXY = ivec2(groupOriginTexelPos) + ivec2(sharedXY) - 1;
-        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_mainImageSize - 1));
+        srcXY = clamp(srcXY, ivec2(0), ivec2(uval_renderImageSize - 1));
 
         float edgeMask = transient_edgeMask_fetch(srcXY).r;
         shared_edgeMask[sharedXY.y][sharedXY.x] = edgeMask;
@@ -31,7 +31,7 @@ void main() {
     loadSharedData(gl_LocalInvocationIndex + 256);
     barrier();
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         // Local position in shared memory (with +1 offset for padding)
         ivec2 localPos = ivec2(gl_LocalInvocationID.xy) + 1;
 

@@ -130,7 +130,7 @@ ScatteringResult raymarchScreenViewAtmosphere(ivec2 texelPos, float startZ, floa
     #endif
     ScatteringResult result = scatteringResult_init();
 
-    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
+    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_renderImageSizeRcp;
     vec3 startViewPos = coords_toViewCoord(screenPos, startZ, global_camProjInverse);
     vec3 endViewPos = coords_toViewCoord(screenPos, max(endZ, -shadowDistance), global_camProjInverse);
 

@@ -39,27 +39,27 @@ void computeEdgeWeights(
     out bool edgeFlag
 ) {
 
-    vec4 viewZs = history_viewZ_gatherTexel(gatherTexelPos, 0);
-    vec4 geomViewNormalXs = history_geomViewNormal_gatherTexel(gatherTexelPos, 0);
-    vec4 geomViewNormalYs = history_geomViewNormal_gatherTexel(gatherTexelPos, 1);
-    vec4 geomViewNormalZs = history_geomViewNormal_gatherTexel(gatherTexelPos, 2);
+    vec4 viewZs = history_viewZ_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 0);
+    vec4 geomViewNormalXs = history_geomViewNormal_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 0);
+    vec4 geomViewNormalYs = history_geomViewNormal_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 1);
+    vec4 geomViewNormalZs = history_geomViewNormal_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 2);
     geomViewNormalXs = geomViewNormalXs * 2.0 - 1.0;
     geomViewNormalYs = geomViewNormalYs * 2.0 - 1.0;
     geomViewNormalZs = geomViewNormalZs * 2.0 - 1.0;
 
-    vec4 viewNormalXs = history_viewNormal_gatherTexel(gatherTexelPos, 0);
-    vec4 viewNormalYs = history_viewNormal_gatherTexel(gatherTexelPos, 1);
-    vec4 viewNormalZs = history_viewNormal_gatherTexel(gatherTexelPos, 2);
+    vec4 viewNormalXs = history_viewNormal_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 0);
+    vec4 viewNormalYs = history_viewNormal_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 1);
+    vec4 viewNormalZs = history_viewNormal_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 2);
     viewNormalXs = viewNormalXs * 2.0 - 1.0;
     viewNormalYs = viewNormalYs * 2.0 - 1.0;
     viewNormalZs = viewNormalZs * 2.0 - 1.0;
 
-    float currEdgeFactor = min4(transient_edgeMask_gather(screenPos, 0));
+    float currEdgeFactor = min4(transient_edgeMask_gather(render_atlasGatherUV(screenPos), 0));
 
-    vec2 gatherScreenPos = gatherTexelPos * uval_mainImageSizeRcp;
-    float prevEdgeMask = min4(history_edgeMask_gather(gatherScreenPos, 0));
+    vec2 gatherScreenPos = gatherTexelPos * uval_renderImageSizeRcp;
+    float prevEdgeMask = min4(history_edgeMask_gather(render_atlasGatherUV(gatherScreenPos), 0));
 
-    vec2 halfTexel = 0.5 * uval_mainImageSizeRcp;
+    vec2 halfTexel = 0.5 * uval_renderImageSizeRcp;
     vec2 gatherScreenPos1 = gatherScreenPos + halfTexel * vec2(-1.0, 1.0);
     vec2 gatherScreenPos2 = gatherScreenPos + halfTexel * vec2(1.0, 1.0);
     vec2 gatherScreenPos3 = gatherScreenPos + halfTexel * vec2(1.0, -1.0);
@@ -97,7 +97,7 @@ void computeEdgeWeights(
     float viewNormalDot3 = saturate(dot(curr2PrevViewNormal, viewNormal3));
     float viewNormalDot4 = saturate(dot(curr2PrevViewNormal, viewNormal4));
 
-    vec4 prevRoughnesses = history_roughness_gatherTexel(gatherTexelPos, 0);
+    vec4 prevRoughnesses = history_roughness_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 0);
     roughnessWeights = gi_roughnessWeight(currRoughness, prevRoughnesses);
 
     vec4 geomViewNormalDots = vec4(geomViewNormalDot1, geomViewNormalDot2, geomViewNormalDot3, geomViewNormalDot4);
@@ -124,7 +124,7 @@ void computeEdgeWeights(
 }
 
 void gi_reproject(ivec2 texelPos, float currViewZ) {
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
 
     screenPos -= uval_taaJitterUV;
     GBufferData gData = gbufferData_init();
@@ -153,10 +153,10 @@ void gi_reproject(ivec2 texelPos, float currViewZ) {
 
     if (bool(clipFlag)) {
         vec2 curr2PrevScreenClamped = saturate(curr2PrevScreen);
-        if (all(lessThan(abs(curr2PrevScreen - curr2PrevScreenClamped), uval_mainImageSizeRcp * 2.0))) {
+        if (all(lessThan(abs(curr2PrevScreen - curr2PrevScreenClamped), uval_renderImageSizeRcp * 2.0))) {
             curr2PrevScreen += uval_prevTaaJitterUV;
-            vec2 curr2PrevTexelPos = curr2PrevScreen * uval_mainImageSize;
-            curr2PrevTexelPos = clamp(curr2PrevTexelPos, vec2(1.0), uval_mainImageSize - 1.0);
+            vec2 curr2PrevTexelPos = curr2PrevScreen * uval_renderImageSize;
+            curr2PrevTexelPos = clamp(curr2PrevTexelPos, vec2(1.0), uval_renderImageSize - 1.0);
 
             vec2 gatherTexelPos = floor(curr2PrevTexelPos - 0.5) + 1.0;
 
@@ -196,7 +196,7 @@ void gi_reproject(ivec2 texelPos, float currViewZ) {
 
             vec4 finalWeights = edgeWeights * bilinearWeights4;
 
-            vec4 data4W = history_gi4_gatherTexel(gatherTexelPos, 3);
+            vec4 data4W = history_gi4_gatherTexel(render_atlasGatherTexel(gatherTexelPos), 3);
             vec4 specularWeights = finalWeights;
             specularWeights *= pow(extraNormalWeights, vec4(128.0));
             specularWeights *= roughnessWeights;
@@ -266,7 +266,7 @@ void gi_reproject(ivec2 texelPos, float currViewZ) {
                     valid = true;
                 }
             } else {
-                vec4 packedData5 = history_gi5_sample(curr2PrevScreen);
+                vec4 packedData5 = history_gi5_sample(render_atlasSampleUV(curr2PrevScreen));
 
                 float antiStretching = pow2(linearStep(0.2, 0.0, pow2(packedData5.w) - pow2(glazingAngleFactorHistory)));
                 historyResetFactor *= antiStretching;
@@ -279,12 +279,12 @@ void gi_reproject(ivec2 texelPos, float currViewZ) {
 
                 float ditherNoise = rand_stbnVec1(rand_newStbnPos(texelPos, 8u), frameCounter);
 
-                CatmullRomBicubic5TapData tapData = sampling_catmullRomBicubic5Tap_init(curr2PrevTexelPos, 0.5, uval_mainImageSizeRcp);
-                vec4 packData11 = history_gi1_sample(tapData.uv1AndWeight.xy);
-                vec4 packData12 = history_gi1_sample(tapData.uv2AndWeight.xy);
-                vec4 packData13 = history_gi1_sample(tapData.uv3AndWeight.xy);
-                vec4 packData14 = history_gi1_sample(tapData.uv4AndWeight.xy);
-                vec4 packData15 = history_gi1_sample(tapData.uv5AndWeight.xy);
+                CatmullRomBicubic5TapData tapData = sampling_catmullRomBicubic5Tap_init(curr2PrevTexelPos, 0.5, uval_renderImageSizeRcp);
+                vec4 packData11 = history_gi1_sample(render_atlasSampleUV(tapData.uv1AndWeight.xy));
+                vec4 packData12 = history_gi1_sample(render_atlasSampleUV(tapData.uv2AndWeight.xy));
+                vec4 packData13 = history_gi1_sample(render_atlasSampleUV(tapData.uv3AndWeight.xy));
+                vec4 packData14 = history_gi1_sample(render_atlasSampleUV(tapData.uv4AndWeight.xy));
+                vec4 packData15 = history_gi1_sample(render_atlasSampleUV(tapData.uv5AndWeight.xy));
 
                 vec4 packedData1 = sampling_catmullBicubic5Tap_sum(
                     packData11,
@@ -299,7 +299,7 @@ void gi_reproject(ivec2 texelPos, float currViewZ) {
                 packedData1 = dither_fp16(packedData1, ditherNoise);
                 transient_gi1Reprojected_store(texelPos, packedData1);
 
-                vec4 packedData2 = history_gi2_sample(curr2PrevScreen);
+                vec4 packedData2 = history_gi2_sample(render_atlasSampleUV(curr2PrevScreen));
                 packedData2 = clamp(packedData2, 0.0, FP16_MAX);
                 packedData2 = dither_fp16(packedData2, ditherNoise);
                 transient_gi2Reprojected_store(texelPos, packedData2);
@@ -354,9 +354,9 @@ void gi_reproject(ivec2 texelPos, float currViewZ) {
             virtualPrevScreen += uval_prevTaaJitterUV;
             vec2 virtualPrevScreenClamped = saturate(virtualPrevScreen);
 
-            if (all(lessThan(abs(virtualPrevScreen - virtualPrevScreenClamped), uval_mainImageSizeRcp * 2.0))) {
-                vec2 virtualPrevTexelPos = virtualPrevScreen * uval_mainImageSize;
-                virtualPrevTexelPos = clamp(virtualPrevTexelPos, vec2(1.0), uval_mainImageSize - 1.0);
+            if (all(lessThan(abs(virtualPrevScreen - virtualPrevScreenClamped), uval_renderImageSizeRcp * 2.0))) {
+                vec2 virtualPrevTexelPos = virtualPrevScreen * uval_renderImageSize;
+                virtualPrevTexelPos = clamp(virtualPrevTexelPos, vec2(1.0), uval_renderImageSize - 1.0);
 
                 vec2 gatherTexelPos = floor(virtualPrevTexelPos - 0.5) + 1.0;
 
@@ -424,8 +424,8 @@ void gi_reproject(ivec2 texelPos, float currViewZ) {
                         packedData4 = dither_fp16(packedData4, ditherNoiseV);
                         transient_gi4Reprojected_store(texelPos, packedData4);
                     } else {
-                        vec4 packedData3 = history_gi3_sample(virtualPrevScreen);
-                        vec4 packedData4 = history_gi4_sample(virtualPrevScreen);
+                        vec4 packedData3 = history_gi3_sample(render_atlasSampleUV(virtualPrevScreen));
+                        vec4 packedData4 = history_gi4_sample(render_atlasSampleUV(virtualPrevScreen));
 
                         packedData3 = clamp(packedData3, 0.0, FP16_MAX);
                         packedData4 = clamp(packedData4, 0.0, FP16_MAX);

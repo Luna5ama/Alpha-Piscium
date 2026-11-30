@@ -84,7 +84,7 @@ struct DispatchParameters {
 };
 
 float GetScreenDepth(ivec2 texel) {
-    if (any(greaterThanEqual(uvec2(texel), uvec2(uval_mainImageSizeI)))) {
+    if (any(greaterThanEqual(uvec2(texel), uvec2(uval_renderImageSizeI)))) {
         return 0.0;
     }
     float viewZ = texelFetch(usam_gbufferSolidViewZ, texel, 0).r;
@@ -95,14 +95,14 @@ float GetScreenDepth(ivec2 texel) {
 
 vec2 GetScreenDepthPair(ivec2 texel, ivec2 offset) {
     ivec2 neighbor = texel + offset;
-    bool inBounds = all(lessThan(uvec2(texel), uvec2(uval_mainImageSizeI))) &&
-        all(lessThan(uvec2(neighbor), uvec2(uval_mainImageSizeI)));
+    bool inBounds = all(lessThan(uvec2(texel), uvec2(uval_renderImageSizeI))) &&
+        all(lessThan(uvec2(neighbor), uvec2(uval_renderImageSizeI)));
     if (!inBounds) {
         return vec2(GetScreenDepth(texel), GetScreenDepth(neighbor));
     }
 
     ivec2 gatherTexel = min(texel, neighbor);
-    vec2 gatherUV = (vec2(gatherTexel) + 1.0) * uval_mainImageSizeRcp;
+    vec2 gatherUV = (vec2(gatherTexel) + 1.0) * uval_renderImageSizeRcp;
     vec4 gatheredViewZ = textureGather(usam_gbufferSolidViewZ, gatherUV, 0);
     bool horizontal = offset.x != 0;
     bool positive = horizontal ? offset.x > 0 : offset.y > 0;
@@ -382,7 +382,7 @@ void main() {
     params.WaveOffset = ivec2(woX, woY);
     params.FarDepthValue = 0.0;
     params.NearDepthValue = 1.0; // Reversed Z
-    params.InvDepthTextureSize = 1.0 / uval_mainImageSize;
+    params.InvDepthTextureSize = 1.0 / uval_renderImageSize;
 
     WriteScreenSpaceShadow(params, groupID, gl_LocalInvocationIndex);
 }

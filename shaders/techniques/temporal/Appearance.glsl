@@ -1,0 +1,113 @@
+#ifndef INCLUDE_techniques_temporal_Appearance_glsl
+#define INCLUDE_techniques_temporal_Appearance_glsl a
+
+// The two material endpoints have already passed through the display transform.
+// Reproject their visible mixture before overlays and output dithering. The
+// scene-linear color/coverage history used by lighting and exposure stays independent.
+vec4 temporal_cubicWeights(float t) {
+    float t2 = t * t, t3 = t2 * t;
+    // Cardinal cubic with unit tangent. The inner four taps bound its output.
+    return vec4(-t + 2.0*t2 - t3, 1.0 - 2.0*t2 + t3,
+        t + t2 - t3, -t2 + t3);
+}
+
+float temporal_translationParallax(vec2 uv, float depth) {
+    vec3 translation = mat3(gbufferPrevModelView) * uval_cameraDelta;
+    if (depth <= -65535.0 || dot(translation, translation) < 1e-10) return 0.0;
+    vec3 ray = coords_toViewCoord(uv, depth, global_camProjInverse);
+    ray = mat3(gbufferPrevModelView) * (mat3(gbufferModelViewInverse) * ray);
+    vec4 distant = global_prevCamProj * vec4(ray, 0.0);
+    vec4 front = global_prevCamProj * vec4(ray + translation, 1.0);
+    if (min(distant.w, front.w) <= 0.0) return 0.0;
+    vec2 relative = (front.xy / front.w - distant.xy / distant.w) * (0.5 * uval_mainImageSize);
+    return length(relative);
+}
+
+// Correct the visible area once. A jittered spatial sample is a weak area
+// observation, so carrying this bound into the next geometric history would
+// repeatedly fill genuine holes on an isolated, well-tracked leaf.
+float temporal_visibleSkyCoverage(ivec2 pixel, uvec2 surface, float coverage) {
+    if ((surface.x & TEMPORAL_CUTOUT_LAYER) == 0u || (surface.y & (1u << 12u)) == 0u) return coverage;
+    vec2 uv = (vec2(pixel) + 0.5) * uval_mainImageSizeRcp;
+    float support = clamp(temporal_translationParallax(uv, temporal_depth(surface.x)) - 1.0, 0.0, 1.0);
+    if (support <= 0.0) return coverage;
+
+    vec2 center = uv * uval_renderImageSize + uval_taaJitter;
+    ivec2 base = ivec2(floor(center - 0.5));
+    if (any(lessThan(base, ivec2(0))) || any(greaterThanEqual(base + 1, uval_renderImageSizeI))) return coverage;
+    vec2 phase = fract(center - 0.5);
+    vec4 z = textureGather(usam_gbufferSolidViewZ, center / vec2(textureSize(usam_gbufferSolidViewZ, 0)), 0);
+    vec4 hit = step(vec4(-65535.0), z);
+    float current = mix(mix(hit.w, hit.z, phase.x), mix(hit.x, hit.y, phase.x), phase.y);
+    return mix(coverage, clamp(coverage, current - 0.35, current + 0.35), support);
+}
+
+vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, out bool moving) {
+    moving = false;
+    if (frameCounter <= 1 || global_taaResetFactor.z <= 0.0) return current;
+    vec2 uv = (vec2(pixel) + 0.5) * uval_mainImageSizeRcp;
+    vec3 ray = coords_toViewCoord(uv, -1.0, global_camProjInverse);
+    vec3 oldRay = mat3(gbufferPrevModelView) * (mat3(gbufferModelViewInverse) * ray);
+    vec4 previous = vec4(oldRay, 0.0);
+    if (depth > -65535.0) previous = coord_viewCurrToPrev(vec4(ray * -depth, 1.0), false);
+    vec4 clip = global_prevCamProj * previous;
+    if (clip.w <= 0.0 || any(greaterThanEqual(abs(clip.xy), clip.ww))) return current;
+    vec2 q = (clip.xy / clip.w * 0.5 + 0.5) * uval_mainImageSize - 0.5;
+    vec2 motion = q - vec2(pixel);
+    moving = max(abs(motion.x), abs(motion.y)) > 0.04;
+    ivec2 base = ivec2(floor(q));
+    if (any(lessThan(base, ivec2(1))) || any(greaterThanEqual(base + 2, uval_mainImageSizeI))) return current;
+
+    ivec2 nearest = ivec2(floor(q + 0.5));
+    vec4 prior = history_temporalAppearance_fetch(nearest);
+    if (prior.a == 0.0 || abs(abs(prior.a) - (64.0 + global_aeData.cameraEV)) > 0.20) return current;
+    if (!moving) {
+        if (prior.a < 0.0) {
+            // On the first stationary frame the previous frame already
+            // ended at this camera pose. Keep its appearance if the same
+            // foreground surface still occupies the reprojected pixel.
+            uint previousSurface = temporal_previousState(nearest).x;
+            if ((previousSurface & 3u) != 1u ||
+                abs(temporal_depth(previousSurface) - depth) > max(0.04, -depth * 0.04)) return current;
+        }
+        vec3 error = abs(current - prior.rgb);
+        float agreement = clamp((90.0 / 255.0 - max(error.r, max(error.g, error.b))) / (55.0 / 255.0), 0.0, 1.0);
+        return mix(current, prior.rgb, agreement * 0.85);
+    }
+    float oldDepth = temporal_depth(temporal_previousState(nearest).x);
+    if (abs(oldDepth - depth) > max(0.04, -depth * 0.04)) {
+        // Test the competing rigid motion. A translating near occluder and
+        // the sky behind it cannot borrow each other's old screen position.
+        vec4 alternate = vec4(oldRay, 0.0);
+        if (oldDepth > -65535.0) alternate = coord_viewCurrToPrev(vec4(ray * -oldDepth, 1.0), false);
+        vec4 other = global_prevCamProj * alternate;
+        if (other.w <= 0.0 || length((other.xy / other.w - clip.xy / clip.w) * (0.5 * uval_mainImageSize)) > 0.65) return current;
+    }
+    vec4 wx = temporal_cubicWeights(fract(q.x)), wy = temporal_cubicWeights(fract(q.y));
+    vec3 lo = prior.rgb, hi = prior.rgb, sum = vec3(0.0);
+    float mass = 0.0;
+    for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) {
+        vec4 tap = history_temporalAppearance_fetch(base + ivec2(x-1,y-1));
+        if (tap.a == 0.0 || abs(abs(tap.a) - abs(prior.a)) > 0.20) continue;
+        float w = wx[x] * wy[y];
+        sum += w * tap.rgb;
+        mass += w;
+        if (x >= 1 && x <= 2 && y >= 1 && y <= 2) {
+            lo = min(lo, tap.rgb);
+            hi = max(hi, tap.rgb);
+        }
+    }
+    vec3 filtered = clamp(sum / max(mass, 0.01), lo, hi);
+    float support = smoothstep(0.45, 0.95, mass);
+    // On a translating silhouette, taps on the foreground can survive the
+    // depth test as the newly visible background begins contributing.
+    vec3 error = abs(current - filtered);
+    float change = max(error.r, max(error.g, error.b));
+    float agreement = clamp((118.0 / 255.0 - change) / (72.0 / 255.0), 0.0, 1.0);
+    vec4 skyClip = global_prevCamProj * vec4(oldRay, 0.0);
+    vec2 parallax = (clip.xy / clip.w - skyClip.xy / max(skyClip.w, 1e-5)) * (0.5 * uval_mainImageSize);
+    // At a translating near canopy, the old mixture covers different background.
+    float retention = 0.85 * (1.0 - 0.55 * clamp(length(parallax) - 0.5, 0.0, 1.0));
+    return mix(current, filtered, support * agreement * retention);
+}
+#endif

@@ -21,7 +21,7 @@ ScatteringResult atmospherics_localComposite(int layerIndex, ivec2 texelPos) {
     } else {
         layerViewZ = uintBitsToFloat(transient_translucentZLayer3_fetch(texelPos).xy);
     }
-    vec2 screenPos = (vec2(texelPos)) * uval_mainImageSizeRcp;
+    vec2 screenPos = (vec2(texelPos)) * uval_renderImageSizeRcp;
 
     ScatteringResult compositeResult = scatteringResult_init();
 

@@ -3,7 +3,6 @@
 #pragma optionNV(unroll none)
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const vec2 workGroupsRender = vec2(1.0, 1.0);
 
 layout(rgba16f) uniform restrict image2D uimg_rgba16f;
 layout(r32f) uniform restrict writeonly image2D uimg_r32f;
@@ -23,6 +22,8 @@ layout(rgba8) uniform restrict writeonly image2D uimg_rgba8;
 #include "/util/Morton.glsl"
 #include "/util/ThreadGroupTiling.glsl"
 
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
+
 bool gi_sameVoxelSurface(VoxelHit hit, vec3 screenWorld, ivec2 pixel) {
     GBufferData data = gbufferData_init();
     gbufferData1_unpack_world(texelFetch(usam_gbufferSolidData1, pixel, 0), data);
@@ -35,7 +36,7 @@ bool gi_sameVoxelSurface(VoxelHit hit, vec3 screenWorld, ivec2 pixel) {
 ivec2 gi_voxelScreenPixel(VoxelHit hit, vec3 hitView) {
     if (hitView.z >= -nearPlane) return ivec2(-1);
     ivec2 pixel = ivec2(floor(gi_rasterPos(hitView).xy));
-    if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, uval_mainImageSizeI))) return ivec2(-1);
+    if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, uval_renderImageSizeI))) return ivec2(-1);
     float z = texelFetch(usam_gbufferSolidViewZ, pixel, 0).r;
     if (z <= -65536.0) return ivec2(-1);
     vec3 center = gi_screenSurface(pixel, z);
@@ -117,14 +118,14 @@ void main() {
     restir_temporalSplatInitShared();
     voxel_initShared();
 
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     uvec2 mortonPos = morton_8bDecode(threadIdx);
     ivec2 texelPos = ivec2(workGroupOrigin + mortonPos);
 
-    if (!all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (!all(lessThan(texelPos, uval_renderImageSizeI))) {
         return;
     }
 
@@ -145,7 +146,7 @@ void main() {
         return;
     }
 
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
     vec3 rayOriginView = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
     vec3 rayOriginWorld = coords_pos_viewToWorld(rayOriginView, gbufferModelViewInverse) + cameraPosition;
     vec3 rayWorldDir = coords_dir_viewToWorld(candidate.rayDirView);

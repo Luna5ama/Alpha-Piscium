@@ -94,7 +94,7 @@ SSTRay sstray_unpack(uvec4 packedData) {
 }
 
 void sstray_recoverOrigin(inout SSTRay ray, float viewZ) {
-    vec2 screenPosXY = coords_texelToUV(ray.pRayOriginTexelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+    vec2 screenPosXY = coords_texelToUV(ray.pRayOriginTexelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
     ray.pRayStart = vec3(screenPosXY, coords_viewZToReversedZ(viewZ, nearPlane));
 }
 
@@ -108,7 +108,7 @@ SSTRay sstray_setup(ivec2 texelPos, vec3 rayOrigin, vec3 rayDir, float rayLen){
     {
         vec3 pRayStart = ray.pRayStart;
         vec3 pRayVector = ray.pRayDir * ray.pRayVecLen;
-        vec2 crossStepScaled = sign(pRayVector.xy) * uval_mainImageSizeRcp;
+        vec2 crossStepScaled = sign(pRayVector.xy) * uval_renderImageSizeRcp;
         vec3 invD = rcp(pRayVector);
 
         // Precompute cell boundary intersection constants
@@ -175,7 +175,7 @@ SSTResult sst_initResult() {
 
 void sst_init(float thicknessScale) {
     if (gl_LocalInvocationIndex < 16u) {
-        uint maxMip = min(findMSB(min(uval_mainImageSizeI.x, uval_mainImageSizeI.y)), 16u);
+        uint maxMip = min(findMSB(min(uval_renderImageSizeI.x, uval_renderImageSizeI.y)), 16u);
         if (gl_LocalInvocationIndex == 0u) {
             shared_maxMipLevel = maxMip;
             shared_thicknessFactor = rcp(1.0 - thicknessScale);
@@ -184,7 +184,7 @@ void sst_init(float thicknessScale) {
         shared_mipmapTilesOffsets[gl_LocalInvocationIndex] = global_hizTiles[mipLevel].xy;
 
         int mipLevelI = int(mipLevel);
-        vec4 mainImageSizeParams = vec4(uval_mainImageSize, uval_mainImageSizeRcp);
+        vec4 mainImageSizeParams = vec4(uval_renderImageSize, uval_renderImageSizeRcp);
         vec2 cellCount = ldexp(mainImageSizeParams.xy, ivec2(-mipLevelI));
         vec2 invCellCount = ldexp(mainImageSizeParams.zw, ivec2(mipLevelI));
         shared_cellCounts[gl_LocalInvocationIndex] = vec4(cellCount, invCellCount);

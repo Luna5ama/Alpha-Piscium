@@ -63,7 +63,7 @@ void updateVolumetricsDepthLayers(float solid) {
     vec2 layer1 = vec2(-FLT_MAX);
     vec2 layer2 = vec2(-FLT_MAX);
     vec2 layer3 = vec2(-FLT_MAX);
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         float nearWaterOg = -texelFetch(usam_csr32f, csr32f_tile1_texelToTexel(texelPos), 0).r;
         float nearTranslucentOg = -texelFetch(usam_csr32f, csr32f_tile3_texelToTexel(texelPos), 0).r;
         float farWaterOg = -texelFetch(usam_csr32f, csr32f_tile2_texelToTexel(texelPos), 0).r;
@@ -102,7 +102,7 @@ void updateVolumetricsDepthLayers(float solid) {
     }
     barrier();
 
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp);
+    vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
 
     vec3 shadowViewPosMin = vec3(0.0);
     vec3 shadowViewPosMax = vec3(0.0);
@@ -117,7 +117,7 @@ void updateVolumetricsDepthLayers(float solid) {
     bvec4 dilateCond = equal(result, vec4(-FLT_MAX));
     result = mix(result, shared_dilateData[0], dilateCond);
 
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         result = abs(result) * (vec2(bvec2(any(dilateCond.xy), any(dilateCond.zw))) * 2.0 - 1.0).xxyy;
         uvec4 resultU = floatBitsToUint(result);
         uvec2 layer3U = floatBitsToUint(layer3);

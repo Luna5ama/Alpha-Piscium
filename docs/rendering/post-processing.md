@@ -1,7 +1,7 @@
 # Post-processing and Display Transform
 
 Post-processing begins after GI, air/water volumes, and translucency are composed. The main chain is optional DOF,
-metering, temporal resolve, spatial antialiasing/sharpening, camera exposure, Bloom, the display transform, overlay and final output.
+metering, temporal reconstruction, camera exposure, Bloom, output sharpening, the display transform, overlay and final output.
 
 ## Code map
 
@@ -9,9 +9,7 @@ metering, temporal resolve, spatial antialiasing/sharpening, camera exposure, Bl
 | --- | --- |
 | [`shaders/techniques/DOF.glsl`](../../shaders/techniques/DOF.glsl) | Shared DOF sampling and circle-of-confusion logic |
 | [`DOFFocus.comp.glsl`](../../shaders/pass/composite/DOFFocus.comp.glsl), [`DOFPrepare.comp.glsl`](../../shaders/pass/composite/DOFPrepare.comp.glsl) | Automatic focus and DOF input preparation |
-| [`TAAPrepare.comp.glsl`](../../shaders/pass/composite/TAAPrepare.comp.glsl), [`TAAResolve.comp.glsl`](../../shaders/pass/composite/TAAResolve.comp.glsl) | Temporal-AA preparation and resolve |
-| [`FXAA.comp.glsl`](../../shaders/pass/composite/FXAA.comp.glsl) | Spatial antialiasing |
-| [`RCAS.comp.glsl`](../../shaders/pass/composite/RCAS.comp.glsl), [`techniques/ffx/fsr1/`](../../shaders/techniques/ffx/fsr1/) | RCAS sharpening |
+| [`TAAPrepare.comp.glsl`](../../shaders/pass/composite/TAAPrepare.comp.glsl), [`TemporalResolve.comp.glsl`](../../shaders/pass/composite/TemporalResolve.comp.glsl), [`TemporalExpose.comp.glsl`](../../shaders/pass/composite/TemporalExpose.comp.glsl) | Metering, reconstruction and exposure |
 | [`techniques/Bloom.comp.glsl`](../../shaders/techniques/Bloom.comp.glsl) | Bloom downsample/upsample pyramid |
 | [`Exposure.glsl`](../../shaders/techniques/displaytransform/Exposure.glsl), [`ExposureGather.comp.glsl`](../../shaders/pass/composite/ExposureGather.comp.glsl) | Weighted log-luminance histogram and camera adaptation |
 | [`PostComposite.comp.glsl`](../../shaders/pass/composite/PostComposite.comp.glsl), [`OverlayComposite.comp.glsl`](../../shaders/pass/composite/OverlayComposite.comp.glsl) | Main post composition and overlay |
@@ -34,20 +32,18 @@ The current shaderpack runs these passes in order.
 
 | Order | Pass | Purpose |
 | --- | --- | --- |
-| 1 | [`TAAPrepare`](../../shaders/pass/composite/TAAPrepare.comp.glsl) | Meters unexposed post-DOF scene color and encodes the temporal input |
-| 2 | [`TAAResolve`](../../shaders/pass/composite/TAAResolve.comp.glsl) | Uses `history_taa`, motion/reprojection data, and current-frame input to write `transient_taaOutput` |
-| 3 | [`FXAA`](../../shaders/pass/composite/FXAA.comp.glsl) | Saves the unexposed scene-linear TAA history and writes `transient_fxaaOutput` |
-| 4 | [`RCAS`](../../shaders/pass/composite/RCAS.comp.glsl) | Sharpens, decodes to scene linear, and applies the common camera EV |
+| 1 | [`TAAPrepare`](../../shaders/pass/composite/TAAPrepare.comp.glsl) | Meters unexposed post-DOF scene color at render resolution |
+| 2 | [`TemporalResolve`](../../shaders/pass/composite/TemporalResolve.comp.glsl) | Reconstructs the unexposed HDR scene mean, coverage and side colors at output resolution |
+| 3 | [`TemporalExpose`](../../shaders/pass/composite/TemporalExpose.comp.glsl) | Writes the current history mean to the Bloom input with camera EV applied |
+| 4 | [`PostComposite`](../../shaders/pass/composite/PostComposite.comp.glsl) | Sharpens supported same-surface detail and adds Bloom. For partial coverage, blends the transformed side colors in display-linear RGB |
 
-TAAPrepare and TAAResolve also run with TAA disabled. Iris enables FXAA and RCAS only for TAA. On both frame parities, TAAResolve finishes reading the previous `history_taa` tile before FXAA writes the new scene-linear history to the same tile, at (width, 2 × height) in the RGBA16F image.
+Resolve reads the history tiles for the previous frame parity and writes the other set. Exposure and the display pass read the newly written color tile. With TAA disabled, the render size equals the output size and Resolve applies exposure directly.
 
-TAA settings cover enable, jitter, current/history filters, and CAS sharpness. Current/previous-jitter custom uniforms
-are generated from the R2 frame sequence in [`scripts/shaders.properties`](../../scripts/shaders.properties);
-changing the sampling sequence requires updating reprojection conventions as well.
+TAA settings cover enable, render resolution, jitter and sharpness. At reduced render resolution, scene data occupies the leading valid rectangle of each output-sized atlas tile. Current and previous jitter are measured in render pixels. The R2 sequence and the normalized jitter uniforms are defined in [`scripts/shaders.properties`](../../scripts/shaders.properties).
 
 ### 2.1 时域重建策略对照
 
-2.1 原生 TAA 与超分的设计由重建阶段写轮换的未锐化历史，撤下上表的 FXAA 兜底。输出锐化直接使用重建的颜色、覆盖率与矩。自动曝光沿用重建前的场景测光，Bloom 读取按相机 EV 缩放的未锐化场景均值。可信轮廓的两侧分别经过 DRT 与 Look，再按同一输出足迹的覆盖率混合。[覆盖率与矩参与的锐化](temporal-reconstruction.md#覆盖率与矩参与的锐化) · [亚像素灯带的显示混色](temporal-reconstruction.md#亚像素灯带的显示混色)
+2.1 使用原生 TAA 与项目 FSR 3.1 作为画质与成本基线。面积混色、历史有效性和锐化的设计见[时域重建](temporal-reconstruction.md)。SR 画质回归的每个机位、背景、渲染倍率和运动阶段都用同一当前帧输入并列比较项目 FSR3、待修 AP 和本次候选。原生也配同倍率 FSR3。长静止、平移、原地转头、停稳的复跑条件及检查入口见[逐条件回归](temporal-reconstruction.md#sr-画质逐条件回归)。
 
 ## Bloom
 
@@ -78,8 +74,7 @@ clamps to the valid input mip. This prevents a long streak from repeatedly copyi
   to fine.
 - `transient_bloomShape`: frame-local RGBA16F logical image; only its half-resolution region is written and read.
   It lives from the shape pass through post composition. The allocation in
-  [`shadesmith.json`](../../shaders/shadesmith.json) reuses a slot after FXAA/RCAS have finished with it, without
-  increasing the current physical atlas dimensions. It remains a separate logical resource from the pyramid.
+  [`shadesmith.json`](../../shaders/shadesmith.json) keeps the shape and pyramid as separate logical resources.
 
 Each shape adds energy over the full Standard core and tail. Camera and Prismatic shapes spread each input channel
 with its own weights. The two novelty kernels align their visual bounds to the light and are most legible around
@@ -88,9 +83,8 @@ PNG/function input are maintained by
 [`fit-bloom-shape.py`](../../scripts/fit-bloom-shape.py); see [kernel fitting](../development/offline-tools.md#bloom-kernel-fitting).
 
 Highlight compression belongs to the first Bloom downsample, after AA decoding. RGB and luma modes retain their
-existing curves. AA uses fixed log encoding with an exact zero; decoded writes in
-[`RCAS`](../../shaders/pass/composite/RCAS.comp.glsl) and the TAA-off path of
-[`TAAResolve`](../../shaders/pass/composite/TAAResolve.comp.glsl) clamp to the RGBA16F limit of 65504.
+existing curves. [`TemporalExpose`](../../shaders/pass/composite/TemporalExpose.comp.glsl) and the TAA-off path of
+[`TemporalResolve`](../../shaders/pass/composite/TemporalResolve.comp.glsl) clamp to the RGBA16F limit of 65504.
 
 ### Bloom validation and limits
 
@@ -131,7 +125,7 @@ complete Bloom result.
 
 Default post-exposure gray is 8/255 (0.031) for the darkest scenes and 40/255 (0.157) for daylight, in scene-linear units before Bloom and the DRT. The camera blends between these targets using metered log luminance from −13 to −2 EV and clamps its gain to −6.5 through +10 EV. The bright target sets the level for the retained log average. Individual sunlit surfaces can be much brighter.
 
-Reprojection reads unexposed scene-linear history from the previous frame. FXAA stores the new history before spatial filtering. RCAS applies the camera multiplier after reconstruction. The TAA-disabled path applies the same multiplier in TAAResolve. Bloom and all four DRTs therefore see the same camera exposure. The histogram debug view shows the retained frame's bin weights, target EV and camera EV.
+Reprojection reads unexposed scene-linear history from the previous frame. TemporalExpose applies the camera multiplier after reconstruction, and TemporalResolve applies it directly with TAA disabled. Bloom and the display transform use the same camera exposure. The histogram debug view shows the retained frame's bin weights, target EV and camera EV.
 
 ## Display transform
 

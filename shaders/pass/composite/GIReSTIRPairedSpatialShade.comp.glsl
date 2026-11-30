@@ -14,7 +14,7 @@ layout(local_size_x = 16, local_size_y = 16) in;
 #include "/techniques/gi/PathGuiding.glsl"
 #include "/util/BitPacking.glsl"
 
-const vec2 workGroupsRender = vec2(1.0, 1.0);
+const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform image2D uimg_rgba16f;
 layout(rgb10_a2) uniform restrict writeonly image2D uimg_rgb10_a2;
@@ -65,7 +65,7 @@ uint spatialShade(ivec2 texelPos, uvec2 swizzledWGPos, inout uvec2 trainRecord) 
 
         ReSTIRReservoir spatialReservoir = restir_reservoir_unpack(packedTemporalReservoir);
 
-        vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+        vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
         vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
         vec3 primaryViewPos = packedPrimary != 0u
             ? restir_splatUnpackPrimary(texelPos, packedPrimary, global_camProjInverse)
@@ -115,7 +115,7 @@ uint spatialShade(ivec2 texelPos, uvec2 swizzledWGPos, inout uvec2 trainRecord) 
         if (selectedNeighbor) {
             vec4 winSampleValue = unpackHalf4x16(transient_restir_spatialInput_fetch(winTexel).zw);
             float winViewZ = texelFetch(usam_gbufferSolidViewZ, winTexel, 0).x;
-            vec2 winScreenPos = coords_texelToUV(winTexel, uval_mainImageSizeRcp) - uval_taaJitterUV;
+            vec2 winScreenPos = coords_texelToUV(winTexel, uval_renderImageSizeRcp) - uval_taaJitterUV;
             vec3 winViewPos = coords_toViewCoord(winScreenPos, winViewZ, global_camProjInverse);
             uint packedWinPrimary = restir_splatFetchCurrentPrimary(winTexel);
             vec3 winPrimaryViewPos = packedWinPrimary != 0u
@@ -234,15 +234,15 @@ shared uint shared_traceCounts[8 * 16];
 shared uint shared_traceBase;
 
 void main() {
-    uint workGroupIdx = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
-    uvec2 swizzledWGPos = ssbo_threadGroupTiling[workGroupIdx];
+    uvec2 swizzledWGPos;
+    if (!threadGroupTiling_lookup(swizzledWGPos)) return;
     uvec2 workGroupOrigin = swizzledWGPos << 4u;
     uint threadIdx = gl_SubgroupID * gl_SubgroupSize + gl_SubgroupInvocationID;
     uvec2 mortonPos = morton_8bDecode(threadIdx);
     ivec2 texelPos = ivec2(workGroupOrigin + mortonPos);
 
     uint traceBin = NO_TRACE;
-    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
+    if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         uvec2 trainRecord = uvec2(0u);
         traceBin = spatialShade(texelPos, swizzledWGPos, trainRecord);
         #ifdef PATH_GUIDING_ENABLED
