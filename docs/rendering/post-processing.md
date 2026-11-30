@@ -134,10 +134,11 @@ Reprojection reads unexposed scene-linear history from the previous frame. Tempo
 | DRT | Input and reference | Target gamut |
 | --- | --- | --- |
 | Skibidi | Linear AP0. SDR uses v44 with the adjustable v44 Look and gamut formation from drt-bench `340f7111` and `04ddd69b`, including the AP blue-cusp anchor refinement `e056d5e7`. HDR uses the v41 formation from `280aa5e3`. | Native radial allocation in the chosen D65 RGB space. |
-| AgX | Blender 5.0.0 `a37564c4df7a9b604809e5192918400e46a0205f` OCIO transforms from ACES2065-1 to sRGB AgX or Rec.2100-HLG AgX HDR 1000 nits. The 57³ LUTs use tetrahedral interpolation. | View-defined primaries. |
+| AgX | AP’s [analytical AgX](../../shaders/techniques/displaytransform/AgX.glsl) from `792ffe98a`. After the common camera EV, its inset BT.709 is log encoded over −12.47393 to +4.02607 EV. A scene-linear 0.18 neutral maps to the old contrast curve’s midpoint. | Fixed BT.709 formation. HDR Mod expresses this curve in scene paper-white units. |
 | OpenDRT | Standard v1.1.0 from the same drt-bench revision, via XYZ. | Uses the selected display basis for its output rendering. |
 | Psychov30 | RenoDX `6d563066956190c8b9a2c7a907398bfac3629a3c` test30, via linear BT.709 with white-point adaptation. | Uses the existing 709 or 2020 operator. Other targets use the native SDR or HDR default. |
-| AgX (Legacy) | AP’s analytical AgX from `792ffe98a`. After the same camera EV, its inset BT.709 is log encoded over −12.47393 to +4.02607 EV. A scene-linear 0.18 neutral maps to the old contrast curve’s midpoint. | Fixed BT.709 formation. The common Look applies at the display stage. With HDR Mod active, the legacy SDR curve is expressed in scene paper-white units. |
+
+AgX uses menu value `1`. Iris also reads the previously saved value `4` as AgX.
 
 The Skibidi v44 shell (513 × 257) and envelope (79 × 257) occupy separate tiles in the fixed R32F atlas. Setup writes each table once per pipeline load. The display pass samples each tile at its original texel centers with linear filtering. Sharing the image leaves the normal-mapped temporal pipeline within the Iris 1.10.4 limit of 16 custom images.
 
@@ -147,7 +148,7 @@ When HDR Mod supplies both presence and enable macros, DRTs read game paper whit
 
 ### 2.1 validation record
 
-The fixed-input comparison uses the three ACES sample frames 0017, 0061 and 0067 plus gray, primary and signed probes, at −2, 0 and +2 EV in AP0, neutral Look, sRGB output and Rec.709 target. Across these exposures the largest 8-bit channel difference was one code for Skibidi and AgX, and zero for OpenDRT and Psychov30. Blender uses the user's chosen 5.0 view. Rebuild its textures and shaders with OpenColorIO 2.6.0 and [the AgX generator](../../scripts/generate-agx.py). The Blender color configuration credits Troy Sobotka, Zijun Eary Zhou, Mark Faderbauer and Sakari Kapanen. [Pinned Blender configuration](https://github.com/blender/blender/blob/a37564c4df7a9b604809e5192918400e46a0205f/release/datafiles/colormanagement/config.ocio)
+The original four-DRT port was compared with the three ACES sample frames 0017, 0061 and 0067 plus gray, primary and signed probes at −2, 0 and +2 EV in AP0, neutral Look, sRGB output and Rec.709 target. Across these exposures the largest 8-bit channel difference was one code for Skibidi and the Blender view used at that time, and zero for OpenDRT and Psychov30. The analytical AgX restored here is the curve previously shipped as AgX (Legacy).
 
 In an isolated GL dispatch, preset P3 and manual (680,320), (265,690), (150,60) in thousandths produced identical tables and SDR/HDR sample values on llvmpipe. The single-workgroup P3 bake differed from the four-dispatch bake by at most 0.00000346 in the EO12 table. All 54 packaged GLSL variants compiled, including manual exposure, TAA off, custom target, and absent, disabled and enabled HDR interfaces. The 65 × 37 weighted-histogram fixture yielded +7.355 EV for the dark uniform scene and the same scene with a small bright emitter, −0.456 EV for bright snow, and +6.668 EV for a dark cave with a bright exit. These values describe the synthetic fixture.
 

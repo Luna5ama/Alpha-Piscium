@@ -11,7 +11,7 @@
 
 ## 2.1 曝光与 DRT
 
-**曝光与 DRT 的设计已确认，可在 `2.1/dev` 开工。** 默认使用 **Skibidi DRT + 中性 Look**，保留 Skibidi 自身的饱和度。玩家也可选择 AgX、OpenDRT 或 Psychov30（RenoDX test30）。Skibidi DRT 在上游收尾，移植时固定所采用的修订。用户已在实现会话看过固定输入的对照，选定 Blender 5.0 AgX 替换原有 AgX。移植结果沿用该版参考核对。[Blender 5.0 色彩配置](https://github.com/blender/blender/blob/v5.0.0/release/datafiles/colormanagement/config.ocio)
+**曝光与 DRT 已接入 `2.1/dev`。** 默认使用 **Skibidi DRT + 中性 Look**，保留 Skibidi 自身的饱和度。玩家也可选择 AgX、OpenDRT 或 Psychov30（RenoDX test30）。AgX 使用 AP 原来的解析式曲线，修正 Log 编码范围，让 0.18 场景线性中灰落在原曲线的中点。
 
 **自动曝光测光。** 四种 DRT 共用一套相机曝光。在应用相机 EV、Bloom 和 DRT 之前，按场景线性亮度建立加权直方图。按累计测光权重裁掉最暗和最亮的两端，从保留区间求平均，驱动自动曝光。固定场景切换 DRT 或改变 Bloom 强度时，目标 EV 应一致。四种 DRT 共用一条随场景亮度变化的测光目标曲线，暗场目标较低，亮场目标较高。充分适应后，无火把洞穴里的石壁仍可辨认且明显偏暗，日照雪地仍显明亮。
 
@@ -21,7 +21,7 @@
 
 **共享 Look。** 四种 DRT 共用 AgX 风格的 Look 及其参数（RGB 斜率、偏移、幂和饱和度）。2.1 的 SDR 接线方案在已经过输出传递函数编码的显示 RGB 上应用一次 Look，再量化输出；以 sRGB 为基准验证。默认的中性 Look 使用单位斜率、零偏移、单位幂和单位饱和度，应能复现各 DRT 的无 Look 基线。可参考 bench 的[共享运算](https://github.com/Luna5ama/drt-bench/blob/84325c18c548e4a49e87b8ef845c4ffd79164265/shaders/ap/techniques/drt/Common.glsl)和 [OpenDRT 的编码后接法](https://github.com/Luna5ama/drt-bench/blob/84325c18c548e4a49e87b8ef845c4ffd79164265/shaders/ap/techniques/drt/OpenDRT.glsl#L233-L262)。四路共用这一位置是 AP 的整合方案。
 
-参考 `drt-bench`，先在场景线性光上应用一次曝光，再按所选 DRT 的输入色彩空间转换。基准中 Skibidi 直接接收线性 ACES AP0，AgX 与 OpenDRT 经 XYZ 接入。Psychov30 的独立对照从 AP0 经 D60→D65 白点适配转为线性 BT.709，输出再做 sRGB 编码。移植时用相同输入和 EV 核对各自的 SDR 输出，避免重复施加曝光或输出编码。[AP 基准入口](https://github.com/Luna5ama/drt-bench/blob/a910d635b0d1b44ba193ec9eea023358dc841ac9/shaders/ap/main.glsl) · [Psychov30 对照入口](https://github.com/Luna5ama/drt-bench/blob/a910d635b0d1b44ba193ec9eea023358dc841ac9/tools/drt_compare_psychov.py)
+参考 `drt-bench`，先在场景线性光上应用一次曝光，再按所选 DRT 的输入色彩空间转换。Skibidi 直接接收线性 ACES AP0，AgX 从工作色域转至线性 BT.709，OpenDRT 经 XYZ 接入。Psychov30 的独立对照从 AP0 经 D60→D65 白点适配转为线性 BT.709，输出再做 sRGB 编码。移植时用相同输入和 EV 核对各自的 SDR 输出，避免重复施加曝光或输出编码。[AP 基准入口](https://github.com/Luna5ama/drt-bench/blob/a910d635b0d1b44ba193ec9eea023358dc841ac9/shaders/ap/main.glsl) · [Psychov30 对照入口](https://github.com/Luna5ama/drt-bench/blob/a910d635b0d1b44ba193ec9eea023358dc841ac9/tools/drt_compare_psychov.py)
 
 HDR 与 SDR 共用同一组 Look 参数。HDR 在 DRT 与其色域压缩之后，以模组给出的场景参考白作为调色基准。Golden、Punchy 和自定义 Look 在整段 HDR 亮度上按所选强度应用一次，包括超过参考白的高光。中性 Look 保留 DRT 的颜色和亮度。UI 亮度只参与向模组交付像素时的最终换算。
 
