@@ -291,7 +291,10 @@ programs {
         pass("/pass/composite/GIReferenceAccumulate.comp.glsl") {
             cond("SETTING_GI_USE_REFERENCE > 0")
         }
-        pass("/pass/composite/GIReSTIRTemporalReuse.comp.glsl")
+        pass(
+            "/pass/composite/GIReSTIRTemporalReuse.comp.glsl",
+            "/pass/composite/HandIncidentReduce.comp.glsl"
+        )
         pass("/pass/composite/GIReSTIRDuplicationMapDecorrelate.comp.glsl") {
             cond("defined(SETTING_GI_DECORRELATE)")
         }
