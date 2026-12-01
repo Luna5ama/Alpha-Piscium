@@ -2,7 +2,6 @@
 #include "/util/BitPacking.glsl"
 #include "/util/Colors.glsl"
 #include "/util/Celestial.glsl"
-#include "/util/NZPacking.glsl"
 #include "/util/TextRender.glsl"
 #include "/techniques/EnvProbe.glsl"
 #include "/techniques/gi/RadianceCacheSample.glsl"
@@ -11,7 +10,6 @@
 #include "/techniques/atmospherics/air/lut/API.glsl"
 #include "/techniques/atmospherics/clouds/amblut/API.glsl"
 #include "/techniques/rtwsm/RTWSM.glsl"
-#include "/techniques/atmospherics/clouds/ss/Common.glsl"
 
 uniform sampler2D usam_debug;
 
@@ -260,39 +258,6 @@ void debugOutput(ivec2 texelPos, inout vec4 outputColor) {
         outputColor = gammaCorrect(outputColor);
     }
 
-    #if SETTING_DEBUG_GI_INPUTS != 0
-    // TODO: Update for new GI system
-//    if (all(lessThan(texelPos, global_mipmapSizesI[1]))) {
-//        uvec2 radianceData = transient_packedZN_fetch(texelPos+ ivec2(0, global_mipmapSizesI[1].y)).xy;
-//        vec4 radiance = vec4(unpackHalf2x16(radianceData.x), unpackHalf2x16(radianceData.y));
-//
-//        #if SETTING_DEBUG_GI_INPUTS == 1
-//        outputColor.rgb = radiance.rgb * 4.0;
-//        #elif SETTING_DEBUG_GI_INPUTS == 2
-//        outputColor.rgb = vec3(abs(radiance.a));
-//        #elif SETTING_DEBUG_GI_INPUTS == 3
-//        outputColor.rgb = vec3(saturate(sign(radiance.a)));
-//        #endif
-//
-//
-//        float prevZ;
-//        vec3 prevN;
-//        nzpacking_unpack(transient_packedZN_fetch(texelPos).xy, prevN, prevZ);
-//        #if SETTING_DEBUG_GI_INPUTS == 4
-//        outputColor.rgb = vec3(prevN * 0.5 + 0.5);
-//        #elif SETTING_DEBUG_GI_INPUTS == 5
-//        outputColor.rgb = displayViewZ(prevZ);
-//        #endif
-//    }
-    #endif
-    #if SETTING_DEBUG_GI_INPUTS == 6
-//    if (all(lessThan(texelPos, uval_mainImageSizeI))) {
-//        uint packedGeometryNormal = texelFetch(usam_geometryNormal, texelPos, 0).r;
-//        vec3 geometryNormal = unpackSnorm3x10(packedGeometryNormal);
-//        outputColor.rgb = vec3(geometryNormal * 0.5 + 0.5);
-//    }
-    #endif
-
     vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
     vec2 debugTexCoord;
 
@@ -398,22 +363,6 @@ void debugOutput(ivec2 texelPos, inout vec4 outputColor) {
             vec4 sampleResult = clouds_amblut_sampleRaw(debugTexCoord, float(i) + 0.5);
             outputColor.rgb = interpolateTurbo(sampleResult.a);
         }
-    }
-    #endif
-
-    #if SETTING_DEBUG_CLOUDS_SS
-    {
-        CloudSSHistoryData historyData = clouds_ss_historyData_init();
-//#        clouds_ss_historyData_unpack(history_lowCloud_fetch(texelPos), historyData);
-        #if SETTING_DEBUG_CLOUDS_SS == 1
-        outputColor.rgb = expGamma(historyData.inScattering);
-        #elif SETTING_DEBUG_CLOUDS_SS == 2
-        outputColor.rgb = expGamma(historyData.transmittance);
-        #elif SETTING_DEBUG_CLOUDS_SS == 3
-        outputColor.rgb = interpolateTurbo(linearStep(0.0, 64.0, historyData.viewZ));
-        #elif SETTING_DEBUG_CLOUDS_SS == 4
-        outputColor.rgb = interpolateTurbo(1.0 - (historyData.hLen - 2.0) / (float(CLOUDS_SS_MAX_ACCUM) - 2.0));
-        #endif
     }
     #endif
 
