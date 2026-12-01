@@ -47,7 +47,7 @@ vec3 translucent_trace(vec3 p, vec3 d, float skyLight, bool inWater, float water
     float t;
     ivec2 pixel;
     VoxelHit hit;
-    int status = gi_traceSurface(p, d, worldPos, dir, true, emittingCell, emittingMaterial, t, pixel, hit);
+    int status = gi_traceSurface(p, d, worldPos, dir, emittingCell, emittingMaterial, t, pixel, hit);
     if (status == GI_SCREEN_EXHAUSTED) return vec3(0.0);
 
     bool endsInWater;

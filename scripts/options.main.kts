@@ -4227,14 +4227,6 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                         2 value "镜面反射方差因子"
                     }
                 }
-                toggle("SETTING_DEBUG_ENV_PROBE", false) {
-                    lang {
-                        name = "Environment Probe"
-                    }
-                    lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "环境探针"
-                    }
-                }
                 slider("SETTING_DEBUG_PATH_GUIDE", 0, 0..6) {
                     lang {
                         name = "Path Guide Debug"
