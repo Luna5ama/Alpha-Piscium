@@ -3,6 +3,7 @@
 #include "/util/AgxInvertible.glsl"
 #include "/techniques/temporal/CoveredRadiance.glsl"
 
+#include "/techniques/VisibleHand.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
 
 #if defined(SETTING_TAA) && SETTING_DEBUG_OUTPUT == 0
@@ -67,10 +68,10 @@ void main() {
             observation += vec4(color, 1.0) * weight;
             low = min(low, color);
             high = max(high, color);
-            uint material = texelFetch(usam_gbufferSolidData2, tap, 0).r;
+            uint material = visibleMaterial2(tap).r;
             leaves += int(bitfieldExtract(material, GBUFFER_TERRAIN_CUTOUT_BIT, 1) != 0u &&
-                texelFetch(usam_gbufferSolidViewZ, tap, 0).r > -65535.0);
-            depth = max(depth, texelFetch(usam_gbufferSolidViewZ, clamp(inputCenter + offset, ivec2(0), uval_renderImageSizeI - 1), 0).r);
+                visibleDepth(tap) > -65535.0);
+            depth = max(depth, visibleDepth(clamp(inputCenter + offset, ivec2(0), uval_renderImageSizeI - 1)));
         }
     }
 

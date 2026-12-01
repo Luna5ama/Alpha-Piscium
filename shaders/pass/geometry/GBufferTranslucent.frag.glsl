@@ -44,7 +44,13 @@ bool isWater = false;
 vec3 viewPos = vec3(0.0);
 float zOffset = 0.0;
 
+#ifdef GBUFFER_PASS_HAND
+/* RENDERTARGETS:22,23,24,25 */
+uniform sampler2D colortex21;
+layout(location = 3) out float handViewZ;
+#else
 /* RENDERTARGETS:11,12,14 */
+#endif
 layout(location = 0) out uvec4 rt_gbufferSolidData1;
 layout(location = 1) out uvec4 rt_gbufferSolidData2;
 layout(location = 2) out vec4 rt_translucentColor;
@@ -276,7 +282,12 @@ void main() {
     vec2 screenPos = gl_FragCoord.xy * uval_renderImageSizeRcp;
     viewPos = coords_toViewCoord(screenPos, frag_viewZ, global_camProjInverse);
 
+    #ifdef GBUFFER_PASS_HAND
+    float solidViewZ = texelFetch(colortex21, texelPos, 0).r;
+    if (solidViewZ == 0.0) solidViewZ = -65536.0;
+    #else
     float solidViewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;
+    #endif
     if (solidViewZ > frag_viewZ) {
         discard;
     }
@@ -294,6 +305,13 @@ void main() {
     lighting_gData.albedo = transmittanceV.rgb;
     rt_translucentColor = transmittanceV;
 
+    #ifdef GBUFFER_PASS_HAND
+    handViewZ = frag_viewZ;
+    lighting_gData.isHand = true;
+    lighting_gData.temporalReactive = true;
+    lighting_gData.albedo = inputAlbedo.rgb;
+    rt_translucentColor = vec4(transmittanceV.rgb * (1.0 - transmittanceV.a), 1.0 - inputAlbedo.a);
+    #else
     ivec2 farDepthTexelPos = texelPos;
     ivec2 nearDepthTexelPos = texelPos;
     if (isWater) {
@@ -316,6 +334,7 @@ void main() {
     }
     imageAtomicMax(uimg_csr32f, farDepthTexelPos, floatBitsToInt(-offsetViewZ));
 
+    #endif
     gbufferData1_pack(rt_gbufferSolidData1, lighting_gData);
     gbufferData2_pack(rt_gbufferSolidData2, lighting_gData);
 }

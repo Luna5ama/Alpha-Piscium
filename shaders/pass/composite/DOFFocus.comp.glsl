@@ -3,7 +3,7 @@
 #define GLOBAL_DATA_MODIFIER buffer
 
 #include "/util/Coords.glsl"
-#include "/techniques/HiZ.glsl"
+#include "/techniques/DOFDepth.glsl"
 
 layout(local_size_x = 32, local_size_y = 32) in;
 const ivec3 workGroups = ivec3(1, 1, 1);
@@ -13,10 +13,13 @@ shared vec2 shared_subgroupTemp[32];
 shared vec2 shared_groupTemp;
 
 void main() {
-    vec2 centerTexelPos = uval_renderImageSize / 4.0;
-    vec2 texelPos = centerTexelPos + vec2(gl_LocalInvocationID.xy) - 16.0;
-    float hiz = hiz_closest_load(ivec2(texelPos), 1);
-    float viewZ = abs(coords_reversedZToViewZ(hiz, near));
+    ivec2 p = 2 * (uval_renderImageSizeI / 4 + ivec2(gl_LocalInvocationID.xy) - 16);
+    ivec2 limit = uval_renderImageSizeI - 1;
+    float z = dofVisibleViewZ(clamp(p, ivec2(0), limit));
+    z = max(z, dofVisibleViewZ(clamp(p + ivec2(1, 0), ivec2(0), limit)));
+    z = max(z, dofVisibleViewZ(clamp(p + ivec2(0, 1), ivec2(0), limit)));
+    z = max(z, dofVisibleViewZ(clamp(p + ivec2(1), ivec2(0), limit)));
+    float viewZ = -z;
 
     {
         float subgroupMinV = viewZ;

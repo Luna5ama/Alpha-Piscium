@@ -6,6 +6,9 @@
 in vec2 mc_Entity;
 #endif
 
+#ifdef GBUFFER_PASS_HAND
+uniform int currentRenderedItemId;
+#endif
 in vec4 at_tangent;
 
 #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(SETTING_NORMAL_MAPPING) && SETTING_PARALLAX_MODE != 0
@@ -63,7 +66,10 @@ void main() {
     }
     #endif
 
-    #ifdef GBUFFER_PASS_MATERIAL_ID
+    #ifdef GBUFFER_PASS_HAND
+    // Iris supplies the block's default-state material for a rendered block item.
+    frag_materialID = uint(currentRenderedItemId) & 0xFFFFu;
+    #elif defined(GBUFFER_PASS_MATERIAL_ID)
     frag_materialID = uint(int(mc_Entity.x)) & 0xFFFFu;
     #else
     frag_materialID = 65535u;
