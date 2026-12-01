@@ -1,6 +1,6 @@
 # Global Illumination
 
-Opaque-surface ReSTIR combines screen-space and voxel intersections, with an environment probe and a spatiotemporal denoiser. The [hybrid GI acceptance record](hybrid-gi-acceptance.md) covers ordinary scenes and native Voxy terrain. Pass order comes from [`scripts/programs.main.kts`](../../scripts/programs.main.kts); shared algorithms
+Opaque-surface ReSTIR combines screen-space and voxel intersections, with a direction-dependent sky contribution and a spatiotemporal denoiser. The [hybrid GI acceptance record](hybrid-gi-acceptance.md) covers ordinary scenes and native Voxy terrain. Pass order comes from [`scripts/programs.main.kts`](../../scripts/programs.main.kts); shared algorithms
 live under [`shaders/techniques/gi/`](../../shaders/techniques/gi/) and entry points are in [
 `shaders/pass/composite/`](../../shaders/pass/composite/).
 
@@ -20,7 +20,6 @@ In `92599a42d`, the radiance-cache reader checks the traced voxel material after
 | [`Reproject.glsl`](../../shaders/techniques/gi/Reproject.glsl), [`ReprojectInfo.glsl`](../../shaders/techniques/gi/ReprojectInfo.glsl) | History reprojection |
 | [`Irradiance.glsl`](../../shaders/techniques/gi/Irradiance.glsl) | Shared irradiance and shading calculations |
 | [`DenoiserEdgeClassification.glsl`](../../shaders/techniques/gi/DenoiserEdgeClassification.glsl), [`DenoiseBlur.glsl`](../../shaders/techniques/gi/DenoiseBlur.glsl) | Denoiser edge and blur kernels |
-| [`shaders/techniques/EnvProbe.glsl`](../../shaders/techniques/EnvProbe.glsl) | Environment-probe mapping and sampling |
 | [`shaders/techniques/SST2.glsl`](../../shaders/techniques/SST2.glsl), [`HiZ.glsl`](../../shaders/techniques/HiZ.glsl), [`HiZCheck.glsl`](../../shaders/techniques/HiZCheck.glsl) | Screen-space tracing and Hi-Z queries |
 
 ## Input preparation
@@ -31,21 +30,16 @@ In `92599a42d`, the radiance-cache reader checks the traced voxel material after
 | 2 | [`HiZGen`](../../shaders/pass/composite/HiZGen.csh), [`GIDenoiserEdgeClassificationAndVolumetricsDepthLayers`](../../shaders/pass/composite/GIDenoiserEdgeClassificationAndVolumetricsDepthLayers.comp.glsl), [`GIDenoiserEdgeDilation`](../../shaders/pass/composite/GIDenoiserEdgeDilation.comp.glsl), [`GIDenoiserReproject`](../../shaders/pass/composite/GIDenoiserReproject.comp.glsl) | Builds Hi-Z, classifies/dilates GI edges, and reprojects history early |
 | 3 | [`DirectLighting`](../../shaders/pass/composite/DirectLighting.glsl) | Consumes the same G-buffer/shadow state before GI, so material decoding is shared |
 
-## Environment probe
+## Environment lighting and RC dispatch
 
-The probe preserves low-frequency/history scene information for GI queries that leave the current screen. Its update is
-interleaved with GI preparation:
+A completed miss samples the current sky-view LUT along the secondary ray. The optional Minecraft skylight
+attenuation uses the receiver skylight and smoothed eye brightness. The screen and voxel tracers report budget
+exhaustion separately. Water and glass also use the shared surface query.
+[Hybrid surface query](../../shaders/techniques/gi/HybridSurface.glsl) · [Sky evaluation](../../shaders/techniques/gi/Irradiance.glsl)
 
-| Order | Pass | Purpose |
-| --- | --- | --- |
-| 1 | [`EnvProbeUpdate1ReprojectScatter`](../../shaders/pass/composite/EnvProbeUpdate1ReprojectScatter.comp.glsl) | Reprojects and scatters the old probe |
-| 2 | [`EnvProbeUpdate2ReprojectDilate`](../../shaders/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl) | Fills reprojection holes twice with `PASS=1` and `PASS=2` |
-| 3 | [`EnvProbeUpdate3ReprojectGather`](../../shaders/pass/composite/EnvProbeUpdate3ReprojectGather.comp.glsl) | Gathers valid reprojected data |
-| 4 | [`EnvProbeUpdate4ProjectCurrent`](../../shaders/pass/composite/EnvProbeUpdate4ProjectCurrent.comp.glsl) | Projects current-frame results back into the probe |
-
-[`shaders/shadesmith.json`](../../shaders/shadesmith.json) declares both fixed 1024×768 tiles.
-`persistent_envProbe` uses RGBA32UI and `persistent_envProbeTemp` uses RGBA16F.
-[`ClearEnvProbe`](../../shaders/pass/begin/ClearEnvProbe.comp.glsl) clears the probe when needed.
+When RC is enabled, a single workgroup reads the completed face allocation count and writes the indirect command
+at byte offset 32 in GlobalData. RC reservoir updates and path-guide preparation consume that command in later slots.
+[Dispatch producer](../../shaders/pass/composite/RadianceCachePrepareDispatch.comp.glsl)
 
 ## ReSTIR pass flow
 
@@ -115,7 +109,7 @@ roughness. Tile lifetime and format changes belong in [
 ## Estimator contracts
 
 - Screen intervals cover the visible ray before and after the voxel grid, plus the first four blocks from the primary inside the grid. A refined pixel-plane intersection competes with the first voxel hit. Each distance is relative to the original primary.
-- An exhausted screen-only interval or unverified voxel traversal contributes zero with the original PDF. A completed miss queries the environment probe. Frozen-reference mode uses the sky.
+- An exhausted screen-only interval or unverified voxel traversal contributes zero with the original PDF. A completed miss queries the sky-view LUT. Frozen-reference mode uses the sky.
 - A verified voxel owner can use the current RC face. If it is unavailable, a confirmed hit pixel can supply reprojected diffuse history. A valid zero from RC wins. Screen-only endpoints contribute to the current frame and spatial reuse. Their history reservoir and primary are cleared at writeback.
 - Positive distances are written as FP32 bits to the existing spatial-input tile before temporal reuse. The FP16 candidate channel stores the surface marker or termination state. Finite reconnections require verified coverage through the endpoint tolerance.
 - RC faces count zero-radiance samples in M and in the control-variate weight but never select them, so a face can hold

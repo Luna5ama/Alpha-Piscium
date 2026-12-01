@@ -57,8 +57,31 @@ slots with the corresponding blur passes. The [pipeline overview](pipeline.md) s
 | 1 | [`EpipolarScatteringAir`](../../shaders/pass/composite/EpipolarScatteringAir.comp.glsl) | Resolves air volumetrics |
 | 2 | [`EpipolarScatteringWater`](../../shaders/pass/composite/EpipolarScatteringWater.comp.glsl) | Evaluates underwater and through-water paths |
 | 3 | [`TranslucentBackComposite`](../../shaders/pass/composite/TranslucentBackComposite.glsl) | Captures the lit scene and volumes behind translucent surfaces |
-| 4 | [`TranslucentSST`](../../shaders/pass/composite/TranslucentSST.glsl) | Traces reflection and refraction in screen space |
+| 4 | [`TranslucentSST`](../../shaders/pass/composite/TranslucentSST.glsl) | Resolves reflection and refraction against current screen and voxel geometry |
 | 5 | [`TranslucentComposite`](../../shaders/pass/composite/TranslucentComposite.glsl) | Uses layered Z, material absorption, reflection, and refraction to update the main color |
+
+## Secondary rays in 2.2
+
+The port of `2.0/voxel-translucent-trace@0703539aa` uses the nearest certified surface along each sampled direction.
+A matching screen sample reads completed opaque lighting from `transient_translucentHitRadiance` before camera-volume
+composition. An offscreen voxel uses the opaque material, direct light, emission and matching RC entry. The
+material index must address the atlas face table and all three packed PBR lookups before either cube or model
+intersection. Shadow rasterization applies the same check before writing face coordinates. Water and glass retain
+the sampled microfacet direction and reject self-intersection at the emitting cell.
+
+A completed air miss uses the directional sky. A ray remaining in water approaches the local homogeneous
+in-scattering source. The water segment ends at the traced surface or at a second visible water crossing
+verified against its sampled elevation. Offscreen secondary water boundaries have no depth sample.
+Total internal reflection reserves a negative transmission alpha. The eye-to-interface volumes are applied in
+front composition after combining reflection and transmission. Registered outputs use render texels inside
+output-resolution atlas tiles.
+[Tracing](../../shaders/pass/composite/TranslucentSST.glsl) · [Composition](../../shaders/pass/composite/TranslucentComposite.glsl)
+
+On Iris 1.10.6-vibris.2, the 67% glass fixture hit the hidden bridge pillar at 7.84 blocks along a ray whose
+screen continuation reached the sea lantern at 19.11 blocks. Native-resolution underwater readback distinguished
+total internal reflection from exhausted traversal. The RC dispatch matched the active face count in both native views.
+
+<!-- vela:evidence {"run":"a4914da5-2a63-43a1-a8e2-6a3ca6d086b4","path":"report.md"} -->
 
 ## Settings
 
