@@ -39,10 +39,15 @@ layout(early_fragment_tests) in;
 /* RENDERTARGETS:6 */
 layout(location = 0) out vec4 rt_color;
 #elif defined(GBUFFER_PASS_ARMOR_GLINT)
-/* RENDERTARGETS:4 */
+/* RENDERTARGETS:4,26 */
 layout(location = 0) out vec4 rt_glintColor;
+layout(location = 1) out vec4 rt_handGlintColor;
+#else
+#ifdef GBUFFER_PASS_HAND
+/* RENDERTARGETS:19,20,21 */
 #else
 /* RENDERTARGETS:8,9,10 */
+#endif
 layout(location = 0) out uvec4 rt_gbufferSolidData1;
 layout(location = 1) out uvec4 rt_gbufferSolidData2;
 layout(location = 2) out float rt_gbufferSolidViewZ;
@@ -297,7 +302,11 @@ void main() {
     #if defined(GBUFFER_PASS_NO_LIGHTING)
     rt_color = albedo;
     #elif defined(GBUFFER_PASS_ARMOR_GLINT)
-    rt_glintColor = dither_u8(albedo, ditherNoise);
+    bool handGlint = renderStage == MC_RENDER_STAGE_HAND_SOLID || renderStage == MC_RENDER_STAGE_HAND_TRANSLUCENT;
+    vec4 glint = dither_u8(albedo, ditherNoise);
+    const vec4 neutral = vec4(1.0, 1.0, 1.0, 0.0);
+    rt_glintColor = handGlint ? neutral : glint;
+    rt_handGlintColor = handGlint ? glint : neutral;
     #else
     processData1();
     processData2();

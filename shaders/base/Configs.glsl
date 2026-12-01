@@ -22,6 +22,15 @@ const int colortex12Format = R32UI; // GBuffer Translucent Data 8UN
 const int colortex13Format = R32F; // GBuffer Translucent ViewZ
 const int colortex14Format = RGB10_A2; // Translucent Color
 
+const int colortex19Format = RGBA32UI;
+const int colortex20Format = R32UI;
+const int colortex21Format = R32F;
+const int colortex22Format = RGBA32UI;
+const int colortex23Format = R32UI;
+const int colortex24Format = RGBA16F;
+const int colortex25Format = R32F;
+const int colortex26Format = RGBA8; // First-person enchantment glint
+
 const int shadowcolor0Format = R16F; // Depth offset
 const int shadowcolor2Format = RGB10_A2; // Translucent color
 const int shadowcolor3Format = RG16; // Unwarped UV
@@ -55,6 +64,23 @@ const bool colortex13Clear = false;
 
 const bool colortex14Clear = true;
 const vec4 colortex14ClearColor = vec4(1.0, 1.0, 1.0, 0.0);
+
+const bool colortex19Clear = true;
+const vec4 colortex19ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex20Clear = true;
+const vec4 colortex20ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex21Clear = true;
+const vec4 colortex21ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex22Clear = true;
+const vec4 colortex22ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex23Clear = true;
+const vec4 colortex23ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex24Clear = true;
+const vec4 colortex24ClearColor = vec4(1.0, 1.0, 1.0, 1.0);
+const bool colortex26Clear = true;
+const vec4 colortex26ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex25Clear = true;
+const vec4 colortex25ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 
 const bool shadowcolor0Clear = true;
 const vec4 shadowcolor0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);

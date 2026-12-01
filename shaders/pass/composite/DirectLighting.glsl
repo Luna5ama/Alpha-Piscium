@@ -25,55 +25,7 @@ layout(rgba32ui) uniform restrict writeonly uimage2D uimg_rgba32ui;
 
 #include "/techniques/atmospherics/SkyComposite.glsl"
 
-void doLighting(ivec2 texelPos, Material material, vec3 viewPos, vec3 N, inout vec3 mainOut, inout vec4 giOut1, inout vec4 giOut2) {
-    vec3 emissiveV = material.emissive;
-
-    AtmosphereParameters atmosphere = getAtmosphereParameters();
-
-    material.albedo = max(material.albedo, 0.0001);
-
-    vec3 feetPlayerPos = (gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz;
-    vec3 worldPos = feetPlayerPos + cameraPosition;
-    vec3 atmPos = atmosphere_viewToAtm(atmosphere, viewPos);
-    atmPos.y = max(atmPos.y, atmosphere.bottom + 0.1);
-    float viewAltitude = length(atmPos);
-    vec3 upVector = atmPos / viewAltitude;
-    const vec3 earthCenter = vec3(0.0, 0.0, 0.0);
-    vec3 V = normalize(-viewPos);
-
-    vec4 shadow = transient_shadow_fetch(texelPos);
-
-    const float decay = 256.0 / pow2(shadow.w);
-    material.sss -= rand_stbnVec1(texelPos, frameCounter) * (1.0 - rcp(1.0 + pow2(viewPos.z / decay)));
-
-    float shadowIsSun = float(all(equal(sunPosition, shadowLightPosition)));
-
-    float cosSunZenith = dot(uval_sunDirWorld, vec3(0.0, 1.0, 0.0));
-    vec3 tSun = atmospherics_air_lut_sampleTransmittance(atmosphere, cosSunZenith, viewAltitude);
-    tSun *= float(raySphereIntersectNearest(atmPos, uval_sunDirWorld, earthCenter + PLANET_RADIUS_OFFSET * upVector, atmosphere.bottom) < 0.0);
-    vec4 sunShadow = mix(vec4(1.0), shadow, shadowIsSun);
-    vec3 sunIrradiance = SUN_ILLUMINANCE * tSun;
-    LightingResult sunLighting = directLighting(lighting_gData, material, sunIrradiance, sunShadow, V, uval_sunDirView, N);
-
-    float cosMoonZenith = dot(uval_moonDirWorld, vec3(0.0, 1.0, 0.0));
-    vec3 tMoon = atmospherics_air_lut_sampleTransmittance(atmosphere, cosMoonZenith, viewAltitude);
-    tMoon *= float(raySphereIntersectNearest(atmPos, uval_moonDirWorld, earthCenter + PLANET_RADIUS_OFFSET * upVector, atmosphere.bottom) < 0.0);
-    vec4 moonShadow = mix(shadow, vec4(1.0), shadowIsSun);
-    vec3 moonIrradiance = MOON_ILLUMINANCE * tMoon;
-    LightingResult moonLighting = directLighting(lighting_gData, material, moonIrradiance, moonShadow, V, uval_moonDirView, N);
-
-    LightingResult combinedLighting = lightingResult_add(sunLighting, moonLighting);
-
-    mainOut += 0.00001 * material.albedo;
-    mainOut += emissiveV;
-    mainOut += combinedLighting.diffuse;
-    mainOut += combinedLighting.specular;
-    mainOut += combinedLighting.sss;
-
-    giOut1.rgb += combinedLighting.diffuseLambertian;
-
-    giOut2.rgb += emissiveV;
-}
+#include "/techniques/ReceiverLighting.glsl"
 
 void main() {
     uvec2 swizzledWGPos;
@@ -98,11 +50,7 @@ void main() {
             gbufferData2_unpack(texelFetch(usam_gbufferSolidData2, texelPos, 0), lighting_gData);
             transient_lmCoord_store(texelPos, vec4(lighting_gData.lmCoord, 0.0, 0.0));
             Material material = material_decode(lighting_gData);
-            vec4 glintColorData = texelFetch(usam_temp4, texelPos, 0);
-            vec3 glintColor = colors_material_toWorkSpace(glintColorData.rgb) * glintColorData.a;
-            glintColor = pow(glintColor, vec3(SETTING_EMISSIVE_ARMOR_GLINT_CURVE));
-            glintColor *= exp2(SETTING_EMISSIVE_STRENGTH + SETTING_EMISSIVE_ARMOR_GLINT_MULT);
-            material.emissive += glintColor + material.albedo * glintColor * 4.0;
+            material.emissive += receiverGlint(texelFetch(usam_temp4, texelPos, 0), material.albedo);
 
             vec4 giOut1 = vec4(0.0);
             vec4 giOut2 = vec4(0.0);
@@ -112,7 +60,7 @@ void main() {
                 giOut1 = vec4(0.0);
             } else {
                 // Specular MB later
-                doLighting(texelPos, material, viewPos, lighting_gData.normal, mainOut.rgb, giOut1, giOut2);
+                doLighting(texelPos, material, viewPos, lighting_gData.normal, transient_shadow_fetch(texelPos), mainOut.rgb, giOut1, giOut2);
             }
             giOut1.rgb += transient_gi2Reprojected_fetch(texelPos).rgb * min(material.albedo, 0.95);
 

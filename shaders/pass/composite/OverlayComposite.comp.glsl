@@ -5,6 +5,9 @@ const vec2 workGroupsRender = vec2(1.0, 1.0);
 #include "/techniques/debug/DebugFinalOutput.glsl"
 #include "/util/Colors.glsl"
 #include "/util/Coords.glsl"
+#ifdef SETTING_DOF_SHOW_FOCUS_PLANE
+#include "/techniques/DOFDepth.glsl"
+#endif
 
 layout(rgba16f) restrict uniform image2D uimg_main;
 
@@ -26,7 +29,7 @@ void main() {
         outputColor.rgb = mix(outputColor.rgb, basicColor.rgb, basicColor.a);
 
         #ifdef SETTING_DOF_SHOW_FOCUS_PLANE
-        float viewZ = texelFetch(usam_gbufferSolidViewZ, renderPixel, 0).r;
+        float viewZ = dofVisibleViewZ(renderPixel);
         float alpha = float(viewZ < -global_focusDistance);
         outputColor.rgb = mix(outputColor.rgb, vec3(1.0, 0.0, 1.0), alpha * 0.25);
         #endif

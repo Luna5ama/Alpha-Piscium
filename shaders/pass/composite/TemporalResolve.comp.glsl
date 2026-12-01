@@ -3,6 +3,7 @@
 #include "/util/GBufferData.glsl"
 #include "/util/MaterialIDConst.glsl"
 
+#include "/techniques/VisibleHand.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
 const vec2 workGroupsRender = vec2(1.0, 1.0);
 
@@ -84,13 +85,13 @@ bool temporal_sharedCutoutPlane(ivec2 center, float depth) {
     ivec2 stepDir = ivec2(center.x < last.x ? 1 : -1, center.y < last.y ? 1 : -1);
     ivec2 px = clamp(center + ivec2(stepDir.x, 0), ivec2(0), last);
     ivec2 py = clamp(center + ivec2(0, stepDir.y), ivec2(0), last);
-    vec2 slope = (depth / vec2(texelFetch(usam_gbufferSolidViewZ, px, 0).r,
-                               texelFetch(usam_gbufferSolidViewZ, py, 0).r) - 1.0) * vec2(stepDir);
+    vec2 slope = (depth / vec2(visibleDepth(px),
+                               visibleDepth(py)) - 1.0) * vec2(stepDir);
     float tolerance = max(0.0001, abs(depth) * 0.0005);
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
             ivec2 tap = clamp(center + ivec2(x, y), ivec2(0), last);
-            float z = texelFetch(usam_gbufferSolidViewZ, tap, 0).r;
+            float z = visibleDepth(tap);
             if (abs(z * (1.0 + dot(slope, vec2(tap - center))) - depth) > tolerance) return false;
         }
     }
@@ -107,9 +108,9 @@ bool temporal_stalkPresent(ivec2 center, float depth) {
             int halfWidth = reach > 3 ? 1 : 0;
             for (int lateral = -halfWidth; lateral <= halfWidth; ++lateral) {
                 ivec2 p = clamp(center + distance * dir + lateral * dir.yx, ivec2(0), uval_renderImageSizeI - 1);
-                float z = texelFetch(usam_gbufferSolidViewZ, p, 0).r;
+                float z = visibleDepth(p);
                 if (!temporal_sameSurface(z, depth)) continue;
-                uint bits = texelFetch(usam_gbufferSolidData2, p, 0).r;
+                uint bits = visibleMaterial2(p).r;
                 if (bitfieldExtract(bits, GBUFFER_TERRAIN_CUTOUT_BIT, 1) != 0u) return true;
             }
         }
@@ -303,9 +304,9 @@ void main() {
     vec2 renderToOutput = uval_mainImageSize * uval_renderImageSizeRcp;
     ivec2 center = clamp(ivec2(floor(renderQuery + 0.5)), ivec2(0), uval_renderImageSizeI - 1);
 
-    float depth = texelFetch(usam_gbufferSolidViewZ, center, 0).r;
+    float depth = visibleDepth(center);
     GBufferData material = gbufferData_init();
-    gbufferData2_unpack(texelFetch(usam_gbufferSolidData2, center, 0), material);
+    gbufferData2_unpack(visibleMaterial2(center), material);
     float expectedDepth;
     vec4 previousClip = temporal_project(outputUV, depth, material.isHand, expectedDepth);
     vec2 previousUV = temporal_projectedValid(previousClip) ? temporal_projectedUV(previousClip) : vec2(-1.0);
@@ -328,11 +329,11 @@ void main() {
         for (int y = 0; y < 2; ++y) {
             for (int x = 0; x < 2; ++x) {
                 ivec2 tap = clamp(origin + ivec2(x, y), ivec2(0), uval_renderImageSizeI - 1);
-                float tapDepth = texelFetch(usam_gbufferSolidViewZ, tap, 0).r;
+                float tapDepth = visibleDepth(tap);
                 sawSky = sawSky || tapDepth <= -65535.0;
                 if (tapDepth <= -65535.0) continue;
                 allSky = false;
-                uint data = texelFetch(usam_gbufferSolidData2, tap, 0).r;
+                uint data = visibleMaterial2(tap).r;
                 if (bitfieldExtract(data, GBUFFER_TERRAIN_CUTOUT_BIT, 1) == 0u || (data & ((1u << 24u) | (1u << 27u))) != 0u) {
                     layersOnly = false;
                     continue;
@@ -381,7 +382,7 @@ void main() {
         vec2 sampleUV = (vec2(anchor) + 0.5 - uval_taaJitter) * uval_renderImageSizeRcp;
         vec3 normal = vec3(0.0, 0.0, 1.0);
         if (anchorDepth > -65535.0 && (depth > -65535.0 || any(notEqual(anchor, center)))) {
-            gbufferData1_unpack(texelFetch(usam_gbufferSolidData1, anchor, 0), material);
+            gbufferData1_unpack(visibleMaterial1(anchor), material);
             normal = material.geomNormal;
         }
         float plane = dot(normal, coords_toViewCoord(sampleUV, anchorDepth, global_camProjInverse));
@@ -435,8 +436,8 @@ void main() {
                 continue;
             }
             // A jittered cutout can expose either surface in an unmoving pixel.
-            float tapDepth = texelFetch(usam_gbufferSolidViewZ, tap, 0).r;
-            uint tapData = texelFetch(usam_gbufferSolidData2, tap, 0).r;
+            float tapDepth = visibleDepth(tap);
+            uint tapData = visibleMaterial2(tap).r;
             bool isLeaf = tapDepth > -65535.0 && bitfieldExtract(tapData, GBUFFER_TERRAIN_CUTOUT_BIT, 1) != 0u;
             layerEligible = layerEligible && (tapDepth <= -65535.0 || (tapData & ((1u << 24u) | (1u << 27u))) == 0u);
             vec2 distanceToSample = vec2(tap) - renderQuery;
@@ -761,13 +762,13 @@ void main() {
             if (observation.luminance < 0.0) continue;
             if (homogeneousDepth && !stationary) {
                 ivec2 tap = clamp(pixel, ivec2(0), uval_renderImageSizeI - 1);
-                vec3 albedo = unpackUnorm4x8(texelFetch(usam_gbufferSolidData2, tap, 0).r).rgb;
+                vec3 albedo = unpackUnorm4x8(visibleMaterial2(tap).r).rgb;
                 minAlbedo = min(minAlbedo, albedo);
                 maxAlbedo = max(maxAlbedo, albedo);
             }
             current += weight * observation.color;
             currentWeight += weight;
-            float sampleDepth = texelFetch(usam_gbufferSolidViewZ, clamp(pixel, ivec2(0), uval_renderImageSizeI - 1), 0).r;
+            float sampleDepth = visibleDepth(clamp(pixel, ivec2(0), uval_renderImageSizeI - 1));
             if (!temporal_sameSurface(depth, sampleDepth)) continue;
             float value = temporal_signal(observation.color);
             vec2 position = observation.position;
@@ -794,7 +795,7 @@ void main() {
     }
 
     current = currentWeight > 0.0 ? current / currentWeight : nearestColor;
-    uint translucentMaterial = texelFetch(usam_gbufferTranslucentData1, center, 0).a >> 16;
+    uint translucentMaterial = material.isHand ? 0u : texelFetch(usam_gbufferTranslucentData1, center, 0).a >> 16;
     #ifdef SETTING_SCREENSHOT_MODE
     #ifdef SETTING_VIDEO_RENDER_MODE
     float maxFrames = 32.0;

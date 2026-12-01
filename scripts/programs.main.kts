@@ -284,7 +284,10 @@ programs {
             cond("defined(SETTING_DOF) && !defined(SETTING_DOF_MANUAL_FOCUS)")
         }
         pass("/pass/composite/GIReSTIRInitalSampleHiZ.comp.glsl")
-        pass("/pass/composite/GIReSTIRInitalSampleVoxelFallback.comp.glsl")
+        pass(
+            "/pass/composite/GIReSTIRInitalSampleVoxelFallback.comp.glsl",
+            "/pass/composite/HandIncident.comp.glsl"
+        )
         pass("/pass/composite/GIReferenceAccumulate.comp.glsl") {
             cond("SETTING_GI_USE_REFERENCE > 0")
         }
@@ -344,6 +347,7 @@ programs {
             indirect(0, 0)
             cond("defined(SETTING_DEPTH_BREAK_CORRECTION)")
         }
+        pass("/pass/composite/HandComposite.comp.glsl")
         pass("/pass/composite/DOFPrepare.comp.glsl") {
             cond("defined(SETTING_DOF)")
         }

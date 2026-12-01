@@ -6,6 +6,9 @@
 #ifndef GBUFFER_PASS_DH
 in vec2 mc_Entity;
 #endif
+#ifdef GBUFFER_PASS_HAND
+uniform int currentRenderedItemId;
+#endif
 in vec4 at_tangent;
 in vec4 at_midBlock;
 
@@ -45,7 +48,10 @@ void main() {
     frag_colorMul = vec4(1.0);
     #endif
 
-    #ifdef GBUFFER_PASS_DH
+    #ifdef GBUFFER_PASS_HAND
+    // Iris supplies the block's default-state material for a rendered block item.
+    frag_materialID = uint(currentRenderedItemId) & 0xFFFFu;
+    #elif defined(GBUFFER_PASS_DH)
     if (dhMaterialId == DH_BLOCK_WATER) {
         frag_materialID = MATERIAL_ID_WATER;
     } else {
