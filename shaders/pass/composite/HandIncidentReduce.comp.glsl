@@ -36,6 +36,6 @@ void main() {
     }
     vec3 fresh = sum * (4.0 * PI / float(SETTING_HAND_SH_RAYS));
     vec4 old = handIncidentSH[coefficient];
-    float history = old.w * float(distance(cameraPosition, previousCameraPosition) < 16.0) * (0.01 * SETTING_HAND_SH_HISTORY);
+    float history = old.w * float(distance(cameraPosition, previousCameraPosition) < 16.0) * SETTING_HAND_SH_HISTORY;
     handIncidentSH[coefficient] = vec4(mix(fresh, old.rgb, history), 1.0);
 }

@@ -859,6 +859,9 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                         comment = "每帧采样的世界方向数。双手和持物共享这些样本。"
                     }
                 }
+                slider("SETTING_HAND_SH_HISTORY", 0.95, 0.75..0.99 step 0.01) {
+                    lang { name = "Hand lighting history mix" }
+                }
                 toggle("SETTING_GI_PATH_GUIDING", true) {
                     lang {
                         name = "Path Guiding"
