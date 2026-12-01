@@ -1,3 +1,5 @@
+#define GI_SAMPLE_REUSE 0//[0]
+#define GI_ENVIRONMENT_LIGHTING 0//[0]
 #define GLOBAL_SCALING 0//[0]
 #define AIR 0//[0]
 #define CLOUDS 0//[0]
