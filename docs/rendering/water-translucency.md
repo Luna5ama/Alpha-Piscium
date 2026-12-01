@@ -88,6 +88,17 @@ with RC on and off respectively. Both history tiles returned finite values on fr
 
 <!-- vela:evidence {"run":"a4914da5-2a63-43a1-a8e2-6a3ca6d086b4","path":"report.md"} -->
 
+### Integration with the separate first-person receiver
+
+The combined shader revision `c16462305` shares one surface trace between water, glass, world GI and hand incident
+lighting. At the 720p pool view its instrumented GPU stages averaged 10.079 ms against 9.786 ms for the hand-layer
+baseline `b437239a`. The world depth under the raised shield tracked the riverbed within 0.000001 blocks at native and
+67% scale on Iris 1.10.6-vibris.2. Official Iris 1.10.4 falls back before rendering both the combined pack and the
+hand-layer baseline. Its framebuffer allocator rejects color attachment 19 with a limit of 16. The 1.10.4 result
+above applies to the independent water package.
+
+<!-- vela:evidence {"run":"5ddfa9ff-edac-47b2-8e5b-6e18b8cc7e49","path":"report.md"} -->
+
 ## Settings
 
 | Category | Settings |
