@@ -81,6 +81,11 @@ On Iris 1.10.6-vibris.2, the 67% glass fixture hit the hidden bridge pillar at 7
 screen continuation reached the sea lantern at 19.11 blocks. Native-resolution underwater readback distinguished
 total internal reflection from exhausted traversal. The RC dispatch matched the active face count in both native views.
 
+The packaged shader revision is `028e68dac`. On the 720p pool view with RC enabled, the four baseline/candidate
+arms measured 9.574 to 10.063 ms per frame across the instrumented GPU stages (+0.488 ms). The reflection and
+transmission program accounted for +0.427 ms. Official Iris 1.10.4 loaded the same ZIP at native and 67% scale
+with RC on and off respectively. Both history tiles returned finite values on frames 90 and 91.
+
 <!-- vela:evidence {"run":"a4914da5-2a63-43a1-a8e2-6a3ca6d086b4","path":"report.md"} -->
 
 ## Settings
