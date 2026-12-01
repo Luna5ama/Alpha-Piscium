@@ -43,7 +43,7 @@ voxel_SurfaceData voxel_sampleVoxelSurface(VoxelHit hit, float lod) {
     gData.normal = gData.geomNormal;
     gData.geomTangent = voxel_faceTangent(faceId);
 
-    Material material = material_decode(gData);
+    Material material = material_decode(gData, false);
 
     surface.material = material;
     surface.valid = true;

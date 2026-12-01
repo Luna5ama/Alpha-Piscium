@@ -3,7 +3,6 @@
 #include "/util/Colors.glsl"
 #include "/util/Celestial.glsl"
 #include "/util/TextRender.glsl"
-#include "/techniques/EnvProbe.glsl"
 #include "/techniques/gi/RadianceCacheSample.glsl"
 #include "/techniques/gi/PathGuiding.glsl"
 #include "/techniques/atmospherics/air/Common.glsl"
@@ -365,35 +364,22 @@ void debugOutput(ivec2 texelPos, inout vec4 outputColor) {
     }
     #endif
 
-    #ifdef SETTING_DEBUG_ENV_PROBE
-    if (inViewPort(ivec4(0, 0, 512, 768), debugTexCoord)) {
-        ivec2 texelPos = ivec2(debugTexCoord * ENV_PROBE_SIZE * vec2(2.0, 3.0));
-        EnvProbeData envProbeData = envProbe_decode(persistent_envProbe_fetch(texelPos));
-        bool envProbeIsSky = envProbe_isSky(envProbeData);
-        outputColor.rgb = envProbeIsSky ? vec3(0.0) : envProbeData.radiance;
-        outputColor.rgb = expGamma(outputColor.rgb);
+    #if SETTING_DEBUG_CLOUDS_SS
+    {
+        CloudSSHistoryData historyData = clouds_ss_historyData_init();
+//#        clouds_ss_historyData_unpack(history_lowCloud_fetch(texelPos), historyData);
+        #if SETTING_DEBUG_CLOUDS_SS == 1
+        outputColor.rgb = expGamma(historyData.inScattering);
+        #elif SETTING_DEBUG_CLOUDS_SS == 2
+        outputColor.rgb = expGamma(historyData.transmittance);
+        #elif SETTING_DEBUG_CLOUDS_SS == 3
+        outputColor.rgb = interpolateTurbo(linearStep(0.0, 64.0, historyData.viewZ));
+        #elif SETTING_DEBUG_CLOUDS_SS == 4
+        outputColor.rgb = interpolateTurbo(1.0 - (historyData.hLen - 2.0) / (float(CLOUDS_SS_MAX_ACCUM) - 2.0));
+        #endif
     }
-//    if (inViewPort(ivec4(0, 512, 512, 512), debugTexCoord)) {
-//        ivec2 texelPos = ivec2(debugTexCoord * ENV_PROBE_SIZE);
-//        EnvProbeData envProbeData = envProbe_decode(persistent_envProbe_fetch(texelPos));
-//        bool envProbeIsSky = envProbe_isSky(envProbeData);
-//        outputColor.rgb = envProbeIsSky ? vec3(0.0, 0.0, 1.0) : vec3(saturate(length(envProbeData.scenePos) / far));
-//    }
-//    if (inViewPort(ivec4(512, 0, 512, 512), debugTexCoord)) {
-//        ivec2 texelPos = ivec2(debugTexCoord * ENV_PROBE_SIZE);
-//        EnvProbeData envProbeData = envProbe_decode(persistent_envProbe_fetch(texelPos));
-//        outputColor.rgb = envProbeData.normal * 0.5 + 0.5;
-//    }
-//    if (inViewPort(ivec4(512, 512, 512, 512), debugTexCoord)) {
-//        ivec2 texelPos = ivec2(debugTexCoord * ENV_PROBE_SIZE);
-//        texelPos.x += 512;
-//        EnvProbeData envProbeData = envProbe_decode(persistent_envProbe_fetch(texelPos));
-//        bool envProbeIsSky = envProbe_isSky(envProbeData);
-//        outputColor.rgb = envProbeIsSky ? vec3(0.0) : envProbeData.radiance;
-//        outputColor.rgb *= exp2(SETTING_DEBUG_EXP);
-//        outputColor.rgb = gammaCorrect(outputColor.rgb);
-//    }
     #endif
+
 
     #ifdef SETTING_DEBUG_STARMAP
     outputColor.rgb = gammaCorrect(colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_WORKING_COLORSPACE, colors_LogLuv32ToSRGB(texture(usam_starmap, screenPos))));
