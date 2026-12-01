@@ -842,87 +842,28 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                 }
 
             }
-            screen(1) {
+            screen(2) {
                 lang {
-                    name = "ReSTIR SSGI"
+                    name = "ReSTIR GI"
                 }
-                slider("SETTING_GI_INITIAL_SST_STEPS", 128, powerOfTwoAndHalfRange(4..8)) {
-                    Profile.Low preset 48
-                    Profile.Medium preset 64
-                    Profile.High preset 96
-                    Profile.Ultra preset 128
-                    Profile.Extreme preset 192
-                    Profile.Insane preset 256
-
+                lang(Locale.SIMPLIFIED_CHINESE) {
+                    name = "ReSTIR GI"
+                }
+                toggle("SETTING_GI_PATH_GUIDING", true) {
                     lang {
-                        name = "Initial Sampling Screen Space Tracing Steps"
-                        comment = "Higher values improve quality but reduce performance."
+                        name = "Path Guiding"
+                        comment = "Samples part of the diffuse GI and radiance cache update rays toward directions learned per radiance cache face. Requires the radiance cache."
                     }
                     lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "初始采样屏幕空间追踪步数"
-                        comment = "数值越高，质量越好，但会降低性能。"
+                        name = "路径引导"
+                        comment = "将一部分漫反射GI和辐射缓存更新光线朝每个辐射缓存面学到的方向采样。需要开启辐射缓存。"
                     }
                 }
-                slider("SETTING_GI_VALIDATE_SST_STEPS", 64, powerOfTwoAndHalfRange(2..8)) {
-                    Profile.Low preset 24
-                    Profile.Medium preset 32
-                    Profile.High preset 48
-                    Profile.Ultra preset 64
-                    Profile.Extreme preset 96
-                    Profile.Insane preset 128
-
-                    lang {
-                        name = "Validation Sampling Screen Space Tracing Steps"
-                        comment =
-                            "Higher values improve quality but reduce performance. These rays are less important thus it is fine to keep this at a lower value."
-                    }
-                    lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "验证采样屏幕空间追踪步数"
-                        comment = "数值越高，质量越好，但会降低性能。这些光线不太重要，因此保持较低数值是可以的。"
+                row {
+                    text("GI_SAMPLE_REUSE", "Sample Reuse") {
+                        valueLang(Locale.SIMPLIFIED_CHINESE, "样本重用")
                     }
                 }
-                slider("SETTING_GI_SST_THICKNESS", 0.1, 0.01..0.5 step 0.01) {
-                    lang {
-                        name = "Screen Space Tracing Thickness"
-                        comment = "Assumed thickness for screen space tracing."
-                    }
-                    lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "屏幕空间追踪厚度"
-                        comment = "屏幕空间追踪的假定厚度。"
-                    }
-                }
-                slider("SETTING_GI_PROBE_FADE_START", 4, powerOfTwoRange(2..10)) {
-                    lang {
-                        name = "Environment Probe Fade Start"
-                        comment = "Distance in blocks where environment probe lighting begins to fade out."
-                    }
-                    lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "环境探针淡出开始距离"
-                        comment = "环境探针照明开始淡出的距离（方块数）。"
-                    }
-                }
-                slider("SETTING_GI_PROBE_FADE_END", 32, powerOfTwoRange(2..10)) {
-                    lang {
-                        name = "Environment Probe Fade End"
-                        comment = "Distance in blocks where environment probe lighting is completely faded out."
-                    }
-                    lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "环境探针淡出结束距离"
-                        comment = "环境探针照明完全淡出的距离（方块数）。"
-                    }
-                }
-                toggle("SETTING_GI_MC_SKYLIGHT_ATTENUATION", true) {
-                    lang {
-                        name = "Vanilla Skylight Attenuation"
-                        comment =
-                            "Uses Minecraft's built-in skylight values to reduce sky lighting in enclosed spaces."
-                    }
-                    lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "原版天空光衰减"
-                        comment = "使用Minecraft内置的天空光值来减少封闭空间中的天空照明。"
-                    }
-                }
-                empty()
                 slider("SETTING_GI_TEMPORAL_REUSE_LIMIT", 24, powerOfTwoAndHalfRange(1..6)) {
                     lang {
                         name = "Temporal Reuse Limit"
@@ -942,17 +883,6 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                     lang(Locale.SIMPLIFIED_CHINESE) {
                         name = "时间备用样本"
                         comment = "添加一个通过随机双线性运动矢量重投影选取的前一帧样本，以填补时间Reservoir Splatting留下的空洞。可提高稳定性，但会增加时间重采样工作量。"
-                    }
-                }
-                empty()
-                toggle("SETTING_GI_PATH_GUIDING", true) {
-                    lang {
-                        name = "Path Guiding"
-                        comment = "Samples part of the diffuse GI and radiance cache update rays toward directions learned per radiance cache face. Requires the radiance cache."
-                    }
-                    lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "路径引导"
-                        comment = "将一部分漫反射GI和辐射缓存更新光线朝每个辐射缓存面学到的方向采样。需要开启辐射缓存。"
                     }
                 }
                 toggle("SETTING_GI_SPATIAL_REUSE", true) {
@@ -982,15 +912,50 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                         comment = "重用GI样本的附近像素数量。"
                     }
                 }
-                empty()
                 toggle("SETTING_GI_DECORRELATE", false) {
                     lang {
-                        name = "ReSITR Duplication Map Decorrelation"
-                        comment = "May reduce fireflies and other artifacts but can impact performance."
+                        name = "Reservoir Decorrelation"
+                        comment = "Uses the duplication map to reduce correlations between reused samples. May reduce fireflies at a performance cost."
                     }
                     lang(Locale.SIMPLIFIED_CHINESE) {
-                        name = "ReSITR重复图去相关"
-                        comment = "可能会减少火点和其他伪影，但可能会影响性能。"
+                        name = "样本库去相关"
+                        comment = "使用重复图降低重用样本之间的相关性，可减少火点，但可能降低性能。"
+                    }
+                }
+                row {
+                    text("GI_ENVIRONMENT_LIGHTING", "Environment Lighting") {
+                        valueLang(Locale.SIMPLIFIED_CHINESE, "环境光")
+                    }
+                }
+                slider("SETTING_GI_PROBE_FADE_START", 4, powerOfTwoRange(2..10)) {
+                    lang {
+                        name = "Probe Fade Start"
+                        comment = "Distance in blocks where environment probe lighting begins to fade out."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "探针淡出起点"
+                        comment = "环境探针照明开始淡出的距离（方块数）。"
+                    }
+                }
+                slider("SETTING_GI_PROBE_FADE_END", 32, powerOfTwoRange(2..10)) {
+                    lang {
+                        name = "Probe Fade End"
+                        comment = "Distance in blocks where environment probe lighting is completely faded out."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "探针淡出终点"
+                        comment = "环境探针照明完全淡出的距离（方块数）。"
+                    }
+                }
+                toggle("SETTING_GI_MC_SKYLIGHT_ATTENUATION", true) {
+                    lang {
+                        name = "Skylight Attenuation"
+                        comment =
+                            "Uses Minecraft's built-in skylight values to reduce sky lighting in enclosed spaces."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "原版天空光衰减"
+                        comment = "使用Minecraft内置的天空光值来减少封闭空间中的天空照明。"
                     }
                 }
             }
