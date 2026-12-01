@@ -1,7 +1,6 @@
 #ifndef INCLUDE_techniques_gi_HybridSurface_glsl
 #define INCLUDE_techniques_gi_HybridSurface_glsl
 
-#define VOXEL_TRACE_TRUST_MATERIAL_ID
 #include "/techniques/voxel/VoxelTrace.glsl"
 #include "/techniques/gi/HybridTrace.glsl"
 

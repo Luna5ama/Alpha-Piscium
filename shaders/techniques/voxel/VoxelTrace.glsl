@@ -175,8 +175,8 @@ VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSig
                 uint material = voxel_decodeMaterialID(materialData);
                 bool isFullCube = bool(materialData & 1u);
 
-                bool emittingSurface = material == emittingMaterial && all(equal(blockPos, emittingCell));
-                if (isFullCube && !emittingSurface) {
+                bool traceMaterial = voxel_hasSurfaceMaterial(material) && (material != emittingMaterial || any(notEqual(blockPos, emittingCell)));
+                if (isFullCube && traceMaterial) {
                     float cubeT = lastT;
                     vec3 cubeNormal = -vec3(stepDir) * vec3(equal(ivec3(lastAxis), ivec3(0, 1, 2)));
                     if (voxel_alphaTestThreshold(material, voxel_faceIndexFromNormal(cubeNormal)) == 0.0 ||
