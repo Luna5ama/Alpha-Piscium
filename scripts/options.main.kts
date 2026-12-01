@@ -3158,7 +3158,7 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                         }
                     }
                     empty()
-                    slider("SETTING_TONE_MAPPING_SLOPE_R", 1.05, 0.1..2.0 step 0.01) {
+                    slider("SETTING_TONE_MAPPING_SLOPE_R", 1.0, 0.1..2.0 step 0.01) {
                         lang {
                             name = "Red Gain"
                             comment =
@@ -3169,7 +3169,7 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                             comment = "乘以红色通道强度。低于1.0减少红色，高于1.0增加中间色调的红色。"
                         }
                     }
-                    slider("SETTING_TONE_MAPPING_SLOPE_G", 1.05, 0.1..2.0 step 0.01) {
+                    slider("SETTING_TONE_MAPPING_SLOPE_G", 1.0, 0.1..2.0 step 0.01) {
                         lang {
                             name = "Green Gain"
                             comment =
@@ -3180,7 +3180,7 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                             comment = "乘以绿色通道强度。低于1.0减少绿色，高于1.0增加中间色调的绿色。"
                         }
                     }
-                    slider("SETTING_TONE_MAPPING_SLOPE_B", 1.05, 0.1..2.0 step 0.01) {
+                    slider("SETTING_TONE_MAPPING_SLOPE_B", 1.0, 0.1..2.0 step 0.01) {
                         lang {
                             name = "Blue Gain"
                             comment =
