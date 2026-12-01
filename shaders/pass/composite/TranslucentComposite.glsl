@@ -41,7 +41,7 @@ void main() {
         float solidViewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;
 
         if (startViewZ > -65536.0 && startViewZ > solidViewZ) {
-            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
+            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
             vec3 startViewPos = coords_toViewCoord(screenPos, startViewZ, global_camProjInverse);
 
             GBufferData gData = gbufferData_init();
@@ -57,13 +57,16 @@ void main() {
             vec3 refractColor = sstData1.xyz;
             vec3 reflectColor = sstData2.xyz;
 
-            float MDotV = sstData1.w;
+            bool totalInternalReflection = sstData1.w < 0.0;
+            float MDotV = abs(sstData1.w);
             float NDotV = abs(dot(gData.normal, viewDir));
             float NDotL = sstData2.w;
 
-            vec2 iors = mix(vec2(AIR_IOR, material.hardCodedIOR), vec2(material.hardCodedIOR, AIR_IOR), bvec2(isEyeInWater == 1));
-            float fresnelTransmittance = fresnel_dielectricDielectric_transmittance(MDotV, iors.x, iors.y);
-            float fresnelReflectance = fresnel_dielectricDielectric_reflection(MDotV, iors.x, iors.y);
+            bool underwater = isEyeInWater == 1;
+            bool isWater = gData.materialID == MATERIAL_ID_WATER;
+            vec2 iors = vec2(underwater ? 1.3333 : AIR_IOR, isWater && underwater ? AIR_IOR : material.hardCodedIOR);
+            float fresnelTransmittance = totalInternalReflection ? 0.0 : fresnel_dielectricDielectric_transmittance(MDotV, iors.x, iors.y);
+            float fresnelReflectance = totalInternalReflection ? 1.0 : fresnel_dielectricDielectric_reflection(MDotV, iors.x, iors.y);
             float g1 = bsdf_smithG1(NDotV, material.roughness);
             float g2 = bsdf_smithG2(NDotV, NDotL, material.roughness);
 
@@ -71,7 +74,7 @@ void main() {
             float reflectance = fresnelReflectance * max(g2 / g1, 0.0);
 
             vec3 translucentColor = vec3(0.0);
-            translucentColor += fresnelTransmittance * gData.albedo * refractColor;
+            translucentColor += fresnelTransmittance * texelFetch(usam_translucentColor, texelPos, 0).rgb * refractColor;
             translucentColor += reflectance * reflectColor;
 
             // TODO: Cleanup

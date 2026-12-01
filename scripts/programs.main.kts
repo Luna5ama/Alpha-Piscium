@@ -179,7 +179,6 @@ programs {
         )
         pass(
             "/techniques/atmospherics/clouds/amblut/Gather.comp.glsl",
-            "/pass/begin/ClearEnvProbe.comp.glsl",
             "/pass/begin/InitThreadGroupTilling.glsl",
             "/pass/begin/ClearVoxelData.comp.glsl"
         )
@@ -225,11 +224,9 @@ programs {
             cond("defined(VOXY)")
         }
         pass(
-            "/pass/composite/EnvProbeUpdate1ReprojectScatter.comp.glsl",
             "/pass/composite/HiZGen.csh"
         )
         pass(
-            "/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl",
             "/pass/composite/GIDenoiserEdgeClassificationAndVolumetricsDepthLayers.comp.glsl"
         ) {
             define("PASS", 1)
@@ -258,13 +255,11 @@ programs {
             indirect(0, 32)
         }
         pass(
-            "/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl",
             "/pass/composite/ShadowSample.comp.glsl"
         ){
             define("PASS", 2)
         }
         pass(
-            "/pass/composite/EnvProbeUpdate3ReprojectGather.comp.glsl",
             "/pass/composite/DirectLighting.glsl"
         )
         pass("/pass/composite/RadianceCacheTouch.comp.glsl") {
@@ -273,7 +268,9 @@ programs {
         pass("/pass/composite/RadianceCacheAllocate.comp.glsl") {
             cond("defined(SETTING_RC_ENABLE)")
         }
-        pass("/pass/composite/EnvProbeUpdate4ProjectCurrent.comp.glsl")
+        pass("/pass/composite/RadianceCachePrepareDispatch.comp.glsl") {
+            cond("defined(SETTING_RC_ENABLE)")
+        }
         pass("/pass/composite/RadianceCacheReservoirUpdate.comp.glsl") {
             indirect(0, 32)
             cond("defined(SETTING_RC_ENABLE)")

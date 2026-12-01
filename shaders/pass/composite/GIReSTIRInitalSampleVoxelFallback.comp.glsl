@@ -15,9 +15,7 @@ layout(rgba8) uniform restrict writeonly image2D uimg_rgba8;
 #define RESTIR_INITIAL_RESULT_WRITE
 #include "/techniques/gi/InitialSample.glsl"
 #include "/techniques/gi/TemporalSplat.glsl"
-#define VOXEL_TRACE_TRUST_MATERIAL_ID
-#include "/techniques/voxel/VoxelTrace.glsl"
-#include "/techniques/gi/HybridTrace.glsl"
+#include "/techniques/gi/HybridSurface.glsl"
 #include "/util/GBufferData.glsl"
 #include "/util/Morton.glsl"
 #include "/util/ThreadGroupTiling.glsl"

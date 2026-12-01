@@ -53,7 +53,7 @@ vec3 gi_screenSurface(ivec2 pixel, float z) {
 }
 
 // Hi-Z bounds select cells. The pixel's depth and geometric plane decide the hit.
-int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float winningEnd,
+int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float winningEnd, bool worldOnly,
                    out float hitT, out ivec2 hitPixel) {
     hitT = GI_RAY_END;
     hitPixel = ivec2(-1);
@@ -128,7 +128,8 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
             float viewZ = texelFetch(usam_gbufferSolidViewZ, cell, 0).r;
             bool originSurface = viewZ == p.z && p.z <= -nearPlane
                 && all(equal(ivec2(floor(gi_rasterPos(p).xy)), cell));
-            if (viewZ > -65536.0 && !originSurface) {
+            if (viewZ > -65536.0 && !originSurface && (!worldOnly ||
+                bitfieldExtract(texelFetch(usam_gbufferSolidData2, cell, 0).r, 24, 1) == 0u)) {
                 GBufferData data = gbufferData_init();
                 gbufferData1_unpack(texelFetch(usam_gbufferSolidData1, cell, 0), data);
                 float cosTheta = dot(data.geomNormal, d);
@@ -156,8 +157,12 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
     return GI_SCREEN_EXHAUSTED;
 }
 
+int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, bool worldOnly, out float t, out ivec2 pixel) {
+    return gi_traceScreen(p, d, segment, requireCoverage, GI_RAY_END, worldOnly, t, pixel);
+}
+
 int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, out float hitT, out ivec2 hitPixel) {
-    return gi_traceScreen(p, d, segment, requireCoverage, GI_RAY_END, hitT, hitPixel);
+    return gi_traceScreen(p, d, segment, requireCoverage, GI_RAY_END, false, hitT, hitPixel);
 }
 
 #endif

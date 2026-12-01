@@ -1,9 +1,12 @@
+layout(local_size_x = 16, local_size_y = 16) in;
 #define MATERIAL_TRANSLUCENT a
 
 #include "/techniques/atmospherics/air/lut/API.glsl"
-#include "/techniques/EnvProbe.glsl"
+#include "/techniques/gi/HybridSurface.glsl"
+#include "/techniques/gi/VoxelHitLighting.glsl"
+#include "/techniques/gi/Irradiance.glsl"
+#include "/techniques/atmospherics/water/Constants.glsl"
 #include "/techniques/textile/CSR32F.glsl"
-#include "/techniques/SST2.glsl"
 #include "/util/Celestial.glsl"
 #include "/util/FullScreenComp.glsl"
 #include "/util/GBufferData.glsl"
@@ -12,29 +15,78 @@
 #include "/util/Fresnel.glsl"
 #include "/util/BSDF.glsl"
 
-layout(local_size_x = 16, local_size_y = 16) in;
 const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 
 layout(rgba16f) uniform restrict writeonly image2D uimg_rgba16f;
 
-float sst_edgeReductionFactor(vec2 screenPos, float squirclePow, vec2 edgeStart, vec2 edgeEnd) {
-    vec2 ndcPos = abs(screenPos * 2.0 - 1.0);
-    vec2 squircle = pow(smoothstep(edgeStart, edgeEnd, ndcPos), vec2(squirclePow));
-    return saturate(1.0 - (squircle.x + squircle.y));
+// A second water layer can be visible behind glass. Use its measured
+// elevation only if the projected crossing also samples that water interface.
+float translucent_waterLength(vec3 p, vec3 d, vec3 worldPos, vec3 dir, float t,
+                              bool startsInWater, float waterY, out bool endsInWater) {
+    endsInWater = startsInWater;
+    float lengthInWater = startsInWater ? t : 0.0;
+    if (waterY == GI_RAY_END || abs(dir.y) < 1e-5) return lengthInWater;
+    float crossT = (waterY - worldPos.y) / dir.y;
+    if (crossT <= 0.01 || crossT >= t || (dir.y > 0.0) != startsInWater) return lengthInWater;
+    vec3 crossing = fma(d, vec3(crossT), p);
+    if (crossing.z >= -nearPlane) return lengthInWater;
+    ivec2 texel = ivec2(floor(gi_rasterPos(crossing).xy));
+    if (any(lessThan(texel, ivec2(0))) || any(greaterThanEqual(texel, uval_renderImageSizeI))) return lengthInWater;
+    float waterZ = -texelFetch(usam_csr32f, csr32f_tile1_texelToTexel(texel), 0).r;
+    if (waterZ <= -65536.0) return lengthInWater;
+    vec3 sampled = gi_screenSurface(texel, waterZ);
+    float sampledY = (gbufferModelViewInverse * vec4(sampled, 1.0)).y + cameraPosition.y;
+    if (abs(sampledY - waterY) > 0.05) return lengthInWater;
+    endsInWater = !startsInWater;
+    return startsInWater ? crossT : t - crossT;
 }
 
-vec3 sst_sampleSceneColor(vec2 screenUV) {
-    // The former Catmull-Rom call used zero sharpness, leaving a single
-    // bilinear read with a cubic subpixel weight. Main uses the output stride.
-    vec2 inputPixel = screenUV * uval_renderImageSize - 0.5;
-    vec2 texel = floor(inputPixel) + smoothstep(0.0, 1.0, fract(inputPixel)) + 0.5;
-    texel = clamp(texel, vec2(0.5), uval_renderImageSize - 0.5);
-    return texture(usam_main, texel * uval_mainImageSizeRcp).rgb;
+vec3 translucent_trace(vec3 p, vec3 d, float skyLight, bool inWater, float waterY, ivec3 emittingCell, uint emittingMaterial) {
+    vec3 dir = coords_dir_viewToWorld(d);
+    vec3 worldPos = coords_pos_viewToWorld(p, gbufferModelViewInverse) + cameraPosition;
+    float t;
+    ivec2 pixel;
+    VoxelHit hit;
+    int status = gi_traceSurface(p, d, worldPos, dir, true, emittingCell, emittingMaterial, t, pixel, hit);
+    if (status == GI_SCREEN_EXHAUSTED) return vec3(0.0);
+
+    bool endsInWater;
+    float waterLength = translucent_waterLength(p, d, worldPos, dir, t, inWater, waterY, endsInWater);
+    vec3 light = vec3(0.0);
+    if (status == GI_SCREEN_CLEAR) {
+        if (!endsInWater) light = gi_environmentRadiance(skyLight, dir);
+    } else if (pixel.x >= 0) {
+        // Integer render texel, same owner as the tested depth/plane.
+        GBufferData data = gbufferData_init();
+        gbufferData1_unpack(texelFetch(usam_gbufferSolidData1, pixel, 0), data);
+        if (dot(data.geomNormal, -d) > 0.0) {
+            light = transient_translucentHitRadiance_fetch(pixel).rgb;
+        } else {
+            gbufferData2_unpack(texelFetch(usam_gbufferSolidData2, pixel, 0), data);
+            light = material_decode(data, false).emissive;
+        }
+    } else {
+        voxel_SurfaceData surface = voxel_sampleVoxelSurface(hit, 0.0);
+        if (surface.valid) {
+            vec3 indirect;
+            gi_voxelCacheLight(-dir, hit.hitPos, hit.normal, hit.normal, hit.materialID,
+                surface.material, voxel_faceIndexFromNormal(hit.normal), indirect);
+            light = surface.material.emissive + gi_hitDirectLighting(surface.material, hit.hitPos, -dir, hit.normal, hit.normal) + indirect;
+        }
+    }
+    if (waterLength > 0.0) {
+        // Homogeneous water with a local sky source. An open submerged ray
+        // approaches in-scattering; it never samples sky as an endpoint.
+        vec3 extinction = max(WATER_EXTINCTION, vec3(1e-6));
+        vec3 transmittance = exp(-extinction * waterLength);
+        vec3 waterSource = gi_environmentRadiance(skyLight, vec3(0.0, 1.0, 0.0)) * WATER_SCATTERING / extinction;
+        light = mix(waterSource, light, transmittance);
+    }
+    return clamp(light, 0.0, FP16_MAX);
 }
 
 void main() {
-    sst_init(0.005);
-
+    voxel_initShared();
     if (all(lessThan(texelPos, uval_renderImageSizeI))) {
         ivec2 waterNearDepthTexelPos = csr32f_tile1_texelToTexel(texelPos);
 
@@ -47,8 +99,8 @@ void main() {
 
         float solidViewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).r;
 
-        if (startViewZ > -65536.0) {
-            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp);
+        if (startViewZ > -65536.0 && startViewZ > solidViewZ) {
+            vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
             vec3 startViewPos = coords_toViewCoord(screenPos, startViewZ, global_camProjInverse);
 
             GBufferData gData = gbufferData_init();
@@ -72,20 +124,17 @@ void main() {
             float riorFixWeight = min(max2(ndcPos), 1.0 - pow2(saturate(dot(vec3(0.0, 0.0, 1.0), gData.geomNormal))));
             riorFixWeight = saturate(riorFixWeight - inWaterDisable) * float(isWater);
             float rior = AIR_IOR / mix(material.hardCodedIOR, 1.0, riorFixWeight);
-            float cosThetaSign = 1.0;
-            if (isEyeInWater == 1) {
-                rior = rcp(rior);
-                cosThetaSign = -1.0;
-            }
+            bool underwater = isEyeInWater == 1;
+            if (underwater) rior = isWater ? 1.3333 / AIR_IOR : 1.3333 / material.hardCodedIOR;
             vec3 refIncidentDir = -viewDir;
             vec3 offsetDir = vec3(0.0);
             vec3 refractDir;
 
-            if (isEyeInWater == 1) {
+            if (underwater && isWater) {
                 refractDir = refract(refIncidentDir, microNormal, rior);
             } else if (!isWater)  {
                 offsetDir = refract(refIncidentDir, microNormal, rior);
-                refractDir = refract(offsetDir, gData.geomNormal, rcp(rior));
+                refractDir = dot(offsetDir, offsetDir) > 0.0 ? refract(offsetDir, gData.geomNormal, rcp(rior)) : vec3(0.0);
             } else {
                 #ifdef SETTING_WATER_REFRACT_APPROX
                 refractDir = refract(refIncidentDir, (gData.geomNormal - gData.normal), rior);
@@ -95,7 +144,8 @@ void main() {
                 refractDir = mix(refractDir, refract(refIncidentDir, gData.geomNormal, rior), refractFixWeight);
                 #endif
             }
-            refractDir = normalize(refractDir);
+            bool totalInternalReflection = dot(refractDir, refractDir) < 1e-8;
+            if (!totalInternalReflection) refractDir = normalize(refractDir);
 
             vec3 reflectDir = reflect(refIncidentDir, microNormal);
             if (dot(reflectDir, gData.geomNormal) < 0.0) {
@@ -106,90 +156,32 @@ void main() {
             }
             reflectDir = normalize(reflectDir);
 
-            const float SQRT_2 = 1.41421356237;
-            const float SQRT_1_2 = 0.7071067812;
-            vec2 nv = SQRT_2 * noiseV - SQRT_1_2;
-            nv = pow3(nv) + 0.5;
-            AtmosphereParameters atmosphere = getAtmosphereParameters();
-
-            vec3 refractStartPosView = startViewPos + offsetDir * min(1.0, startViewPos.z - solidViewZ);
-            SSTRay refractRay = sstray_setup(texelPos, refractStartPosView, refractDir);
-            sst_trace(refractRay, 128u);
-            vec3 refractColor = vec3(0.0);
-
-            bool refractHit = refractRay.currT < 0.0 && refractRay.currT > -1.0;
-            vec3 refractHitScreen3D = refractRay.pRayStart + refractRay.pRayDir * (refractRay.pRayVecLen * abs(refractRay.currT));
-            vec2 refractHitScreen2D = refractHitScreen3D.xy + (uval_taaJitter * uval_renderImageSizeRcp);
-            if (isEyeInWater == 1) {
-                vec3 refractDirWorld = coords_dir_viewToWorld(refractDir);
-                if (refractDirWorld.y > 0.0) {
-                    SkyViewLutParams skyParams = atmospherics_air_lut_setupSkyViewLutParams(atmosphere, refractDirWorld);
-                    refractColor = atmospherics_air_lut_sampleSkyViewLUT(atmosphere, skyParams, 0.0).inScattering;
-                    if (refractHit) {
-                        vec2 refractCoord = refractHitScreen2D;
-                        vec3 hitColor = sst_sampleSceneColor(saturate(refractCoord));
-                        refractColor = mix(refractColor, hitColor, sst_edgeReductionFactor(refractCoord.xy, 2.0, vec2(0.0), vec2(1.5)));
-                    }
-                }
-            } else {
-                vec3 refractHitScreenFallback = coords_viewToScreen(refractStartPosView, global_camProj);
-                vec2 refractCoord = refractHit ? refractHitScreen2D : refractHitScreenFallback.xy;
-                float refractDepth = texture(usam_gbufferSolidViewZ, refractCoord).r;
-                if (refractDepth > startViewZ) {
-                    refractCoord = screenPos;
-                }
-                vec3 hitColor = sst_sampleSceneColor(saturate(refractCoord));
-                refractColor = hitColor.rgb;
+            // Resolve the thin interface at the fragment. Both queries keep the full distance to an occluder.
+            vec3 worldPos = coords_pos_viewToWorld(startViewPos, gbufferModelViewInverse) + cameraPosition;
+            ivec3 emittingCell = ivec3(floor(worldPos - _voxel_gridOriginF - coords_dir_viewToWorld(gData.geomNormal) * 0.005));
+            float waterY = GI_RAY_END;
+            if (!isWater && waterStartViewZ > -65536.0) {
+                vec3 waterViewPos = coords_toViewCoord(screenPos, waterStartViewZ, global_camProjInverse);
+                waterY = (gbufferModelViewInverse * vec4(waterViewPos, 1.0)).y + cameraPosition.y;
             }
-
+            vec3 refractColor = vec3(0.0);
+            if (!totalInternalReflection) {
+                refractColor = translucent_trace(startViewPos, refractDir, gData.lmCoord.y, underwater != isWater, waterY, emittingCell, gData.materialID);
+            }
             float MDotV = saturate(abs(dot(microNormal, viewDir)));
             // Not physically correct, but normal mapping can mess up fresnel, causing random blackout at edges.
             MDotV = max(MDotV, abs(dot(gData.geomNormal, viewDir)) * 0.5);
 
             // Exit refraction Fresnel - only for non-water translucents viewed from air (double-refract path)
-            if (isEyeInWater != 1 && !isWater) {
+            if (!isWater && !totalInternalReflection) {
                 float exitCosThetaI = saturate(abs(dot(offsetDir, gData.geomNormal)));
-                float exitFresnelTransmittance = fresnel_dielectricDielectric_transmittance(exitCosThetaI, material.hardCodedIOR, AIR_IOR);
+                float exitFresnelTransmittance = fresnel_dielectricDielectric_transmittance(exitCosThetaI, material.hardCodedIOR, underwater ? 1.3333 : AIR_IOR);
                 refractColor *= exitFresnelTransmittance;
             }
 
-            transient_translucentRefraction_store(texelPos, vec4(refractColor, MDotV));
+            transient_translucentRefraction_store(texelPos, vec4(refractColor, totalInternalReflection ? -1.0 : MDotV));
 
-            SSTRay reflectRay = sstray_setup(texelPos, startViewPos, reflectDir);
-            sst_trace(reflectRay, 128u);
-            vec3 reflectDirWorld = coords_dir_viewToWorld(reflectDir);
-            reflectDirWorld = rand_sampleInCone(reflectDirWorld, 0.005, noiseV);
-            vec2 envSliceUV = vec2(-1.0);
-            vec2 envSliceID = vec2(-1.0);
-            coords_cubeMapForward(reflectDirWorld, envSliceUV, envSliceID);
-            ivec2 envTexel = ivec2((envSliceUV + envSliceID) * ENV_PROBE_SIZE);
-            EnvProbeData envData = envProbe_decode(persistent_envProbe_fetch(envTexel));
-            vec3 reflectColor = envData.radiance.rgb;
-            if (envProbe_isSky(envData) && (!isWater || reflectDirWorld.y > 0.0)) {
-                AtmosphereParameters atmosphere = getAtmosphereParameters();
-                SkyViewLutParams skyParams = atmospherics_air_lut_setupSkyViewLutParams(atmosphere, reflectDirWorld);
-                reflectColor = atmospherics_air_lut_sampleSkyViewLUT(atmosphere, skyParams, 0.0).inScattering;
-                reflectColor *= linearStep(-1.0, 0.0, reflectDirWorld.y);
-            }
-            if (reflectRay.currT < 0.0 && reflectRay.currT > -1.0) {
-                vec3 reflectHitScreen = reflectRay.pRayStart + reflectRay.pRayDir * (reflectRay.pRayVecLen * abs(reflectRay.currT));
-                vec2 sampleCoord = saturate(reflectHitScreen.xy + (uval_taaJitter * uval_renderImageSizeRcp));
-                vec3 hitGeomNormal = transient_geomViewNormal_sample(render_atlasSampleUV(sampleCoord)).rgb;
-                vec3 hitColor = sst_sampleSceneColor(sampleCoord);
-                float mixFactor = sst_edgeReductionFactor(reflectHitScreen.xy, 4.0, vec2(0.5), vec2(0.95));
-                hitGeomNormal = normalize(hitGeomNormal * 2.0 - 1.0);
-                float hitDot = dot(-reflectDir, hitGeomNormal);
-                float reflectDepth = texture(usam_gbufferSolidViewZ, sampleCoord).r;
-                bool skyReflected = reflectDepth < -far;
-                mixFactor *= saturate(float(hitDot > 0.0) + float(skyReflected));
-                if (isEyeInWater == 1) {
-                    if (!skyReflected) {
-                        reflectColor = mix(reflectColor, hitColor, mixFactor);
-                    }
-                } else {
-                    reflectColor = mix(reflectColor, hitColor, mixFactor);
-                }
-            }
+            vec3 reflectColor = translucent_trace(startViewPos, reflectDir, gData.lmCoord.y, underwater, waterY, emittingCell, gData.materialID);
 
             float NDotL = dot(gData.normal, reflectDir);
             transient_translucentReflection_store(texelPos, vec4(reflectColor, NDotL));
