@@ -151,3 +151,17 @@ On the common 29,607-pixel hand interior, the ordinary ZIP's black base-color re
 <!-- vela:evidence {"run":"1c940b07-838d-4106-b5fc-6a0f20e498a0","path":"alpha-lod-verification.json"} -->
 <!-- vela:evidence {"run":"1c940b07-838d-4106-b5fc-6a0f20e498a0","path":"ordinary-verification.json"} -->
 <!-- vela:evidence {"run":"1c940b07-838d-4106-b5fc-6a0f20e498a0","path":"hand-before-after.png"} -->
+
+### First-person emissive brightness after a hotbar change in 2.0
+
+The ordinary 2.0 build from `2d055eae9` lost the compile-time pass and sample-base defines on the way into the ZIP. The four paired spatial passes consequently took the first-pass branch. Hand pixels skipped spatial reuse and could leave pairwise MIS metadata from the previous occupant for spatial shading to read. The generated `composite25`–`composite28` entries now retain indices 0–3 and sample bases 0, 7, 14 and 21. The first pass clears the hand's transient metadata at the generated atlas location before the subgroup early exit. The setting still controls which passes dispatch.
+
+The 1920 × 1080 Dump Forest test used Iris 1.10.6-vibris.3 on Minecraft 1.21.11, SPBR-21, built-in PBR, fixed EV −2 and seven spatial samples. The player switched from dirt to a sea lantern and a torch with the real hotbar. Over the first 28 frames in which the emissive material entered the sampled region, the peak frame median of scene-linear green dropped from 396.73 to 118.39 for the sea lantern and from 375.03 to 14.99 for the torch. Frame zero denotes the first emitting sample in the fixed probe grid. A matched diagnostic patch recorded the same scene-linear composite stage in each ZIP.
+
+The ordinary ZIP from `3c21cf98b` also passed the hold and same-item reload checks. Sea lantern and torch hand medians differed by 0.11% and 1.64%, and the sampled wall by 0.59% and 1.02%. Every sampled hand pixel had cleared metadata. The stock ordinary sea lantern capture retained nonzero metadata at 2,029 of 14,300 hand pixels after the switch. The four packaged spatial pass variants compiled separately, and a fixed-input replay isolated the effect of clearing the metadata. The [GI topic](global-illumination.md) describes how the spatial passes feed shading.
+
+<!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"report.md"} -->
+<!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"summary.json"} -->
+<!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"switch-traces.png"} -->
+<!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"steady-readbacks.png"} -->
+<!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"hotbar-readbacks.zip"} -->
