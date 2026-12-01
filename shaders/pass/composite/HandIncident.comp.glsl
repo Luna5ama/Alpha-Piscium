@@ -35,17 +35,8 @@ void main() {
     float z = 1.0 - 0.25 * (float(bin >> 3u) + (u - low) / mass);
     float phi = (2.0 * PI / 8.0) * (float(bin & 7u) + fract(rand_r2Seq1(rayIndex) + shift.y));
     vec3 dir = vec3(cos(phi) * sqrt(1.0 - z*z), z, sin(phi) * sqrt(1.0 - z*z));
-    vec3 origin = coords_pos_viewToWorld(vec3(0.0), gbufferModelViewInverse) + cameraPosition;
     restir_InitialCandidate c = restir_initialCandidate_makeVoxelFallback(coords_dir_worldToView(dir), 64.0 * mass / (4.0 * PI));
-    gi_resolveRay(c, uval_renderImageSizeI / 2, vec3(0.0), origin, dir);
-    if (c.hitDistance == RESTIR_INITIAL_CANDIDATE_ENVIRONMENT) {
-        AtmosphereParameters atm = getAtmosphereParameters();
-        SkyViewLutParams sky = atmospherics_air_lut_setupSkyViewLutParams(atm, dir);
-        c.radiance = atmospherics_air_lut_sampleSkyViewLUT(atm, sky, 0.0).inScattering;
-        #ifdef SETTING_GI_MC_SKYLIGHT_ATTENUATION
-        c.radiance *= saturate(float(eyeBrightnessSmooth.y) / 240.0);
-        #endif
-    }
+    gi_resolveRay(c, ivec2(-1), vec3(0.0), dir);
     directions[lane] = dir;
     // The SH reduction multiplies by 4 pi / ray count. Correct here for
     // the guide's density relative to the uniform sphere (64 equal-area bins).

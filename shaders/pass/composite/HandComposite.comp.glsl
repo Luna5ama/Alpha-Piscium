@@ -13,6 +13,7 @@ layout(local_size_x = 16, local_size_y = 16) in;
 #include "/techniques/ReceiverLighting.glsl"
 #include "/techniques/VisibleHand.glsl"
 #include "/techniques/HandSH.glsl"
+#include "/techniques/gi/ResampleMaterial.glsl"
 
 const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_SCALE);
 layout(rgba16f) uniform image2D uimg_main;
@@ -30,16 +31,21 @@ vec3 shadeHand(ivec2 p, bool glass, float z, vec3 background) {
     vec3 n = lighting_gData.normal;
     vec3 v = normalize(-pos);
     vec3 fresnel = fresnel_evalMaterial(m, saturate(dot(n, v)));
-    vec3 diffuse = handIncident(coords_dir_viewToWorld(n), 2.0/3.0, 0.25);
+    vec3 giNormal = resampleMaterial_resolveNormal(lighting_gData.geomNormal, n, v);
+    float NoV = saturate(dot(giNormal, v));
+    vec3 diffuse = handIncident(coords_dir_viewToWorld(giNormal), 2.0/3.0, 0.25);
     float gloss = 1.0 - m.roughness;
-    vec3 indirectSpec = handIncident(coords_dir_viewToWorld(reflect(-v,n)), gloss, gloss*gloss);
+    vec3 indirectSpec = mix(diffuse, handIncident(coords_dir_viewToWorld(reflect(-v, giNormal)), gloss, gloss*gloss), gloss);
+    vec3 specAlbedo = splitSumSpecularLUT(m.f0RGB, m.f82TintRGB, NoV, m.roughness);
+    float diffuseAlbedo = resampleMaterial_uniformDiffuseAlbedo(resampleMaterial_fromMaterial(m), NoV);
+    float visible = float(dot(lighting_gData.geomNormal, v) > 0.0);
     vec4 transmission = glass ? texelFetch(colortex24,p,0) : vec4(0);
-    vec3 light = diffuse * m.albedo * m.dielectric * (1.0 - fresnel);
+    vec3 light = visible * diffuse * m.albedo * diffuseAlbedo;
     vec4 shadow = compShadow(p, z, lighting_gData, 1.0);
     vec4 unusedDiffuse = vec4(0), unusedEmissive = vec4(0);
     doLighting(p, m, pos, n, shadow, light, unusedDiffuse, unusedEmissive);
     light *= 1.0 - transmission.a;
-    light += indirectSpec * fresnel;
+    light += visible * indirectSpec * specAlbedo;
     ScatteringResult medium = scatteringResult_init();
     if (isEyeInWater == 1) {
         medium.transmittance = exp(-length(pos) * WATER_EXTINCTION);

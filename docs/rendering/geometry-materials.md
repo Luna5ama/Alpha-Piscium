@@ -216,6 +216,14 @@ The ordinary ZIP from `3c21cf98b` also passed the hold and same-item reload chec
 
 ## First-person hand lighting in 2.2
 
+Hand and primary GI rays share the hybrid hit resolver, including probe-to-sky distance fading on a clear miss. The camera receiver uses eye skylight for the Minecraft attenuation option. A world receiver also has its own lightmap sample. Trace exhaustion contributes zero. Hand shading evaluates the low-frequency incident field with the GI diffuse response and the RGB split-sum specular LUT. The rough end of the specular lobe uses the cosine-filtered field about the resolved normal. Glass transmission retains its interface Fresnel.
+
+In CraftCollection2 at 1080p, 4,096 rays and 0.95 history, 11 opaque held-item taps were compared in three runs after 320 warm-up frames per arm. Each tap was averaged over 128 frames before computing its relative change. The median change was −3.5% for the shared environment path versus the preceding shader and −5.1% for the receiver changes versus the environment-only version. Together they gave −8.4% versus the preceding shader on this view.
+
+<!-- vela:evidence {"run":"ab87f044-a4d6-4b1f-a5ab-1e536ae7f984","path":"cave.json"} -->
+
+<!-- vela:evidence {"run":"ab87f044-a4d6-4b1f-a5ab-1e536ae7f984","path":"AP-2.2-hand-gi.zip"} -->
+
 The hand lighting slider now covers 1,024 to 65,536 rays in 13 steps and defaults to 4,096. Setup writes the selected count divided by 64 to the indirect dispatch command at byte 16,368 of buffer 0. Each trace group writes 400 bytes of partial sums into the area beginning at byte 16,384. HDR gamut setup finishes using that area before the hand trace runs. At 65,536 rays the last group ends at byte 425,984. The offline check compiles all three generated stages at every setting with and without debug exposure. An offscreen OpenGL test with constant incident radiance also reads back every group's partials, the updated SH coefficients, and the guard bytes beyond the scratch area. The cave measurements below used the earlier slider.
 
 <!-- vela:evidence {"run":"662ea219-206b-49ec-95a7-ce9f2c336294","path":"result.json"} -->
