@@ -60,13 +60,8 @@ void main() {
 
     vec2 screenPos = coords_texelToUV(texelPos, uval_renderImageSizeRcp) - uval_taaJitterUV;
     vec3 rayOriginView = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
-    vec3 rayOriginWorld = coords_pos_viewToWorld(rayOriginView, gbufferModelViewInverse) + cameraPosition;
     vec3 rayWorldDir = coords_dir_viewToWorld(candidate.rayDirView);
 
-    gi_resolveRay(candidate, texelPos, rayOriginView, rayOriginWorld, rayWorldDir);
-    if (candidate.hitDistance == RESTIR_INITIAL_CANDIDATE_ENVIRONMENT) {
-        candidate.radiance = gi_environmentRadiance(texelPos, coords_pos_viewToWorld(rayOriginView, gbufferModelViewInverse), rayWorldDir);
-        candidate.radiance = restir_initialSample_sanitizeRadiance(candidate.radiance);
-    }
+    gi_resolveRay(candidate, texelPos, rayOriginView, rayWorldDir);
     restir_initialCandidate_storeResult(texelPos, candidate);
 }

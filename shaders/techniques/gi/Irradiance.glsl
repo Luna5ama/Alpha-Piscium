@@ -11,7 +11,7 @@ vec3 gi_environmentRadiance(ivec2 texelPos, vec3 rayOriginScene, vec3 worldDirec
     SkyViewLutParams skyParams = atmospherics_air_lut_setupSkyViewLutParams(atmosphere, worldDirection);
     vec3 skyIrradiance = atmospherics_air_lut_sampleSkyViewLUT(atmosphere, skyParams, 0.0).inScattering;
     #ifdef SETTING_GI_MC_SKYLIGHT_ATTENUATION
-    float lmCoordSky = transient_lmCoord_fetch(texelPos).y;
+    float lmCoordSky = texelPos.x >= 0 ? transient_lmCoord_fetch(texelPos).y : 0.0;
     float skyLightFactor = max(lmCoordSky, linearStep(0.0, 240.0, float(eyeBrightnessSmooth.y)));
     skyIrradiance *= skyLightFactor;
     #endif
