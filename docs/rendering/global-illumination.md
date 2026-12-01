@@ -128,7 +128,7 @@ roughness. Tile lifetime and format changes belong in [
 
 ## Monte Carlo reference
 
-`SETTING_GI_USE_REFERENCE` (Debug screen) replaces the displayed GI with an FP32 running mean of the one-sample
+`SETTING_GI_USE_REFERENCE` (Debug → ReSTIR GI) replaces the displayed GI with an FP32 running mean of the one-sample
 estimate of the initial candidate, for measuring bias and variance of the sampler.
 
 | Order | Pass | Purpose |
@@ -190,7 +190,8 @@ It puts path guiding above the sample reuse and environment lighting groups.
 - Sample reuse: `SETTING_GI_TEMPORAL_REUSE_LIMIT`, `SETTING_GI_TEMPORAL_BACKUP_SAMPLE`, `SETTING_GI_SPATIAL_REUSE`,
   `SETTING_GI_SPATIAL_REUSE_COUNT`, `SETTING_GI_DECORRELATE`.
 - Environment lighting: `SETTING_GI_PROBE_FADE_START/END`, `SETTING_GI_MC_SKYLIGHT_ATTENUATION`.
-- Debug screen: `SETTING_GI_USE_REFERENCE`, `SETTING_DEBUG_PATH_GUIDE`, `SETTING_DEBUG_RC_MODE`.
+- Debug → ReSTIR GI: `SETTING_GI_USE_REFERENCE`, `SETTING_DEBUG_PATH_GUIDE`, `SETTING_DEBUG_RC_MODE`,
+  the denoiser variance and environment probe views, and GI statistics.
 - Denoiser: spatial enable/sample counts, history lengths, fast-history clamping, anti-firefly, and
   history-fix weights.
 

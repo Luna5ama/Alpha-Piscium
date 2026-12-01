@@ -4049,298 +4049,453 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                 text("SPONSOR_$i", sname)
             }
         }
-        screen(3) {
+        screen(2) {
             lang {
                 name = "Debug"
             }
-            toggle("SETTING_DEBUG_WHITE_WORLD", false) {
-                lang {
-                    name = "White World"
-                }
+            lang(Locale.SIMPLIFIED_CHINESE) {
+                name = "调试"
             }
             toggle("SETTING_DEBUG_OUTPUT", 0, 0..4) {
                 lang {
                     name = "Debug Output"
+                    comment = "Selects the stage that draws debug views. Use Final to inspect views without passing them through TAA or tone mapping."
                     0 value "Off"
                     1 value "TAA"
-                    2 value "PostFX"
+                    2 value "Post-Processing"
                     3 value "Tone Mapping"
                     4 value "Final"
+                }
+                lang(Locale.SIMPLIFIED_CHINESE) {
+                    name = "调试输出"
+                    comment = "选择绘制调试视图的阶段。选择最终画面可直接查看调试视图，避免经过 TAA 或色调映射。"
+                    0 value "关闭"
+                    1 value "TAA"
+                    2 value "后处理"
+                    3 value "色调映射"
+                    4 value "最终画面"
                 }
             }
             toggle("SETTING_DEBUG_TEXT_OUTPUT", false) {
                 lang {
-                    name = "Debug Text Output"
-                }
-            }
-            slider("SETTING_DEBUG_SCALE", 1.0, 0.5..2.0 step 0.1) {
-                lang {
-                    name = "Debug Scale"
-                }
-            }
-            toggle("SETTING_DEBUG_GAMMA_CORRECT", true) {
-                lang {
-                    name = "Gamma Correct"
-                }
-            }
-            toggle("SETTING_DEBUG_NEGATE", false) {
-                lang {
-                    name = "Negate"
-                }
-            }
-            toggle("SETTING_DEBUG_ALPHA", false) {
-                lang {
-                    name = "Alpha"
-                }
-            }
-            slider("SETTING_DEBUG_EV_COARSE", 0, -16..16) {
-                lang {
-                    name = "EV Coarse"
-                }
-            }
-            slider("SETTING_DEBUG_EV_FINE", 0.0, -1.0..1.0 step 0.01) {
-                lang {
-                    name = "EV Fine"
-                }
-            }
-            empty()
-            empty()
-            empty()
-            toggle("SETTING_DEBUG_TEMP_TEX", 0, 0..6) {
-                lang {
-                    name = "Temp Tex"
-                    0 value "Off"
-                    1 value "temp1"
-                    2 value "temp2"
-                    3 value "temp3"
-                    4 value "temp4"
-                    5 value "temp5"
-                    6 value "temp6"
-                }
-            }
-            toggle("SETTING_DEBUG_GBUFFER_DATA", 0, 0..12) {
-                lang {
-                    name = "GBuffer Data"
-                    0 value "Off"
-                    1 value "View Z"
-                    2 value "Albedo"
-                    3 value "Normal"
-                    4 value "Geometry Normal"
-                    5 value "Roughness"
-                    6 value "F0"
-                    7 value "Porosity"
-                    8 value "SSS"
-                    9 value "Emissive"
-                    10 value "Light Map Block"
-                    11 value "Light Map Sky"
-                    12 value "isHand"
-                }
-            }
-            toggle("SETTING_DEBUG_NORMAL_MODE", 0, 0..1) {
-                lang {
-                    name = "Normal Mode"
-                    0 value "World"
-                    1 value "View"
-                }
-            }
-            slider("SETTING_DEBUG_NORMAL_X_RANGE", 1.0, 0.0..1.0 step 0.1) {
-                lang {
-                    name = "Normal X Range"
-                }
-            }
-            slider("SETTING_DEBUG_NORMAL_Y_RANGE", 1.0, 0.0..1.0 step 0.1) {
-                lang {
-                    name = "Normal Y Range"
-                }
-            }
-            slider("SETTING_DEBUG_NORMAL_Z_RANGE", 1.0, 0.0..1.0 step 0.1) {
-                lang {
-                    name = "Normal Z Range"
-                }
-            }
-            empty()
-            empty()
-            empty()
-            toggle("SETTING_DEBUG_DENOISER", 0, 0..2) {
-                lang {
-                    name = "Denoiser"
-                    0 value "Off"
-                    1 value "Diffuse Variance Factor"
-                    2 value "Specular Variance Factor"
+                    name = "Debug Text Overlay"
+                    comment = "Enables the text overlay used by GI, voxel, and post-processing statistics."
                 }
                 lang(Locale.SIMPLIFIED_CHINESE) {
-                    name = "降噪器"
-                    0 value "关闭"
-                    1 value "漫反射方差因子"
-                    2 value "镜面反射方差因子"
+                    name = "调试文字叠加"
+                    comment = "启用 GI、体素和后处理统计所用的文字叠加。"
                 }
             }
-            toggle("SETTING_DEBUG_GI_INPUTS", 0, 0..6) {
+            screen(1) {
                 lang {
-                    name = "GI Inputs"
-                    0 value "Off"
-                    1 value "Radiance"
-                    2 value "Light Map Sky"
-                    3 value "Emissive"
-                    4 value "Normal"
-                    5 value "View Z"
-                    6 value "Geometry Normal"
-                }
-            }
-            toggle("SETTING_DEBUG_ENV_PROBE", false) {
-                lang {
-                    name = "Env Probe"
-                }
-            }
-            toggle("SETTING_DEBUG_RTWSM", false) {
-                lang {
-                    name = "RTWSM"
-                }
-            }
-            empty()
-            empty()
-            empty()
-            empty()
-            empty()
-            toggle("SETTING_DEBUG_ATMOSPHERE", false) {
-                lang {
-                    name = "Atmosphere"
-                }
-            }
-            toggle("SETTING_DEBUG_SKY_VIEW_LUT", false) {
-                lang {
-                    name = "Sky View LUT"
-                }
-            }
-            toggle("SETTING_DEBUG_EPIPOLAR_LINES", false) {
-                lang {
-                    name = "Epipolar Lines"
-                }
-            }
-            toggle("SETTING_DEBUG_CLOUDS_AMBLUT", false) {
-                lang {
-                    name = "Clouds Amb. LUT"
-                }
-            }
-            toggle("SETTING_DEBUG_CLOUDS_SS", 0, 0..4) {
-                lang {
-                    name = "Clouds Upscaling"
-                    0 value "Off"
-                    1 value "Scattering"
-                    2 value "Transmittance"
-                    3 value "View Z"
-                    4 value "HLen"
-                }
-            }
-            empty()
-            empty()
-            empty()
-            empty()
-            toggle("SETTING_DEBUG_STARMAP", false) {
-                lang {
-                    name = "Star Map"
-                }
-            }
-            toggle("SETTING_DEBUG_AE", false) {
-                lang {
-                    name = "Auto Exposure"
-                }
-            }
-            toggle("SETTING_DEBUG_GI_TEXT", false) {
-                lang {
-                    name = "GI Text"
-                }
-            }
-            toggle("SETTING_DEBUG_SST", false) {
-                lang {
-                    name = "SST"
-                }
-            }
-            toggle("SETTING_DEBUG_SST_STEPS", false) {
-                lang {
-                    name = "SST Steps"
-                }
-            }
-            toggle("SETTING_DEBUG_TAA", false) {
-                lang {
-                    name = "TAA"
-                }
-            }
-            toggle("SETTING_DEBUG_VOXEL_TRACE", false) {
-                lang {
-                    name = "Voxel Trace Debug"
-                }
-            }
-            toggle("SETTING_DEBUG_VOXEL_MODE", 0, 0..3) {
-                lang {
-                    name = "Voxel Debug Mode"
-                    0 value "Primary"
-                    1 value "Mirror"
-                    2 value "Uniform"
-                    3 value "Cosine"
-                }
-            }
-            toggle("SETTING_DEBUG_VOXEL_COUNTER", false) {
-                lang {
-                    name = "Voxel Debug Counter"
-                }
-            }
-            slider("SETTING_DEBUG_PATH_GUIDE", 0, 0..6) {
-                lang {
-                    name = "Path Guide Debug"
-                    comment = "1-4 replace the learned guide with a fixed world-up lobe (kappa, alpha). 5 shows the axis of the learned lobe with the larger share scaled by its concentration and 6 the coverage (red: no RC face, yellow: too few or too spread samples, green: guided) through Debug Output."
-                    0 value "Off"
-                    1 value "Up k1 a0.5"
-                    2 value "Up k8 a0.5"
-                    3 value "Up k32 a0.5"
-                    4 value "Up k32 a0.25"
-                    5 value "Learned Lobe"
-                    6 value "Coverage"
+                    name = "Display"
                 }
                 lang(Locale.SIMPLIFIED_CHINESE) {
-                    name = "路径引导调试"
-                    comment = "1-4用固定的世界向上lobe（kappa, alpha）替代学习到的引导。5通过调试输出显示份额较大的学习lobe的方向并按集中度缩放，6显示覆盖情况（红：无RC面，黄：样本太少或太分散，绿：已引导）。"
-                    0 value "关闭"
-                    1 value "向上 k1 a0.5"
-                    2 value "向上 k8 a0.5"
-                    3 value "向上 k32 a0.5"
-                    4 value "向上 k32 a0.25"
-                    5 value "学习到的lobe"
-                    6 value "覆盖"
+                    name = "显示"
+                }
+                toggle("SETTING_DEBUG_TEMP_TEX", 0, 0..6) {
+                    lang {
+                        name = "Temporary Texture"
+                        0 value "Off"
+                        1 value "temp1"
+                        2 value "temp2"
+                        3 value "temp3"
+                        4 value "temp4"
+                        5 value "temp5"
+                        6 value "Overlays"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "临时纹理"
+                        0 value "关闭"
+                        1 value "temp1"
+                        2 value "temp2"
+                        3 value "temp3"
+                        4 value "temp4"
+                        5 value "temp5"
+                        6 value "叠加层"
+                    }
+                }
+                slider("SETTING_DEBUG_SCALE", 1.0, 0.5..2.0 step 0.1) {
+                    lang {
+                        name = "Debug View Scale"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "调试视图缩放"
+                    }
+                }
+                slider("SETTING_DEBUG_EV_COARSE", 0, -16..16) {
+                    lang {
+                        name = "Exposure Offset (Coarse)"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "曝光偏移（粗调）"
+                    }
+                }
+                slider("SETTING_DEBUG_EV_FINE", 0.0, -1.0..1.0 step 0.01) {
+                    lang {
+                        name = "Exposure Offset (Fine)"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "曝光偏移（微调）"
+                    }
+                }
+                toggle("SETTING_DEBUG_GAMMA_CORRECT", true) {
+                    lang {
+                        name = "Gamma Correction"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "伽马校正"
+                    }
+                }
+                toggle("SETTING_DEBUG_NEGATE", false) {
+                    lang {
+                        name = "Invert Colors"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "反转颜色"
+                    }
+                }
+                toggle("SETTING_DEBUG_ALPHA", false) {
+                    lang {
+                        name = "Preview Alpha"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "预览 Alpha"
+                    }
                 }
             }
-            toggle("SETTING_GI_USE_REFERENCE", 0, 0..3) {
+            screen(1) {
                 lang {
-                    name = "Monte Carlo Reference"
-                    comment = "Accumulates the one-sample estimate of the initial GI candidate in FP32 while the camera is static and shows its mean instead of the denoised GI. Frozen Li drops the radiance cache term at hits; Furnace outputs cos/(πq)."
-                    0 value "Off"
-                    1 value "Full Li"
-                    2 value "Frozen Li"
-                    3 value "Furnace"
+                    name = "Geometry & Shadows"
                 }
                 lang(Locale.SIMPLIFIED_CHINESE) {
-                    name = "蒙特卡洛参考"
-                    comment = "相机静止时以FP32累加初始GI候选的单样本估计，并用其均值替代降噪后的GI。冻结Li会去掉命中点的辐射缓存项；熔炉模式输出cos/(πq)。"
-                    0 value "关闭"
-                    1 value "完整Li"
-                    2 value "冻结Li"
-                    3 value "熔炉测试"
+                    name = "几何与阴影"
                 }
-                    slider("SETTING_DEBUG_RC_MODE", 0, 0..10) {
-                        lang {
-                            name = "RC Debug Mode"
-                            0 value "Off"
-                            1 value "Clip Level"
-                            2 value "Face Mask"
-                            3 value "Face Count"
-                            4 value "Reservoir M"
-                            5 value "Age"
-                            6 value "Key Mismatch"
-                            7 value "Hit Miss"
-                            8 value "Cached GI"
-                            9 value "Fallback GI"
-                            10 value "Spatial Reuse Neighbor Valid"
-                        }
+                toggle("SETTING_DEBUG_GBUFFER_DATA", 0, 0..12) {
+                    lang {
+                        name = "G-buffer Channel"
+                        0 value "Off"
+                        1 value "View Z"
+                        2 value "Albedo"
+                        3 value "Normal"
+                        4 value "Geometry Normal"
+                        5 value "Roughness"
+                        6 value "F0"
+                        7 value "Porosity"
+                        8 value "SSS"
+                        9 value "Emissive"
+                        10 value "Light Map Block"
+                        11 value "Light Map Sky"
+                        12 value "Hand Mask"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "G 缓冲通道"
+                        0 value "关闭"
+                        1 value "视空间 Z"
+                        2 value "反照率"
+                        3 value "法线"
+                        4 value "几何法线"
+                        5 value "粗糙度"
+                        6 value "F0"
+                        7 value "孔隙率"
+                        8 value "次表面散射"
+                        9 value "自发光"
+                        10 value "方块光照贴图"
+                        11 value "天空光照贴图"
+                        12 value "手部遮罩"
+                    }
+                }
+                toggle("SETTING_DEBUG_WHITE_WORLD", false) {
+                    lang {
+                        name = "White World"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "纯白场景"
+                    }
+                }
+                toggle("SETTING_DEBUG_NORMAL_MODE", 0, 0..1) {
+                    lang {
+                        name = "Normal Space"
+                        0 value "World"
+                        1 value "View"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "法线坐标空间"
+                        0 value "世界空间"
+                        1 value "视空间"
+                    }
+                }
+                slider("SETTING_DEBUG_NORMAL_X_RANGE", 1.0, 0.0..1.0 step 0.1) {
+                    lang {
+                        name = "Normal X Range"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "法线 X 范围"
+                    }
+                }
+                slider("SETTING_DEBUG_NORMAL_Y_RANGE", 1.0, 0.0..1.0 step 0.1) {
+                    lang {
+                        name = "Normal Y Range"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "法线 Y 范围"
+                    }
+                }
+                slider("SETTING_DEBUG_NORMAL_Z_RANGE", 1.0, 0.0..1.0 step 0.1) {
+                    lang {
+                        name = "Normal Z Range"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "法线 Z 范围"
+                    }
+                }
+                toggle("SETTING_DEBUG_RTWSM", false) {
+                    lang {
+                        name = "RTWSM"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "RTWSM"
+                    }
+                }
+            }
+            screen(1) {
+                lang {
+                    name = "ReSTIR GI"
+                }
+                lang(Locale.SIMPLIFIED_CHINESE) {
+                    name = "ReSTIR GI"
+                }
+                toggle("SETTING_GI_USE_REFERENCE", 0, 0..3) {
+                    lang {
+                        name = "Monte Carlo Reference"
+                        comment = "Accumulates the one-sample estimate of the initial GI candidate in FP32 while the camera is static and shows its mean instead of the denoised GI. Frozen Li drops the radiance cache term at hits; Furnace outputs cos/(πq)."
+                        0 value "Off"
+                        1 value "Full Li"
+                        2 value "Frozen Li"
+                        3 value "Furnace"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "蒙特卡洛参考"
+                        comment = "相机静止时以FP32累加初始GI候选的单样本估计，并用其均值替代降噪后的GI。冻结Li会去掉命中点的辐射缓存项；熔炉模式输出cos/(πq)。"
+                        0 value "关闭"
+                        1 value "完整Li"
+                        2 value "冻结Li"
+                        3 value "熔炉测试"
+                    }
+                }
+                toggle("SETTING_DEBUG_DENOISER", 0, 0..2) {
+                    lang {
+                        name = "Denoiser"
+                        0 value "Off"
+                        1 value "Diffuse Variance Factor"
+                        2 value "Specular Variance Factor"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "降噪器"
+                        0 value "关闭"
+                        1 value "漫反射方差因子"
+                        2 value "镜面反射方差因子"
+                    }
+                }
+                toggle("SETTING_DEBUG_ENV_PROBE", false) {
+                    lang {
+                        name = "Environment Probe"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "环境探针"
+                    }
+                }
+                slider("SETTING_DEBUG_PATH_GUIDE", 0, 0..6) {
+                    lang {
+                        name = "Path Guide Debug"
+                        comment = "1-4 replace the learned guide with a fixed world-up lobe (kappa, alpha). 5 shows the axis of the learned lobe with the larger share scaled by its concentration and 6 the coverage (red: no RC face, yellow: too few or too spread samples, green: guided) through Debug Output."
+                        0 value "Off"
+                        1 value "Up k1 a0.5"
+                        2 value "Up k8 a0.5"
+                        3 value "Up k32 a0.5"
+                        4 value "Up k32 a0.25"
+                        5 value "Learned Lobe"
+                        6 value "Coverage"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "路径引导调试"
+                        comment = "1-4用固定的世界向上lobe（kappa, alpha）替代学习到的引导。5通过调试输出显示份额较大的学习lobe的方向并按集中度缩放，6显示覆盖情况（红：无RC面，黄：样本太少或太分散，绿：已引导）。"
+                        0 value "关闭"
+                        1 value "向上 k1 a0.5"
+                        2 value "向上 k8 a0.5"
+                        3 value "向上 k32 a0.5"
+                        4 value "向上 k32 a0.25"
+                        5 value "学习到的lobe"
+                        6 value "覆盖"
+                    }
+                }
+                slider("SETTING_DEBUG_RC_MODE", 0, 0..10) {
+                    lang {
+                        name = "Radiance Cache View"
+                        0 value "Off"
+                        1 value "Clip Level"
+                        2 value "Face Mask"
+                        3 value "Face Count"
+                        4 value "Reservoir M"
+                        5 value "Age"
+                        6 value "Key Mismatch"
+                        7 value "Hit Miss"
+                        8 value "Cached GI"
+                        9 value "Fallback GI"
+                        10 value "Spatial Reuse Neighbor Valid"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "辐射度缓存视图"
+                        0 value "关闭"
+                        1 value "裁剪层级"
+                        2 value "面遮罩"
+                        3 value "面数量"
+                        4 value "Reservoir M"
+                        5 value "缓存年龄"
+                        6 value "键不匹配"
+                        7 value "命中／未命中"
+                        8 value "缓存 GI"
+                        9 value "回退 GI"
+                        10 value "空间重用邻居有效性"
+                    }
+                }
+                toggle("SETTING_DEBUG_GI_TEXT", false) {
+                    lang {
+                        name = "GI Statistics"
+                        comment = "Requires Debug Text Overlay."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "GI 统计"
+                        comment = "需要启用调试文字叠加。"
+                    }
+                }
+            }
+            screen(1) {
+                lang {
+                    name = "Ray Tracing"
+                }
+                lang(Locale.SIMPLIFIED_CHINESE) {
+                    name = "光线追踪"
+                }
+                toggle("SETTING_DEBUG_VOXEL_TRACE", false) {
+                    lang {
+                        name = "Voxel Trace Overlay"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "体素追踪叠加"
+                    }
+                }
+                toggle("SETTING_DEBUG_VOXEL_MODE", 0, 0..3) {
+                    lang {
+                        name = "Voxel Ray Mode"
+                        0 value "Primary"
+                        1 value "Mirror"
+                        2 value "Uniform"
+                        3 value "Cosine"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "体素光线模式"
+                        0 value "主射线"
+                        1 value "镜面反射"
+                        2 value "均匀采样"
+                        3 value "余弦采样"
+                    }
+                }
+                toggle("SETTING_DEBUG_VOXEL_COUNTER", false) {
+                    lang {
+                        name = "Voxel and Cache Counters"
+                        comment = "Requires Debug Text Overlay."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "体素与缓存计数"
+                        comment = "需要启用调试文字叠加。"
+                    }
+                }
+                toggle("SETTING_DEBUG_SST_STEPS", false) {
+                    lang {
+                        name = "Screen-Space Trace Steps"
+                        comment = "Shows step data in Debug Text Overlay when SST_DEBUG_PASS instrumentation is compiled in."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "屏幕空间追踪步数"
+                        comment = "编译时启用 SST_DEBUG_PASS 插桩后，使用调试文字叠加查看步进数据。"
+                    }
+                }
+            }
+            screen(1) {
+                lang {
+                    name = "Atmosphere & Clouds"
+                }
+                lang(Locale.SIMPLIFIED_CHINESE) {
+                    name = "大气与云"
+                }
+                toggle("SETTING_DEBUG_ATMOSPHERE", false) {
+                    lang {
+                        name = "Atmosphere"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "大气"
+                    }
+                }
+                toggle("SETTING_DEBUG_SKY_VIEW_LUT", false) {
+                    lang {
+                        name = "Sky View LUT"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "天空视图查找表"
+                    }
+                }
+                toggle("SETTING_DEBUG_EPIPOLAR_LINES", false) {
+                    lang {
+                        name = "Epipolar Lines"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "极线"
+                    }
+                }
+                toggle("SETTING_DEBUG_CLOUDS_AMBLUT", false) {
+                    lang {
+                        name = "Cloud Ambient Light LUT"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "云层环境光查找表"
+                    }
+                }
+                toggle("SETTING_DEBUG_STARMAP", false) {
+                    lang {
+                        name = "Star Map"
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "星图"
+                    }
+                }
+            }
+            screen(1) {
+                lang {
+                    name = "Post-Processing"
+                }
+                lang(Locale.SIMPLIFIED_CHINESE) {
+                    name = "后处理"
+                }
+                toggle("SETTING_DEBUG_AE", false) {
+                    lang {
+                        name = "Auto Exposure Diagnostics"
+                        comment = "Shows exposure plots and statistics when Debug Text Overlay is enabled."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "自动曝光诊断"
+                        comment = "启用调试文字叠加后显示曝光图表和统计。"
+                    }
+                }
+                toggle("SETTING_DEBUG_TAA", false) {
+                    lang {
+                        name = "TAA Statistics"
+                        comment = "Requires Debug Text Overlay."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "TAA 统计"
+                        comment = "需要启用调试文字叠加。"
+                    }
                 }
             }
         }

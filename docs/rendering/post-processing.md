@@ -79,8 +79,10 @@ Related settings cover material transfer/color space, internal working space, DR
 
 ## Debug and special modes
 
-Debug output in [`shaders/techniques/debug/`](../../shaders/techniques/debug/) can inspect TAA, PostFX, tone-mapping,
-or final boundaries; [`SSTStepDebug`](../../shaders/pass/composite/SSTStepDebug.comp.glsl) is a conditional program.
+The Debug page exposes the output stage and text overlay directly. **Debug → Display** contains temporary textures and
+display adjustments. **Debug → Post-Processing** contains auto exposure and TAA diagnostics, which use the text overlay.
+The [debug shaders](../../shaders/techniques/debug/) can inspect TAA, post-processing, tone mapping, or final boundaries.
+**Debug → Ray Tracing → Screen-Space Trace Steps** reads trace data when the `SST_DEBUG_PASS` instrumentation is compiled in.
 Screenshot mode adjusts animation/temporal clamps, and video-render mode adjusts long-term temporal effects. They do not
 define parallel production post-processing branches.
 
