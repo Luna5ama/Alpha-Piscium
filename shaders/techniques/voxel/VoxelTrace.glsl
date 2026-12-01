@@ -100,7 +100,7 @@ VoxelRay voxelray_setup(vec3 worldRayOrigin, vec3 worldRayDir, uint callbackData
 // ---------------------------------------------------------------------------
 // Primary trace function (stateful)
 // ---------------------------------------------------------------------------
-VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSign) {
+VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSign, ivec3 emittingCell, uint emittingMaterial) {
     #if VOXEL_TRACE_DEBUG_COUNTERS
     ivec4 debugCounters = ivec4(0);
     #endif
@@ -175,7 +175,8 @@ VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSig
                 uint material = voxel_decodeMaterialID(materialData);
                 bool isFullCube = bool(materialData & 1u);
 
-                if (isFullCube) {
+                bool emittingSurface = material == emittingMaterial && all(equal(blockPos, emittingCell));
+                if (isFullCube && !emittingSurface) {
                     float cubeT = lastT;
                     vec3 cubeNormal = -vec3(stepDir) * vec3(equal(ivec3(lastAxis), ivec3(0, 1, 2)));
                     if (voxel_alphaTestThreshold(material, voxel_faceIndexFromNormal(cubeNormal)) == 0.0 ||
@@ -193,7 +194,7 @@ VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSig
                         #endif
                         return result;
                     }
-                } else {
+                } else if (!emittingSurface) {
                     #ifndef VOXEL_TRACE_TRUST_MATERIAL_ID
                     bool isKnown = material < textureSize(usam_pbrLUT0, 0).x &&
                         material < textureSize(usam_pbrLUT1, 0).x &&
@@ -382,6 +383,10 @@ VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSig
     result.debugCounters = debugCounters;
     #endif
     return result;
+}
+
+VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSign) {
+    return voxel_traceRay(ray, maxSteps, reuseDirectionSign, ivec3(-1), 0xffffffffu);
 }
 
 VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps) {

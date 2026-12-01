@@ -2,6 +2,7 @@
     "screen": {
         "transient_lmCoord": "RGBA8",
         "transient_shadow": "RGBA16F",
+        "transient_translucentHitRadiance": "RGBA16F",
         "transient_translucentReflection": "RGBA16F",
         "transient_translucentRefraction": "RGBA16F",
         "transient_lowCloudRender": "RGBA32UI",
@@ -118,20 +119,10 @@
             "width": 256,
             "height": 64
         },
-        "persistent_envProbe": {
-            "format": "RGBA32UI",
-            "width": 1024,
-            "height": 768
-        },
         "persistent_epipolarData": {
             "format": "RGBA32UI",
             "width": 2048,
             "height": 3073
-        },
-        "persistent_envProbeTemp": {
-            "format": "RGBA16F",
-            "width": 1024,
-            "height": 768
         },
         "persistent_rtwsm_importance2D": {
             "format": "R32F",

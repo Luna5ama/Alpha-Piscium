@@ -82,29 +82,14 @@ void main() {
 
         transient_exposureWeights_store(texelPos, exposureWeights);
 
+        // Secondary rays apply their own medium length, before the camera layers.
+        transient_translucentHitRadiance_store(texelPos, outputColor);
         ScatteringResult sctrResult = atmospherics_localComposite(0, texelPos);
         outputColor.rgb = scatteringResult_apply(sctrResult, outputColor.rgb);
 
         if (isEyeInWater != 1) {
             ScatteringResult sctrResult = atmospherics_localComposite(1, texelPos);
             outputColor.rgb = scatteringResult_apply(sctrResult, outputColor.rgb);
-        }
-
-        ivec2 waterNearDepthTexelPos = csr32f_tile1_texelToTexel(texelPos);
-
-        ivec2 translucentNearDepthTexelPos = csr32f_tile3_texelToTexel(texelPos);
-
-        float waterStartViewZ = -texelFetch(usam_csr32f, waterNearDepthTexelPos, 0).r;
-        float translucentStartViewZ = -texelFetch(usam_csr32f, translucentNearDepthTexelPos, 0).r;
-
-        float startViewZ = max(translucentStartViewZ, waterStartViewZ);
-
-        if (startViewZ > -65536.0 && startViewZ > solidViewZ) {
-            GBufferData gData = gbufferData_init();
-            gbufferData1_unpack(texelFetch(usam_gbufferTranslucentData1, texelPos, 0), gData);
-            gbufferData2_unpack(texelFetch(usam_gbufferTranslucentData2, texelPos, 0), gData);
-            vec3 translucentTransmittance = texelFetch(usam_translucentColor, texelPos, 0).rgb;
-            outputColor.rgb *= mix(translucentTransmittance / gData.albedo, vec3(0.0), lessThan(gData.albedo, vec3(0.001)));
         }
 
         imageStore(uimg_main, texelPos, outputColor);

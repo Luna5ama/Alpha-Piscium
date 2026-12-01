@@ -65,20 +65,9 @@ Material material_init() {
     return material;
 }
 
-#ifdef MATERIAL_TRANSLUCENT
 const float _MATERIAL_F0_EPSILON = exp2(-SETTING_MINIMUM_F0);
-const float _MATERIAL_ROUGHNESS_MULTIPLIER = exp2(-SETTING_TRANSLUCENT_ROUGHNESS_REDUCTION);
-const float _MATERIAL_MINIMUM_ROUGHNESS = exp2(-SETTING_TRANSLUCENT_MINIMUM_ROUGHNESS);
-const float _MATERIAL_MAXIMUM_ROUGHNESS = exp2(-SETTING_TRANSLUCENT_MAXIMUM_ROUGHNESS);
-const float _MATERIAL_WATER_ROUGHNESS = exp2(-SETTING_WATER_ROUGHNESS);
-#else
-const float _MATERIAL_F0_EPSILON = exp2(-SETTING_MINIMUM_F0);
-const float _MATERIAL_ROUGHNESS_MULTIPLIER = 1.0;
-const float _MATERIAL_MINIMUM_ROUGHNESS = exp2(-SETTING_SOLID_MINIMUM_ROUGHNESS);
-const float _MATERIAL_MAXIMUM_ROUGHNESS = 1.0 - exp2(-SETTING_SOLID_MAXIMUM_ROUGHNESS);
-#endif
 
-Material material_decode(GBufferData gData) {
+Material material_decode(GBufferData gData, bool translucent) {
     Material material;
     HardcodedPBR hardcoded = hardcodedpbr_decode(gData.materialID);
     bool isWater = gData.materialID == MATERIAL_ID_WATER;
@@ -124,9 +113,11 @@ Material material_decode(GBufferData gData) {
     }
 
     roughness = pow2(roughness);
-    roughness *= _MATERIAL_ROUGHNESS_MULTIPLIER;
-    float roughnessMinimum = min(_MATERIAL_MINIMUM_ROUGHNESS, _MATERIAL_MAXIMUM_ROUGHNESS);
-    float roughnessMaximum = max(_MATERIAL_MINIMUM_ROUGHNESS, _MATERIAL_MAXIMUM_ROUGHNESS);
+    if (translucent) roughness *= exp2(-SETTING_TRANSLUCENT_ROUGHNESS_REDUCTION);
+    float minimum = translucent ? exp2(-SETTING_TRANSLUCENT_MINIMUM_ROUGHNESS) : exp2(-SETTING_SOLID_MINIMUM_ROUGHNESS);
+    float maximum = translucent ? exp2(-SETTING_TRANSLUCENT_MAXIMUM_ROUGHNESS) : 1.0 - exp2(-SETTING_SOLID_MAXIMUM_ROUGHNESS);
+    float roughnessMinimum = min(minimum, maximum);
+    float roughnessMaximum = max(minimum, maximum);
     roughness = roughnessMaximum > roughnessMinimum
         ? mix(
             roughnessMinimum,
@@ -135,9 +126,7 @@ Material material_decode(GBufferData gData) {
         )
         : roughnessMinimum;
 
-    #ifdef MATERIAL_TRANSLUCENT
-    roughness = isWater ? _MATERIAL_WATER_ROUGHNESS : roughness;
-    #endif
+    if (translucent && isWater) roughness = exp2(-SETTING_WATER_ROUGHNESS);
 
     emissivePBR = pow(emissivePBR, SETTING_EMISSIVE_PBR_VALUE_CURVE);
 
@@ -182,11 +171,7 @@ Material material_decode(GBufferData gData) {
     material.emissive = emissiveValue * emissiveAlbedo.a * emissiveAlbedo.rgb;
     material.emissive = ldexp(material.emissive, ivec3(hardcoded.emissiveMultiplier));
 
-    #ifdef MATERIAL_TRANSLUCENT
-    material.hardCodedIOR = isWater ? 1.3333 : hardcoded.ior;
-    #else
-    material.hardCodedIOR = hardcoded.ior;
-    #endif
+    material.hardCodedIOR = translucent && isWater ? 1.3333 : hardcoded.ior;
 
     vec3 newTangent = normalize(gData.geomTangent - gData.normal * dot(gData.normal, gData.geomTangent));
     vec3 newBitangent = cross(newTangent, gData.normal) * float(gData.bitangentSign);
@@ -198,6 +183,14 @@ Material material_decode(GBufferData gData) {
     material.geomTbnInv = inverse(material.geomTbn);
 
     return material;
+}
+
+Material material_decode(GBufferData gData) {
+    #ifdef MATERIAL_TRANSLUCENT
+    return material_decode(gData, true);
+    #else
+    return material_decode(gData, false);
+    #endif
 }
 
 #endif

@@ -2,4 +2,4 @@
 #define COMP 1
 #define PASS 1
 
-#include "/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl"
+#include "/pass/composite/GIDenoiserEdgeClassificationAndVolumetricsDepthLayers.comp.glsl"
