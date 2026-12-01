@@ -6,6 +6,7 @@ const ivec3 workGroups = ivec3(1, 1, 1);
 
 void main() {
     for (int i = 0; i < 9; ++i) handIncidentSH[i] = vec4(0.0);
+    for (int i = 0; i < 64; ++i) handGuide[i] = vec2(0.0, float(i + 1) / 64.0);
     voxel_tintLastFrame = -1;
     for (int i = 0; i < voxel_tintHistory.length(); ++i) {
         voxel_tintHistory[i] = vec4(1.0, 1.0, 1.0, 0.0);

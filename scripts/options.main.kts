@@ -849,6 +849,16 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                 lang(Locale.SIMPLIFIED_CHINESE) {
                     name = "ReSTIR GI"
                 }
+                slider("SETTING_HAND_SH_RAYS", 1024, listOf(64, 256, 512, 1024)) {
+                    lang {
+                        name = "Hand lighting rays"
+                        comment = "World directions sampled per frame for both first-person hands and held items."
+                    }
+                    lang(Locale.SIMPLIFIED_CHINESE) {
+                        name = "手部受光射线数"
+                        comment = "每帧采样的世界方向数。双手和持物共享这些样本。"
+                    }
+                }
                 toggle("SETTING_GI_PATH_GUIDING", true) {
                     lang {
                         name = "Path Guiding"
