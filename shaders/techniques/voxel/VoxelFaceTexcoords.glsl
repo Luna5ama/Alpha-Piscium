@@ -33,6 +33,13 @@ layout(std430, binding = 3) VOXEL_FACE_TEXCOORD_MODIFIER VoxelFaceTexcoordData {
 };
 
 // Flat index into voxel_faceTexcoords[].
+// External vertex IDs and pooled records must address every production lookup.
+bool voxel_hasSurfaceMaterial(uint id) {
+    return id > 1u && id < VOXEL_FACE_TEXCOORD_MATERIALS
+        && id < uint(textureSize(usam_pbrLUT0, 0).x) && id < uint(textureSize(usam_pbrLUT1, 0).x)
+        && id < uint(textureSize(usam_pbrLUT2, 0).y);
+}
+
 uint voxel_faceTexcoordIndex(uint materialID, uint faceIdx) {
     return materialID * 6u + faceIdx;
 }

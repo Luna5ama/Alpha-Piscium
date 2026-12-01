@@ -37,7 +37,8 @@ bool voxel_isVisible(vec3 worldRayOrigin, vec3 worldRayDir, vec2 interval, int m
             uint material = voxel_decodeMaterialID(materialData);
             float hitT;
             vec3 hitNormal;
-            if ((materialData & 1u) != 0u) {
+            bool mapped = voxel_hasSurfaceMaterial(material);
+            if (mapped && (materialData & 1u) != 0u) {
                 if (voxel_intersectAlphaTestedCube(material, posGrid - vec3(blockPos),
                         worldRayDir, inverseRayDir, maxT, hitT, hitNormal)) return false;
             } else {
