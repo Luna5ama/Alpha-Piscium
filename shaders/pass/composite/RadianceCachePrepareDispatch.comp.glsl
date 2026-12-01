@@ -1,7 +1,7 @@
 #define GLOBAL_DATA_MODIFIER buffer
 #include "/Base.glsl"
 layout(local_size_x = 1) in;
-const ivec3 workGroups = ivec3(1);
+const ivec3 workGroups = ivec3(1, 1, 1);
 
 void main() {
     // Allocation has published all face indices before this dispatch.

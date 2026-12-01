@@ -19,7 +19,29 @@ const vec2 workGroupsRender = vec2(AP_RENDER_DISPATCH_SCALE, AP_RENDER_DISPATCH_
 
 layout(rgba16f) uniform restrict writeonly image2D uimg_rgba16f;
 
-vec3 translucent_trace(vec3 p, vec3 d, float skyLight, bool inWater, ivec3 emittingCell, uint emittingMaterial) {
+// A second water layer can be visible behind glass. Use its measured
+// elevation only if the projected crossing also samples that water interface.
+float translucent_waterLength(vec3 p, vec3 d, vec3 worldPos, vec3 dir, float t,
+                              bool startsInWater, float waterY, out bool endsInWater) {
+    endsInWater = startsInWater;
+    float lengthInWater = startsInWater ? t : 0.0;
+    if (waterY == GI_RAY_END || abs(dir.y) < 1e-5) return lengthInWater;
+    float crossT = (waterY - worldPos.y) / dir.y;
+    if (crossT <= 0.01 || crossT >= t || (dir.y > 0.0) != startsInWater) return lengthInWater;
+    vec3 crossing = fma(d, vec3(crossT), p);
+    if (crossing.z >= -nearPlane) return lengthInWater;
+    ivec2 texel = ivec2(floor(gi_rasterPos(crossing).xy));
+    if (any(lessThan(texel, ivec2(0))) || any(greaterThanEqual(texel, uval_renderImageSizeI))) return lengthInWater;
+    float waterZ = -texelFetch(usam_csr32f, csr32f_tile1_texelToTexel(texel), 0).r;
+    if (waterZ <= -65536.0) return lengthInWater;
+    vec3 sampled = gi_screenSurface(texel, waterZ);
+    float sampledY = (gbufferModelViewInverse * vec4(sampled, 1.0)).y + cameraPosition.y;
+    if (abs(sampledY - waterY) > 0.05) return lengthInWater;
+    endsInWater = !startsInWater;
+    return startsInWater ? crossT : t - crossT;
+}
+
+vec3 translucent_trace(vec3 p, vec3 d, float skyLight, bool inWater, float waterY, ivec3 emittingCell, uint emittingMaterial) {
     vec3 dir = coords_dir_viewToWorld(d);
     vec3 worldPos = coords_pos_viewToWorld(p, gbufferModelViewInverse) + cameraPosition;
     float t;
@@ -28,10 +50,11 @@ vec3 translucent_trace(vec3 p, vec3 d, float skyLight, bool inWater, ivec3 emitt
     int status = gi_traceSurface(p, d, worldPos, dir, true, emittingCell, emittingMaterial, t, pixel, hit);
     if (status == GI_SCREEN_EXHAUSTED) return vec3(0.0);
 
+    bool endsInWater;
+    float waterLength = translucent_waterLength(p, d, worldPos, dir, t, inWater, waterY, endsInWater);
     vec3 light = vec3(0.0);
     if (status == GI_SCREEN_CLEAR) {
-        if (!inWater) return gi_environmentRadiance(skyLight, dir);
-        t = GI_RAY_END;
+        if (!endsInWater) light = gi_environmentRadiance(skyLight, dir);
     } else if (pixel.x >= 0) {
         // Integer render texel, same owner as the tested depth/plane.
         GBufferData data = gbufferData_init();
@@ -51,11 +74,11 @@ vec3 translucent_trace(vec3 p, vec3 d, float skyLight, bool inWater, ivec3 emitt
             light = surface.material.emissive + gi_hitDirectLighting(surface.material, hit.hitPos, -dir, hit.normal, hit.normal) + indirect;
         }
     }
-    if (inWater) {
+    if (waterLength > 0.0) {
         // Homogeneous water with a local sky source. An open submerged ray
         // approaches in-scattering; it never samples sky as an endpoint.
         vec3 extinction = max(WATER_EXTINCTION, vec3(1e-6));
-        vec3 transmittance = exp(-extinction * t);
+        vec3 transmittance = exp(-extinction * waterLength);
         vec3 waterSource = gi_environmentRadiance(skyLight, vec3(0.0, 1.0, 0.0)) * WATER_SCATTERING / extinction;
         light = mix(waterSource, light, transmittance);
     }
@@ -136,9 +159,14 @@ void main() {
             // Resolve the thin interface at the fragment. Both queries keep the full distance to an occluder.
             vec3 worldPos = coords_pos_viewToWorld(startViewPos, gbufferModelViewInverse) + cameraPosition;
             ivec3 emittingCell = ivec3(floor(worldPos - _voxel_gridOriginF - coords_dir_viewToWorld(gData.geomNormal) * 0.005));
+            float waterY = GI_RAY_END;
+            if (!isWater && waterStartViewZ > -65536.0) {
+                vec3 waterViewPos = coords_toViewCoord(screenPos, waterStartViewZ, global_camProjInverse);
+                waterY = (gbufferModelViewInverse * vec4(waterViewPos, 1.0)).y + cameraPosition.y;
+            }
             vec3 refractColor = vec3(0.0);
             if (!totalInternalReflection) {
-                refractColor = translucent_trace(startViewPos, refractDir, gData.lmCoord.y, underwater != isWater, emittingCell, gData.materialID);
+                refractColor = translucent_trace(startViewPos, refractDir, gData.lmCoord.y, underwater != isWater, waterY, emittingCell, gData.materialID);
             }
             float MDotV = saturate(abs(dot(microNormal, viewDir)));
             // Not physically correct, but normal mapping can mess up fresnel, causing random blackout at edges.
@@ -153,7 +181,7 @@ void main() {
 
             transient_translucentRefraction_store(texelPos, vec4(refractColor, totalInternalReflection ? -1.0 : MDotV));
 
-            vec3 reflectColor = translucent_trace(startViewPos, reflectDir, gData.lmCoord.y, underwater, emittingCell, gData.materialID);
+            vec3 reflectColor = translucent_trace(startViewPos, reflectDir, gData.lmCoord.y, underwater, waterY, emittingCell, gData.materialID);
 
             float NDotL = dot(gData.normal, reflectDir);
             transient_translucentReflection_store(texelPos, vec4(reflectColor, NDotL));
