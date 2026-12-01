@@ -212,3 +212,30 @@ The ordinary ZIP from `3c21cf98b` also passed the hold and same-item reload chec
 <!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"switch-traces.png"} -->
 <!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"steady-readbacks.png"} -->
 <!-- vela:evidence {"run":"4147b632-bd5a-46ca-937c-c03c0f7cdbf9","path":"hotbar-readbacks.zip"} -->
+
+
+## First-person hand lighting in 2.2
+
+Revision `f6c08900699ab9f7c23973098fbb14d5fd7df2cc` traces the incident field at the camera. The two hands and held items share nine RGB SH coefficients in world space. Terrain → ReSTIR SSGI → Hand lighting rays selects 64, 256, 512 or 1024 directions per frame. The default is 1024. After tracing the world in 64-lane groups, a later dispatch combines the partial sums and updates the coefficients with the selected 0.8 or 0.9 history weight. An 8×8 equal-solid-angle intensity histogram guides the next frame's sampling. A quarter of the probability remains uniform, and every ray is weighted by its sampling density. The histogram stores sampling preferences while the current frame supplies the light.
+
+In the CraftCollection2 cave at native 1080p on Iris 1.10.6-vibris.3, eleven continuously covered taps on the first-person item measured a median 95th-percentile adjacent-frame output luma change of 59.3% of their mean on the original uniform 64-ray sequence. The guided values across the menu were 33.7%, 18.4%, 14.3% and 8.6%, measured over 128 warmed frames per setting. The fixed 1024-direction control missed bright directions and reduced mean linear item luminance by 78%. See the run for the renderer, exposure, second camera, raw coefficients, visible taps, motion response and reverse-order GPU measurements. The capture package is `e8b9161201e6b07814ff343fc56bc6bfd366ef8d`, SHA-256 `56c3b5c8900c42f8632c92bfae7a3bab40c731a1e4abc5c6f9a498f5920e2b8a`.
+
+The hand has separate solid/translucent material, depth and glint. World water, Hi-Z and screen-space reflection/refraction keep their world depths behind a raised shield. DOF focus and preparation use the visible hand depth, and the ordinary and screenshot paths consume the composited hand. A real shield raise moved the central focus target from 13.88 to 0.861, with four covered water samples retaining the riverbed Hi-Z within 0.000002. Digit-key dirt → sea lantern and subsequent Iris reload agreed within 3.07% at three covered linear-light taps. The Dump Forest dark-point regression found zero dark points at 16 matched poses. Emission from the held item into the world is tracked under 2.3.
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"RAYS.md"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"REPORT.md"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"Alpha Piscium 2.2 Hand Lighting Rays.zip"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"rays-results.json"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"rays-motion.json"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"rays-packed-audit.json"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"CraftCollection-hand-flicker.png"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"manual-summary.json"} -->
+
+<!-- vela:evidence {"run":"1d302bc3-83a0-47d6-869b-05c141960493","path":"hand-receiver-validation.zip"} -->
