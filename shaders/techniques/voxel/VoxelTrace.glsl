@@ -194,17 +194,8 @@ VoxelHit voxel_traceRay(inout VoxelRay ray, int maxSteps, bool reuseDirectionSig
                         #endif
                         return result;
                     }
-                } else if (!emittingSurface) {
-                    #ifndef VOXEL_TRACE_TRUST_MATERIAL_ID
-                    bool isKnown = material < textureSize(usam_pbrLUT0, 0).x &&
-                        material < textureSize(usam_pbrLUT1, 0).x &&
-                        material < textureSize(usam_pbrLUT2, 0).y;
-                    uint lookupMaterial = isKnown ? material : 0u;
-                    #else
-                    uint lookupMaterial = material;
-                    #endif
-
-                    uint blockModelMetadata = voxel_directionalModel(lookupMaterial, directionSign);
+                } else if (traceMaterial) {
+                    uint blockModelMetadata = voxel_directionalModel(material, directionSign);
                     if (blockModelMetadata != 0u && material != MATERIAL_ID_WATER) {
                         vec3 blockLocalRayOrigin = posGrid - vec3(blockPos);
                         float modelT;

@@ -31,7 +31,7 @@ ivec2 gi_voxelScreenPixel(VoxelHit hit, vec3 hitView) {
 }
 
 // All distances are measured along the same unit ray from p, including the voxel bias.
-int gi_traceSurface(vec3 p, vec3 d, vec3 worldPos, vec3 dir, bool worldOnly, ivec3 emittingCell, uint emittingMaterial,
+int gi_traceSurface(vec3 p, vec3 d, vec3 worldPos, vec3 dir, ivec3 emittingCell, uint emittingMaterial,
                     out float t, out ivec2 pixel, out VoxelHit hit) {
     hit.hit = false;
     hit.materialID = 0u;
@@ -39,16 +39,20 @@ int gi_traceSurface(vec3 p, vec3 d, vec3 worldPos, vec3 dir, bool worldOnly, ive
     hit.normal = vec3(0.0);
     vec2 grid = vec2(0.0, GI_RAY_END);
     bool hasGrid = gi_gridInterval(worldPos, dir, grid);
-    int status = gi_traceScreen(p, d, vec2(0.0, hasGrid ? grid.x : GI_RAY_END), false, worldOnly, t, pixel);
+    int status = gi_traceScreen(p, d, vec2(0.0, hasGrid ? grid.x : GI_RAY_END), false, t, pixel);
     if (status != GI_SCREEN_CLEAR || !hasGrid) return status;
 
-    status = gi_traceScreen(p, d, vec2(grid.x, min(GI_SCREEN_NEAR_DISTANCE, grid.y)), false, worldOnly, t, pixel);
-    if (status == GI_SCREEN_EXHAUSTED) return status;
     float bias = grid.x > 0.0 ? 0.0 : min(0.005, grid.y);
     VoxelRay ray = voxelray_setup(fma(dir, vec3(bias), worldPos), dir, 0u);
     hit = voxel_traceRay(ray, 256, true, emittingCell, emittingMaterial);
     float voxelT = hit.hit ? ray.lastT + bias : GI_RAY_END;
     bool exhausted = voxel_traceExhausted(hit, ray);
+    float nearEnd = min(GI_SCREEN_NEAR_DISTANCE, grid.y);
+    // Include the shared-surface tolerance and world-position rounding in the screen bound.
+    float worldScale = max(abs(worldPos.x), max(abs(worldPos.y), abs(worldPos.z)));
+    float winningEnd = min(nearEnd, voxelT + 0.0625 + worldScale * 4.8e-7);
+    status = gi_traceScreen(p, d, vec2(grid.x, nearEnd), false, winningEnd, t, pixel);
+    if (status == GI_SCREEN_EXHAUSTED) return status;
     if (status == GI_SCREEN_HIT) {
         if (hit.hit && gi_sameVoxelSurface(hit, fma(dir, vec3(t), worldPos), pixel)) return status;
         if (t < voxelT && (!exhausted || t < ray.lastT + bias)) {
@@ -60,10 +64,9 @@ int gi_traceSurface(vec3 p, vec3 d, vec3 worldPos, vec3 dir, bool worldOnly, ive
         if (dot(hit.normal, hit.normal) == 0.0) return GI_SCREEN_EXHAUSTED;
         t = voxelT;
         pixel = gi_voxelScreenPixel(hit, fma(d, vec3(t), p));
-        if (worldOnly && pixel.x >= 0 && bitfieldExtract(texelFetch(usam_gbufferSolidData2, pixel, 0).r, 24, 1) != 0u) pixel = ivec2(-1);
         return GI_VOXEL_HIT;
     }
     return exhausted ? GI_SCREEN_EXHAUSTED :
-        gi_traceScreen(p, d, vec2(grid.y, GI_RAY_END), false, worldOnly, t, pixel);
+        gi_traceScreen(p, d, vec2(grid.y, GI_RAY_END), false, t, pixel);
 }
 #endif

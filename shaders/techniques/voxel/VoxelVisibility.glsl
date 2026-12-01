@@ -41,7 +41,7 @@ bool voxel_isVisible(vec3 worldRayOrigin, vec3 worldRayDir, vec2 interval, int m
             if (mapped && (materialData & 1u) != 0u) {
                 if (voxel_intersectAlphaTestedCube(material, posGrid - vec3(blockPos),
                         worldRayDir, inverseRayDir, maxT, hitT, hitNormal)) return false;
-            } else {
+            } else if (mapped) {
                 uint modelData = voxel_directionalModel(material, directionSign);
                 if (modelData != 0u && material != MATERIAL_ID_WATER &&
                     voxel_intersectAlphaTestedBlockModel(modelData, material,
