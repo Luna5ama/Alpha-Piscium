@@ -55,9 +55,9 @@ float rand_IGN(vec2 v, uint frame) {
 // ---------------------------------------------------- R2 Sequence ----------------------------------------------------
 // See [ROB18] and [GIL23]
 float rand_r2Seq1(uint idx) {
-    const float g = 1.6180339887498948482;
-    const float a = 1.0 - 1.0 / g;
-    return 1.0 - fract(a * idx - 0.5);
+    // (1 - 1/phi) in Q0.32. Wrap before the float conversion to retain large-index precision.
+    uint phase = idx * 0x61c88647u + 0x80000000u;
+    return 1.0 - float(phase >> 8u) * (1.0 / 16777216.0);
 }
 
 vec2 rand_r2Seq2(uint idx) {

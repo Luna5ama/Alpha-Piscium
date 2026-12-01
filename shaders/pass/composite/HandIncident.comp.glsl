@@ -9,6 +9,7 @@ layout(local_size_x = 64) in;
 #include "/techniques/gi/HybridTrace.glsl"
 #include "/techniques/gi/ResolveRay.glsl"
 #include "/techniques/HandSH.glsl"
+#include "/util/Rand.glsl"
 
 shared vec3 directions[64];
 shared vec3 radiances[64];
@@ -21,7 +22,7 @@ void main() {
     cumulative[lane] = handGuide[lane].y;
     barrier();
     uint rayIndex = gl_GlobalInvocationID.x;
-    vec2 shift = fract(float(frameCounter % 65536) * vec2(0.75487767, 0.56984029));
+    vec2 shift = fract(rand_r2Seq2(uint(frameCounter) & 65535u));
     // Invert the 8 x 8 equal-solid-angle histogram. The residual is uniform inside
     // the selected bin, so it also supplies its elevation sample.
     float u = (float(rayIndex) + shift.x) / float(SETTING_HAND_SH_RAYS);
@@ -32,9 +33,7 @@ void main() {
     float low = bin == 0u ? 0.0 : cumulative[bin - 1u];
     float mass = cumulative[bin] - low;
     float z = 1.0 - 0.25 * (float(bin >> 3u) + (u - low) / mass);
-    // Advance by the golden ratio modulo 1 in fixed point before converting to float.
-    float azimuth = float((rayIndex * 0x9e3779b9u) >> 8u) * (1.0 / 16777216.0);
-    float phi = (2.0 * PI / 8.0) * (float(bin & 7u) + fract(azimuth + shift.y));
+    float phi = (2.0 * PI / 8.0) * (float(bin & 7u) + fract(rand_r2Seq1(rayIndex) + shift.y));
     vec3 dir = vec3(cos(phi) * sqrt(1.0 - z*z), z, sin(phi) * sqrt(1.0 - z*z));
     vec3 origin = coords_pos_viewToWorld(vec3(0.0), gbufferModelViewInverse) + cameraPosition;
     restir_InitialCandidate c = restir_initialCandidate_makeVoxelFallback(coords_dir_worldToView(dir), 64.0 * mass / (4.0 * PI));
