@@ -17,3 +17,9 @@ For cross-version experiments and published work, use the shared topic and Vela 
 ## Deliver
 
 Keep work in progress and other checkouts intact. Before committing, run `git diff --check` and `git diff --cached --check`. Store raw captures and full logs in an ignored run directory or the project artifact store. In the existing Git topic, record the conclusion, conditions, source revision and a retrievable evidence location. For authorized publication, merge the approved changes locally into the named target, run the affected checks, and push that branch directly. Read back the remote commit and entry points. If the remote rejects the push, report the exact rule to the maintainer. Open a pull request only on explicit user request. Report what changed, what was removed, what was verified and where the result is available.
+
+<!-- vela:worktrees -->
+## Worktrees
+
+Use the current checkout when it fits. When work needs isolation, inspect `vela-resource slot-pool` and `git worktree list` from the main checkout. Reuse an available numbered sibling (`Alpha-Piscium-N`, N is a positive integer). Confirm its branch, owner, local changes and active consumers before claiming it. When all suitable siblings are occupied, allocate the next available numbered sibling through the project slot allocator. Start or attach the chat in the returned existing directory. The chat launcher must select Local before opening the chat. Keep slot IDs distinct from directory numbers.
+<!-- /vela:worktrees -->
