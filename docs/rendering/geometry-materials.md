@@ -216,6 +216,12 @@ The ordinary ZIP from `3c21cf98b` also passed the hold and same-item reload chec
 
 ## First-person hand lighting in 2.2
 
+The hand lighting slider now covers 1,024 to 65,536 rays in 13 steps and defaults to 4,096. Setup writes the selected count divided by 64 to the indirect dispatch command at byte 16,368 of buffer 0. Each trace group writes 400 bytes of partial sums into the area beginning at byte 16,384. HDR gamut setup finishes using that area before the hand trace runs. At 65,536 rays the last group ends at byte 425,984. The offline check compiles all three generated stages at every setting with and without debug exposure. An offscreen OpenGL test with constant incident radiance also reads back every group's partials, the updated SH coefficients, and the guard bytes beyond the scratch area. The cave measurements below used the earlier slider.
+
+<!-- vela:evidence {"run":"662ea219-206b-49ec-95a7-ce9f2c336294","path":"result.json"} -->
+
+<!-- vela:evidence {"run":"662ea219-206b-49ec-95a7-ce9f2c336294","path":"Alpha Piscium 2.2 Hand 64k.zip"} -->
+
 Revision `f6c08900699ab9f7c23973098fbb14d5fd7df2cc` traces the incident field at the camera. The two hands and held items share nine RGB SH coefficients in world space. Terrain → ReSTIR SSGI → Hand lighting rays selects 64, 256, 512 or 1024 directions per frame. The default is 1024. After tracing the world in 64-lane groups, a later dispatch combines the partial sums and updates the coefficients with the selected 0.8 or 0.9 history weight. An 8×8 equal-solid-angle intensity histogram guides the next frame's sampling. A quarter of the probability remains uniform, and every ray is weighted by its sampling density. The histogram stores sampling preferences while the current frame supplies the light.
 
 In the CraftCollection2 cave at native 1080p on Iris 1.10.6-vibris.3, eleven continuously covered taps on the first-person item measured a median 95th-percentile adjacent-frame output luma change of 59.3% of their mean on the original uniform 64-ray sequence. The guided values across the menu were 33.7%, 18.4%, 14.3% and 8.6%, measured over 128 warmed frames per setting. The fixed 1024-direction control missed bright directions and reduced mean linear item luminance by 78%. See the run for the renderer, exposure, second camera, raw coefficients, visible taps, motion response and reverse-order GPU measurements. The capture package is `e8b9161201e6b07814ff343fc56bc6bfd366ef8d`, SHA-256 `56c3b5c8900c42f8632c92bfae7a3bab40c731a1e4abc5c6f9a498f5920e2b8a`.
