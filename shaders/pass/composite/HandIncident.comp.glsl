@@ -1,6 +1,7 @@
 #extension GL_KHR_shader_subgroup_basic : enable
 #extension GL_KHR_shader_subgroup_ballot : enable
 #define GLOBAL_DATA_MODIFIER buffer
+#define HAND_INCIDENT_PARTIALS
 #define VOXEL_TRACE_TRUST_MATERIAL_ID
 layout(local_size_x = 64) in;
 #include "/techniques/gi/InitialSample.glsl"
@@ -9,16 +10,6 @@ layout(local_size_x = 64) in;
 #include "/techniques/gi/ResolveRay.glsl"
 #include "/techniques/HandSH.glsl"
 
-// Iris reads literal dispatch dimensions from the active branch.
-#if SETTING_HAND_SH_RAYS == 1024
-const ivec3 workGroups = ivec3(16, 1, 1);
-#elif SETTING_HAND_SH_RAYS == 512
-const ivec3 workGroups = ivec3(8, 1, 1);
-#elif SETTING_HAND_SH_RAYS == 256
-const ivec3 workGroups = ivec3(4, 1, 1);
-#else
-const ivec3 workGroups = ivec3(1, 1, 1);
-#endif
 shared vec3 directions[64];
 shared vec3 radiances[64];
 shared float cumulative[64];
@@ -41,7 +32,9 @@ void main() {
     float low = bin == 0u ? 0.0 : cumulative[bin - 1u];
     float mass = cumulative[bin] - low;
     float z = 1.0 - 0.25 * (float(bin >> 3u) + (u - low) / mass);
-    float phi = (2.0 * PI / 8.0) * (float(bin & 7u) + fract(float(rayIndex) * 0.618034 + shift.y));
+    // Advance by the golden ratio modulo 1 in fixed point before converting to float.
+    float azimuth = float((rayIndex * 0x9e3779b9u) >> 8u) * (1.0 / 16777216.0);
+    float phi = (2.0 * PI / 8.0) * (float(bin & 7u) + fract(azimuth + shift.y));
     vec3 dir = vec3(cos(phi) * sqrt(1.0 - z*z), z, sin(phi) * sqrt(1.0 - z*z));
     vec3 origin = coords_pos_viewToWorld(vec3(0.0), gbufferModelViewInverse) + cameraPosition;
     restir_InitialCandidate c = restir_initialCandidate_makeVoxelFallback(coords_dir_worldToView(dir), 64.0 * mass / (4.0 * PI));

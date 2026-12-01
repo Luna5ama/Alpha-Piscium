@@ -46,8 +46,10 @@ class ProgramScope internal constructor() {
             private val defines = mutableListOf<String>()
             private val constDefines = mutableListOf<String>()
 
-            fun indirect(bufferIndex: Int, offset: Int) {
-                this@ProgramScope.indirectConfigs.appendLine("indirect.$passName=$bufferIndex $offset")
+            fun indirect(bufferIndex: Int, offset: Int, forShader: String = shaderPath) {
+                if (forShader == shaderPath) {
+                    this@ProgramScope.indirectConfigs.appendLine("indirect.$passName=$bufferIndex $offset")
+                }
             }
 
             fun cond(condition: String) {
@@ -284,10 +286,13 @@ programs {
             cond("defined(SETTING_DOF) && !defined(SETTING_DOF_MANUAL_FOCUS)")
         }
         pass("/pass/composite/GIReSTIRInitalSampleHiZ.comp.glsl")
+        val handIncident = "/pass/composite/HandIncident.comp.glsl"
         pass(
             "/pass/composite/GIReSTIRInitalSampleVoxelFallback.comp.glsl",
-            "/pass/composite/HandIncident.comp.glsl"
-        )
+            handIncident
+        ) {
+            indirect(0, 16368, forShader = handIncident)
+        }
         pass("/pass/composite/GIReferenceAccumulate.comp.glsl") {
             cond("SETTING_GI_USE_REFERENCE > 0")
         }

@@ -1,4 +1,5 @@
 #define GLOBAL_DATA_MODIFIER buffer
+#define HAND_INCIDENT_PARTIALS
 #include "/util/Math.glsl"
 
 layout(local_size_x = 64) in;

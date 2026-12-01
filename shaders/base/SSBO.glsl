@@ -89,9 +89,13 @@ layout(std430, binding = 0) GLOBAL_DATA_MODIFIER GlobalData {
     uint voxel_tintSamples[6][8];
     int voxel_tintLastFrame;
     vec4 handIncidentSH[9];
+    vec2 handGuide[64]; // mean incident intensity and cumulative sampling probability
+    layout(offset = 16368) uvec4 handTraceDispatch; // indirect dispatch, last 16 bytes before setup scratch
+#ifdef HAND_INCIDENT_PARTIALS
+    // Hand tracing and reduction reuse the HDR setup scratch after setup has finished.
     vec4 handIncidentPartial[SETTING_HAND_SH_RAYS / 64][9];
     float handGuidePartial[SETTING_HAND_SH_RAYS / 64][64];
-    vec2 handGuide[64]; // mean incident intensity and cumulative sampling probability
+#endif
 };
 
 layout(std430, binding = 1) GLOBAL_DATA_MODIFIER IndirectComputeData {

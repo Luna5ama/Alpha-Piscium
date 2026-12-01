@@ -849,7 +849,7 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                 lang(Locale.SIMPLIFIED_CHINESE) {
                     name = "ReSTIR GI"
                 }
-                slider("SETTING_HAND_SH_RAYS", 1024, listOf(64, 256, 512, 1024)) {
+                slider("SETTING_HAND_SH_RAYS", 4096, powerOfTwoAndHalfRange(10..16)) {
                     lang {
                         name = "Hand lighting rays"
                         comment = "World directions sampled per frame for both first-person hands and held items."
