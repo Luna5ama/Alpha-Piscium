@@ -4,8 +4,7 @@ vec3 receiverGlint(vec4 glint, vec3 albedo) {
     return color * exp2(SETTING_EMISSIVE_STRENGTH + SETTING_EMISSIVE_ARMOR_GLINT_MULT) * (1.0 + 4.0 * albedo);
 }
 
-void doLighting(ivec2 texelPos, Material material, vec3 viewPos, vec3 N, vec4 shadow, inout vec3 mainOut, inout vec4 giOut1, inout vec4 giOut2) {
-    vec3 emissiveV = material.emissive;
+LightingResult receiverLight(ivec2 texelPos, Material material, vec3 viewPos, vec3 N, vec4 shadow) {
 
     AtmosphereParameters atmosphere = getAtmosphereParameters();
 
@@ -40,7 +39,20 @@ void doLighting(ivec2 texelPos, Material material, vec3 viewPos, vec3 N, vec4 sh
     vec3 moonIrradiance = MOON_ILLUMINANCE * tMoon;
     LightingResult moonLighting = directLighting(lighting_gData, material, moonIrradiance, moonShadow, V, uval_moonDirView, N);
 
-    LightingResult combinedLighting = lightingResult_add(sunLighting, moonLighting);
+    return lightingResult_add(sunLighting, moonLighting);
+}
+
+void doLighting(ivec2 texelPos, Material material, vec3 viewPos, vec3 N, vec4 shadow, inout vec3 mainOut, inout vec4 giOut1, inout vec4 giOut2) {
+    #ifdef WORLD_FILTER_LIGHT
+    vec4 filtered = texelFetch(usam_receiverFiltered, texelPos, 0);
+    shadow.rgb = receiverApplyCaustic(shadow.rgb, texelPos, filtered.a);
+    #endif
+    LightingResult combinedLighting = receiverLight(texelPos, material, viewPos, N, shadow);
+    #ifdef WORLD_FILTER_LIGHT
+    combinedLighting.sss = max(filtered.rgb, vec3(0.0));
+    #endif
+    material.albedo = max(material.albedo, 0.0001);
+    vec3 emissiveV = material.emissive;
 
     mainOut += 0.00001 * material.albedo;
     mainOut += emissiveV;
