@@ -1624,7 +1624,7 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                             comment = "使用近似的折射方向，更适合屏幕空间折射。"
                         }
                     }
-                    slider("SETTING_RECEIVER_FILTER", 0, 0..2) {
+                    slider("SETTING_RECEIVER_FILTER", 2, 0..2) {
                         lang {
                             name = "Caustics and SSS filter"
                             comment = "World opaque surfaces. 0: original, 1: local bilateral, 2: recursive pyramid."
