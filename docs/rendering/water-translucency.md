@@ -58,6 +58,16 @@ On the 720p RTX 3080 Ti shoreline, the local filter added 0.07–0.15 ms of whol
 <!-- vela:evidence {"run":"d374fb64-4846-44ec-9c65-1212198dca9b","path":"caustics-sss-pilot.zip"} -->
 <!-- vela:evidence {"run":"d374fb64-4846-44ec-9c65-1212198dca9b","path":"evidence.zip"} -->
 
+### Wider caustics filter for the 2.2 trial
+
+The Dump Forest feedback focused on fine photon noise over the water-covered floor. The local candidate at `2a0ba3ae` defaults to recursive mode 2. Its half-resolution reconstruction reads 5×5 quarter-resolution photon samples, with a wider Gaussian and a larger distance-scaled coarse weight. The leaf-scattering kernel retains its original 3×3 taps. The trial uses the original photon producer.
+
+The wider filter removed an additional 45% of the high-frequency standard deviation in the controlled noisy plane. A two-pixel test streak widened to four pixels at half maximum, with a 0.1% change in integrated excess over background. GPU views at the same Dump Forest camera include TAA off and on, alongside a separate flat-bed control. The brighter streaks remain visible and their peaks soften.
+
+<!-- vela:evidence {"run":"916f7344-d31f-4af6-a882-1c1e5d168b02","path":"report.md"} -->
+<!-- vela:evidence {"run":"916f7344-d31f-4af6-a882-1c1e5d168b02","path":"comparison.png"} -->
+<!-- vela:evidence {"run":"916f7344-d31f-4af6-a882-1c1e5d168b02","path":"caustics-pyramid-wider-2a0ba3ae0.zip"} -->
+
 ## Volumetrics and final composition
 
 Air and water finish before the translucent back composite. With spatial GI denoising enabled, they share dispatch
