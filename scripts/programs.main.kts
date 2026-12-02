@@ -259,6 +259,15 @@ programs {
         ){
             define("PASS", 2)
         }
+        pass("/pass/composite/ReceiverSignals.comp.glsl") {
+            cond("SETTING_RECEIVER_FILTER > 0")
+        }
+        for (stage in 1..4) {
+            pass("/pass/composite/ReceiverFilter.comp.glsl") {
+                define("RECEIVER_STAGE", stage)
+                cond(if (stage == 4) "SETTING_RECEIVER_FILTER > 0" else "SETTING_RECEIVER_FILTER == 2")
+            }
+        }
         pass(
             "/pass/composite/DirectLighting.glsl"
         )

@@ -1624,6 +1624,16 @@ options(File("shaders.properties"), File("../shaders"), "base/Options.glsl", "ba
                             comment = "使用近似的折射方向，更适合屏幕空间折射。"
                         }
                     }
+                    slider("SETTING_RECEIVER_FILTER", 0, 0..2) {
+                        lang {
+                            name = "Caustics and SSS filter"
+                            comment = "World opaque surfaces. 0: original, 1: local bilateral, 2: recursive pyramid."
+                        }
+                        lang(Locale.SIMPLIFIED_CHINESE) {
+                            name = "焦散与次表面散射滤波"
+                            comment = "世界不透明表面。0：原版，1：局部双边，2：递归金字塔。"
+                        }
+                    }
                     toggle("SETTING_WATER_CAUSTICS", true) {
                         lang {
                             name = "Water Caustics"

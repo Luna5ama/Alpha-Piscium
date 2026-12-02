@@ -116,6 +116,9 @@ vec4 compShadow(ivec2 texelPos, float viewZ, GBufferData gData, float bendShadow
     float rcpSamples = 1.0 / float(SAMPLE_COUNT);
     float jitterRcpSamples = jitterR * rcpSamples;
 
+    #ifdef WORLD_FILTER_SHADOW
+    vec3 waterSlope = vec3(0.0);
+    #endif
     float solidShadowSum = 0.0;
     f16vec4 translucentShadowSum = f16vec4(0.0);
 
@@ -159,7 +162,11 @@ vec4 compShadow(ivec2 texelPos, float viewZ, GBufferData gData, float bendShadow
                     float waterDepth = max(translucentDistanceMasked * shadowDepthRange, 0.0);
                     sampleColor *= f16vec3(exp(-waterDepth * WATER_EXTINCTION));
 
-                    #ifdef SETTING_WATER_CAUSTICS
+                    #if defined(SETTING_WATER_CAUSTICS) && defined(WORLD_FILTER_SHADOW)
+                    // The centred photon multiplier is common to all water samples.
+                    // Keep extinction and the per-PCSS-sample depth coefficient on this receiver.
+                    waterSlope += vec3(sampleColor) * pow2(linearStep(0.0, 4.0, waterDepth));
+                    #elif defined(SETTING_WATER_CAUSTICS)
                     vec2 causticsTexelPos = texelPosCenter + baseOffset * causticsSampleRadius;
                     float caustics = transient_caustics_final_sample(render_atlasSampleUV(causticsTexelPos * uval_renderImageSizeRcp)).r;
                     sampleColor *= float16_t(mix(1.0, caustics, pow2(linearStep(0.0, 4.0, waterDepth))));
@@ -195,5 +202,8 @@ vec4 compShadow(ivec2 texelPos, float viewZ, GBufferData gData, float bendShadow
 
     float shadowRangeBlend = smoothstep(shadowRangeStart, shadowRangeEnd, sqrt(sceneDistance2));
 
+    #ifdef WORLD_FILTER_SHADOW
+    receiverWaterSlope = waterSlope * (solidShadow * (1.0 - shadowRangeBlend) / max(float(translucentShadowSum.a), 1.0));
+    #endif
     return mix(vec4(finalShadow, surfaceDepth), vec4(bendShadow.rrr, 1.0), shadowRangeBlend);
 }

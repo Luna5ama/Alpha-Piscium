@@ -1,4 +1,5 @@
 #version 460 compatibility
 #define COMP 1
+#define RECEIVER_STAGE 4
 
-#include "/pass/composite/RadianceCacheReservoirUpdate.comp.glsl"
+#include "/pass/composite/ReceiverFilter.comp.glsl"

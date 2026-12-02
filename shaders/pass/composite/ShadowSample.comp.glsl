@@ -37,6 +37,11 @@ layout(r32f) uniform restrict image2D uimg_r32f;
 
 #include "/techniques/rtwsm/Backward.glsl"
 
+#if SETTING_RECEIVER_FILTER > 0
+#define WORLD_FILTER_SHADOW
+layout(rgba16f) uniform writeonly image2D uimg_receiverWater;
+vec3 receiverWaterSlope = vec3(0.0);
+#endif
 #include "/techniques/ReceiverShadow.glsl"
 
 void main() {
@@ -65,6 +70,9 @@ void main() {
             vec4 shadowValue = compShadow(texelPos, viewZ, gData, transient_bendShadow_fetch(texelPos).r);
             shadowValue = clamp(shadowValue, 0.0, FP16_MAX);
             transient_shadow_store(texelPos, shadowValue);
+            #ifdef WORLD_FILTER_SHADOW
+            imageStore(uimg_receiverWater, texelPos, vec4(receiverWaterSlope, 0.0));
+            #endif
         }
     }
 }

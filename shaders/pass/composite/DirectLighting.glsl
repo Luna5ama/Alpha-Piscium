@@ -25,6 +25,11 @@ layout(rgba32ui) uniform restrict writeonly uimage2D uimg_rgba32ui;
 
 #include "/techniques/atmospherics/SkyComposite.glsl"
 
+#if SETTING_RECEIVER_FILTER > 0
+#define WORLD_FILTER_LIGHT
+uniform sampler2D usam_receiverFiltered;
+#include "/techniques/ReceiverCaustic.glsl"
+#endif
 #include "/techniques/ReceiverLighting.glsl"
 
 void main() {
