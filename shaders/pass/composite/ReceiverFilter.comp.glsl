@@ -59,18 +59,18 @@ Sample readSample(ivec2 p, int level, bool reconstructed) {
     return s;
 }
 
-void accumulate(Sample center, Sample tap, float spatial, inout vec4 sum, inout vec2 norm) {
+void accumulate(Sample center, Sample tap, vec2 spatial, inout vec4 sum, inout vec2 norm) {
     float depthScale = max(0.04, abs(center.z) * 0.0015);
     float dz = (tap.z - center.z) / depthScale;
-    float w = spatial * exp2(-dz * dz) * smoothstep(0.75, 0.97, dot(center.normal, tap.normal));
+    vec2 w = spatial * exp2(-dz * dz) * smoothstep(0.75, 0.97, dot(center.normal, tap.normal));
     // Channel validity is independent, including an eligible but completely dark SSS sample.
     if (center.signal.x >= 0.0 && tap.signal.x >= 0.0 && center.material == tap.material) {
-        sum.rgb += w * tap.signal.rgb;
-        norm.x += w;
+        sum.rgb += w.x * tap.signal.rgb;
+        norm.x += w.x;
     }
     if (center.signal.a >= 0.0 && tap.signal.a >= 0.0) {
-        sum.a += w * tap.signal.a;
-        norm.y += w;
+        sum.a += w.y * tap.signal.a;
+        norm.y += w.y;
     }
 }
 vec4 resolveWeights(Sample center, vec4 sum, vec2 norm) {
@@ -108,7 +108,7 @@ void reduceLevel(ivec2 p, int child) {
     Sample center = samples[major];
     vec4 sum = vec4(0.0);
     vec2 norm = vec2(0.0);
-    for (int i = 0; i < 4; ++i) accumulate(center, samples[i], 1.0, sum, norm);
+    for (int i = 0; i < 4; ++i) accumulate(center, samples[i], vec2(1.0), sum, norm);
     ivec2 dst = tilePixel(p, child + 1, false);
     imageStore(uimg_receiverPyramid, dst, resolveWeights(center, sum, norm));
     imageStore(uimg_receiverGuide, dst, uvec4(uint(center.pixel.y * uval_renderImageSizeI.x + center.pixel.x)));
@@ -126,23 +126,43 @@ vec4 reconstruct(ivec2 p, int level) {
             ivec2 offset = ivec2(x, y);
             ivec2 q = clamp(p + offset, ivec2(0), levelSize(level) - 1);
             float spatial = float((2 - abs(x)) * (2 - abs(y)));
-            accumulate(center, readSample(q, level, false), spatial, fine, wf);
-            #if SETTING_RECEIVER_FILTER == 2
-            ivec2 c = clamp((p >> 1) + offset, ivec2(0), levelSize(level + 1) - 1);
-            vec2 delta = vec2((p >> 1) + offset) - ((vec2(p) + 0.5) * 0.5 - 0.5);
-            if (pyramidFits()) accumulate(center, readSample(c, level + 1, level == 0), exp2(-dot(delta, delta)), coarse, wc);
-            #endif
+            accumulate(center, readSample(q, level, false), vec2(spatial), fine, wf);
         }
     }
     vec4 filtered = resolveWeights(center, fine, wf);
     #if SETTING_RECEIVER_FILTER == 2
+    if (pyramidFits()) {
+        #if RECEIVER_STAGE == 3
+        // Widen the quarter-resolution photon support before reconstructing the full image.
+        const int coarseExtent = 2;
+        #else
+        const int coarseExtent = 1;
+        #endif
+        ivec2 coarseCenter = p >> 1;
+        vec2 coarsePhase = vec2(coarseCenter) - ((vec2(p) + 0.5) * 0.5 - 0.5);
+        for (int y = -coarseExtent; y <= coarseExtent; ++y) {
+            for (int x = -coarseExtent; x <= coarseExtent; ++x) {
+                bool withinSSSKernel = max(abs(x), abs(y)) <= 1;
+                if (!withinSSSKernel && center.signal.a < 0.0) continue;
+                ivec2 offset = ivec2(x, y);
+                ivec2 tap = clamp(coarseCenter + offset, ivec2(0), levelSize(level + 1) - 1);
+                vec2 delta = vec2(offset) + coarsePhase;
+                float distance2 = dot(delta, delta);
+                // Leaf scattering retains the original support and kernel.
+                float sssWeight = withinSSSKernel ? exp2(-distance2) : 0.0;
+                vec2 spatial = vec2(sssWeight, exp2(-0.45 * distance2));
+                accumulate(center, readSample(tap, level + 1, level == 0), spatial, coarse, wc);
+            }
+        }
+    }
     vec4 wide = resolveWeights(center, coarse, wc);
-    // Scale the photon footprint with distance. SSS stays on its own material domain.
-    float radius = clamp(32.0 / max(abs(center.z), 0.1), 0.0, 4.0);
-    vec2 blend = vec2(0.5, 0.5 * smoothstep(1.0, 4.0, radius)) * step(vec2(0.0001), wc);
+    float radius = 48.0 / max(abs(center.z), 0.1);
+    vec2 blend = vec2(0.5, 0.75 * smoothstep(1.0, 6.0, radius)) * step(vec2(0.0001), wc);
     filtered = mix(filtered, wide, blend.xxxy);
+    #else
+    float radius = 32.0 / max(abs(center.z), 0.1);
     #endif
-    filtered.a = mix(center.signal.a, filtered.a, clamp(32.0 / max(abs(center.z), 0.1), 0.0, 1.0));
+    filtered.a = mix(center.signal.a, filtered.a, saturate(radius));
     return filtered;
 }
 #endif
