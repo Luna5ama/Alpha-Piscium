@@ -47,6 +47,17 @@ When `SETTING_WATER_CAUSTICS` is enabled:
 
 All three programs are disabled together when the setting is off.
 
+### Receiver filtering pilot on 2.2
+
+The local candidate at `8dc11cc60` exposes the original PCSS caustic sampling, a 3×3 bilateral filter, and a two-level receiver pyramid in Water settings. The filter preserves the per-shadow-sample water-depth response at the receiver. Only the filtered coloured SSS term enters the direct composite. Both variants kept the stone beside backlit leaves free of SSS and retained the submerged-leaf contribution once across 21,466 jointly eligible pixels.
+
+On the 720p RTX 3080 Ti shoreline, the local filter added 0.07–0.15 ms of whole-frame GPU 3D engine time and the pyramid added 0.16–0.24 ms against `1463f4be5`, across the two run orders. The pyramid reduced short-term leaf brightness variation the most. It also widened flat-bed caustic peaks from 10.9 to 14.0 pixels in the matched scan profiles. The original sampling produced the smoothest shoreline when TAA was disabled. Mode 0 remains the starting point for the trial. Release inclusion and preferred radius await visual review.
+
+<!-- vela:evidence {"run":"d374fb64-4846-44ec-9c65-1212198dca9b","path":"report.md"} -->
+<!-- vela:evidence {"run":"d374fb64-4846-44ec-9c65-1212198dca9b","path":"real-detail.png"} -->
+<!-- vela:evidence {"run":"d374fb64-4846-44ec-9c65-1212198dca9b","path":"caustics-sss-pilot.zip"} -->
+<!-- vela:evidence {"run":"d374fb64-4846-44ec-9c65-1212198dca9b","path":"evidence.zip"} -->
+
 ## Volumetrics and final composition
 
 Air and water finish before the translucent back composite. With spatial GI denoising enabled, they share dispatch
