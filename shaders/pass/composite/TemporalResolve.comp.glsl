@@ -479,11 +479,16 @@ void main() {
         }
     }
 
-    // Preserve the pre-resolve radiance of the jittered ray for the display
-    // integral. A zero word means this neighborhood supplied no foliage.
-    uint observedRay = 0u;
-    if (layerEligible && finiteNeighborhood && foregroundSamples > 0) {
-        observedRay = temporal_packRadiance(texelFetch(usam_main, center, 0).rgb, true);
+    // A distant leaf against a bank can lose neighborhood support for just
+    // one jitter phase. A valid center ray from that phase still measures
+    // the background visible through the opening of a stationary pixel.
+    bool hasFoliage = layerEligible && finiteNeighborhood && foregroundSamples > 0;
+    bool stationaryBacking = stationary && (previousState.x & 3u) == 1u &&
+        !material.temporalReactive && !material.isHand && texelFetch(usam_overlays, center, 0).a == 0.0;
+    uint observedRay = TEMPORAL_NO_RAY;
+    if (hasFoliage || stationaryBacking) {
+        vec3 point = texelFetch(usam_main, center, 0).rgb;
+        if (!any(isnan(point)) && !any(isinf(point))) observedRay = temporal_packRadiance(point, hasFoliage);
     }
 
     // Integrate the binary terrain hit independently of radiance. A bright

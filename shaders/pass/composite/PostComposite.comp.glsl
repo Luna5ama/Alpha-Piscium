@@ -97,7 +97,7 @@ void main() {
         uint observedRay = transient_temporalObservation_fetch(texelPos).x;
         bool hasFoliage = (observedRay >> 31u) != 0u;
         bool appearance = SETTING_DEBUG_OUTPUT == 0 && (surface.x & 2u) == 0u
-            && ((surface.x & 1u) != 0u || hasFoliage);
+            && ((surface.x & 1u) != 0u || observedRay != TEMPORAL_NO_RAY);
         ivec2 renderPixel = render_fromOutputPixel(texelPos);
         uint material = texelFetch(usam_gbufferSolidData2, renderPixel, 0).r;
         appearance = appearance && (material & ((1u << 24u) | (1u << 27u))) == 0u &&
@@ -168,7 +168,7 @@ void main() {
                 vec3 history = temporal_transportAppearance(texelPos, temporal_depth(surface.x), outputColor.rgb, observedRay, bloom, radiance, edge.a, samples, moving);
                 // A fixed pixel can alternate between foliage and an ordinary
                 // backing. On a moving ray only the tracked cutout owns history.
-                appearance = (surface.x & 1u) != 0u || (!moving && all(lessThan(abs(uval_cameraDelta), vec3(1e-5))));
+                appearance = (surface.x & 1u) != 0u || ((hasFoliage || samples > 0u) && !moving && all(lessThan(abs(uval_cameraDelta), vec3(1e-5))));
                 if (appearance) outputColor.rgb = hasFoliage ? history : mix(history, outputColor.rgb, radianceWeight);
             }
         }

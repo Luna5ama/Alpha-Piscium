@@ -1,6 +1,9 @@
 #ifndef INCLUDE_techniques_temporal_CoveredRadiance_glsl
 #define INCLUDE_techniques_temporal_CoveredRadiance_glsl a
 
+// All three mini-floats reserve their largest exponent, so this word cannot encode a ray.
+const uint TEMPORAL_NO_RAY = 0x7fffffffu;
+
 // Positive mini-floats with 5 exponent bits and 5/6/5 mantissa bits.
 // The high bit selects this estimate for the exposed, moving leaf interior.
 uint temporal_packRadiance(vec3 color, bool visible) {
