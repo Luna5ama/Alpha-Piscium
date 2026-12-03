@@ -1,6 +1,10 @@
 #ifndef INCLUDE_techniques_temporal_Appearance_glsl
 #define INCLUDE_techniques_temporal_Appearance_glsl a
 
+#include "/techniques/temporal/CoveredRadiance.glsl"
+
+vec3 post_applyPurkinje(vec3 hdrColor);
+
 // The two material endpoints have already passed through the display transform.
 // Reproject their visible mixture before overlays and output dithering. The
 // scene-linear color/coverage history used by lighting and exposure stays independent.
@@ -42,7 +46,7 @@ float temporal_visibleSkyCoverage(ivec2 pixel, uvec2 surface, float coverage) {
     return mix(coverage, clamp(coverage, current - 0.35, current + 0.35), support);
 }
 
-vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, out bool moving) {
+vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint observedRay, vec3 bloom, out bool moving) {
     moving = false;
     if (frameCounter <= 1 || global_taaResetFactor.z <= 0.0) return current;
     vec2 uv = (vec2(pixel) + 0.5) * uval_mainImageSizeRcp;
@@ -69,6 +73,21 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, out bo
             uint previousSurface = temporal_previousState(nearest).x;
             if ((previousSurface & 3u) != 1u ||
                 abs(temporal_depth(previousSurface) - depth) > max(0.04, -depth * 0.04)) return current;
+        }
+        if ((observedRay >> 31u) != 0u && all(lessThan(abs(uval_cameraDelta), vec3(1e-5)))) {
+            // Average the display-light contribution of the individual ray.
+            // This integral survives a phase changing the local partition from
+            // sky/geometry to leaf/terrain. A phase without a ray in this
+            // pixel carries its last estimate without adding a spatial sample.
+            vec2 sampleGrid = uv * uval_renderImageSize + uval_taaJitter;
+            vec2 offset = (floor(sampleGrid) + 0.5 - sampleGrid) * uval_mainImageSize / uval_renderImageSize;
+            if (any(lessThan(offset, vec2(-0.5))) || any(greaterThanEqual(offset, vec2(0.5)))) return prior.rgb;
+            vec3 sampleScene = temporal_unpackRadiance(observedRay) * exp2(global_aeData.cameraEV) + bloom;
+            vec4 sampleColor = vec4(post_applyPurkinje(sampleScene), 1.0);
+            _displaytransform_DRT_apply(sampleColor);
+            float gain = 1.0 / min(64.0, max(4.0, float(frameCounter) * uval_renderImageSize.x
+                * uval_renderImageSize.y * uval_mainImageSizeRcp.x * uval_mainImageSizeRcp.y));
+            return displayMixOutputs(prior.rgb, sampleColor.rgb, gain);
         }
         vec3 error = abs(current - prior.rgb);
         float agreement = clamp((90.0 / 255.0 - max(error.r, max(error.g, error.b))) / (55.0 / 255.0), 0.0, 1.0);

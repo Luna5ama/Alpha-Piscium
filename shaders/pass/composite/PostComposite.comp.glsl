@@ -91,9 +91,13 @@ void main() {
 
         #ifdef SETTING_TAA
         vec4 edge = temporal_currentEdge(texelPos);
-        vec3 sceneContrast = temporal_unpackContrast(transient_temporalContrast_fetch(texelPos).x);
         uvec2 surface = temporal_currentState(texelPos);
-        bool appearance = SETTING_DEBUG_OUTPUT == 0 && (surface.x & 3u) == 1u;
+        vec3 sceneContrast = edge.rgb * ((surface.x & TEMPORAL_CUTOUT_LAYER) != 0u
+            ? 1.0 : float(bitfieldExtract(surface.y, 12, 5)) / 31.0);
+        uint observedRay = transient_temporalObservation_fetch(texelPos).x;
+        bool hasFoliage = (observedRay >> 31u) != 0u;
+        bool appearance = SETTING_DEBUG_OUTPUT == 0 && (surface.x & 2u) == 0u
+            && ((surface.x & 1u) != 0u || hasFoliage);
         ivec2 renderPixel = render_fromOutputPixel(texelPos);
         uint material = texelFetch(usam_gbufferSolidData2, renderPixel, 0).r;
         appearance = appearance && (material & ((1u << 24u) | (1u << 27u))) == 0u &&
@@ -119,6 +123,7 @@ void main() {
         const float radianceWeight = 0.0;
         #endif
 
+        vec3 bloom = vec3(0.0);
         #ifdef SETTING_BLOOM
         // The eight levels are averaged. Keep the former default 8/128 blend.
         float bloomIntensity = SETTING_BLOOM_INTENSITY - 4.0;
@@ -131,7 +136,8 @@ void main() {
         vec2 shapeTexel = clamp((vec2(texelPos) + 0.5) * 0.5, vec2(0.5), shapeSize - 0.5);
         glow += transient_bloomShape_sample(shapeTexel * uval_mainImageSizeRcp).rgb;
         #endif
-        outputColor.rgb += glow * exp2(bloomIntensity);
+        bloom = glow * exp2(bloomIntensity);
+        outputColor.rgb += bloom;
         #endif
 
         #if SETTING_DEBUG_OUTPUT == 3
@@ -158,8 +164,11 @@ void main() {
             if (radianceWeight == 1.0) {
                 moving = true;
             } else {
-                vec3 history = temporal_transportAppearance(texelPos, temporal_depth(surface.x), outputColor.rgb, moving);
-                outputColor.rgb = mix(history, outputColor.rgb, radianceWeight);
+                vec3 history = temporal_transportAppearance(texelPos, temporal_depth(surface.x), outputColor.rgb, observedRay, bloom, moving);
+                // A fixed pixel can alternate between foliage and an ordinary
+                // backing. On a moving ray only the tracked cutout owns history.
+                appearance = (surface.x & 1u) != 0u || (!moving && all(lessThan(abs(uval_cameraDelta), vec3(1e-5))));
+                if (appearance) outputColor.rgb = mix(history, outputColor.rgb, radianceWeight);
             }
         }
         outputColor.a = appearance ? (moving ? -1.0 : 1.0) * (64.0 + global_aeData.cameraEV) : 0.0;
