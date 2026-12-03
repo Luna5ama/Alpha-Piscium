@@ -160,18 +160,19 @@ void main() {
         }
         #if defined(SETTING_TAA) && SETTING_DEBUG_OUTPUT == 0
         bool moving = false;
+        uint samples = 0u;
         if (appearance) {
             if (radianceWeight == 1.0) {
                 moving = true;
             } else {
-                vec3 history = temporal_transportAppearance(texelPos, temporal_depth(surface.x), outputColor.rgb, observedRay, bloom, moving);
+                vec3 history = temporal_transportAppearance(texelPos, temporal_depth(surface.x), outputColor.rgb, observedRay, bloom, samples, moving);
                 // A fixed pixel can alternate between foliage and an ordinary
                 // backing. On a moving ray only the tracked cutout owns history.
                 appearance = (surface.x & 1u) != 0u || (!moving && all(lessThan(abs(uval_cameraDelta), vec3(1e-5))));
                 if (appearance) outputColor.rgb = mix(history, outputColor.rgb, radianceWeight);
             }
         }
-        outputColor.a = appearance ? (moving ? -1.0 : 1.0) * (64.0 + global_aeData.cameraEV) : 0.0;
+        outputColor.a = appearance ? temporal_appearanceTag(global_aeData.cameraEV, samples, moving) : 0.0;
         #endif
         imageStore(uimg_main, texelPos, outputColor);
     }

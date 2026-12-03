@@ -46,7 +46,26 @@ float temporal_visibleSkyCoverage(ivec2 pixel, uvec2 surface, float coverage) {
     return mix(coverage, clamp(coverage, current - 0.35, current + 0.35), support);
 }
 
-vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint observedRay, vec3 bloom, out bool moving) {
+// The half-float alpha is a normal, finite carrier for a quarter-stop EV
+// and a six-bit count of rays actually integrated at this pixel. The sign
+// marks a moving sample. Zero is reserved for invalid history.
+float temporal_appearanceTag(float ev, uint samples, bool moving) {
+    uint exposure = uint(clamp(round(ev * 4.0), -224.0, 223.0) + 224.0);
+    uint payload = 1024u + 64u * exposure + min(samples, 63u);
+    float value = unpackHalf2x16(payload).x;
+    return moving ? -value : value;
+}
+
+uint temporal_appearancePayload(float tag) {
+    return (packHalf2x16(vec2(abs(tag), 0.0)) & 65535u) - 1024u;
+}
+
+float temporal_appearanceEV(uint payload) {
+    return (float(payload >> 6u) - 224.0) * 0.25;
+}
+
+vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint observedRay, vec3 bloom, out uint samples, out bool moving) {
+    samples = 0u;
     moving = false;
     if (frameCounter <= 1 || global_taaResetFactor.z <= 0.0) return current;
     vec2 uv = (vec2(pixel) + 0.5) * uval_mainImageSizeRcp;
@@ -64,7 +83,8 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
 
     ivec2 nearest = ivec2(floor(q + 0.5));
     vec4 prior = history_temporalAppearance_fetch(nearest);
-    if (prior.a == 0.0 || abs(abs(prior.a) - (64.0 + global_aeData.cameraEV)) > 0.20) return current;
+    uint priorTag = temporal_appearancePayload(prior.a);
+    if (prior.a == 0.0 || abs(temporal_appearanceEV(priorTag) - global_aeData.cameraEV) > 0.25) return current;
     if (!moving) {
         if (prior.a < 0.0) {
             // On the first stationary frame the previous frame already
@@ -81,13 +101,17 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
             // pixel carries its last estimate without adding a spatial sample.
             vec2 sampleGrid = uv * uval_renderImageSize + uval_taaJitter;
             vec2 offset = (floor(sampleGrid) + 0.5 - sampleGrid) * uval_mainImageSize / uval_renderImageSize;
-            if (any(lessThan(offset, vec2(-0.5))) || any(greaterThanEqual(offset, vec2(0.5)))) return prior.rgb;
+            samples = prior.a < 0.0 ? 0u : priorTag & 63u;
+            vec3 initial = prior.a < 0.0 ? current : prior.rgb;
+            if (any(lessThan(offset, vec2(-0.5))) || any(greaterThanEqual(offset, vec2(0.5)))) return initial;
             vec3 sampleScene = temporal_unpackRadiance(observedRay) * exp2(global_aeData.cameraEV) + bloom;
             vec4 sampleColor = vec4(post_applyPurkinje(sampleScene), 1.0);
             _displaytransform_DRT_apply(sampleColor);
-            float gain = 1.0 / min(64.0, max(4.0, float(frameCounter) * uval_renderImageSize.x
-                * uval_renderImageSize.y * uval_mainImageSizeRcp.x * uval_mainImageSizeRcp.y));
-            return displayMixOutputs(prior.rgb, sampleColor.rgb, gain);
+            // Three samples of bootstrap weight keep a newly exposed ray
+            // responsive without trusting one jitter phase as the whole pixel.
+            float gain = 1.0 / min(float(samples) + 4.0, 64.0);
+            samples = min(samples + 1u, 63u);
+            return displayMixOutputs(initial, sampleColor.rgb, gain);
         }
         vec3 error = abs(current - prior.rgb);
         float agreement = clamp((90.0 / 255.0 - max(error.r, max(error.g, error.b))) / (55.0 / 255.0), 0.0, 1.0);
@@ -107,7 +131,7 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
     float mass = 0.0;
     for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) {
         vec4 tap = history_temporalAppearance_fetch(base + ivec2(x-1,y-1));
-        if (tap.a == 0.0 || abs(abs(tap.a) - abs(prior.a)) > 0.20) continue;
+        if (tap.a == 0.0 || (temporal_appearancePayload(tap.a) >> 6u) != (priorTag >> 6u)) continue;
         float w = wx[x] * wy[y];
         sum += w * tap.rgb;
         mass += w;
