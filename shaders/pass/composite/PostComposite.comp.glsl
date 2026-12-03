@@ -165,7 +165,7 @@ void main() {
             if (!hasFoliage && radianceWeight == 1.0) {
                 moving = true;
             } else {
-                vec3 history = temporal_transportAppearance(texelPos, temporal_depth(surface.x), outputColor.rgb, observedRay, bloom, samples, moving);
+                vec3 history = temporal_transportAppearance(texelPos, temporal_depth(surface.x), outputColor.rgb, observedRay, bloom, radiance, edge.a, samples, moving);
                 // A fixed pixel can alternate between foliage and an ordinary
                 // backing. On a moving ray only the tracked cutout owns history.
                 appearance = (surface.x & 1u) != 0u || (!moving && all(lessThan(abs(uval_cameraDelta), vec3(1e-5))));
