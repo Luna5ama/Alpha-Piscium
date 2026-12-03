@@ -64,7 +64,7 @@ float temporal_appearanceEV(uint payload) {
     return (float(payload >> 6u) - 224.0) * 0.25;
 }
 
-vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint observedRay, vec3 bloom, out uint samples, out bool moving) {
+vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint observedRay, vec3 bloom, uint radiance, float coverage, out uint samples, out bool moving) {
     samples = 0u;
     moving = false;
     if (frameCounter <= 1 || global_taaResetFactor.z <= 0.0) return current;
@@ -158,6 +158,11 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
     if ((observedRay >> 31u) != 0u) {
         vec2 footprint = max(vec2(1.0) - abs(offset), vec2(0.0));
         float weight = footprint.x * footprint.y;
+        // The phase-weighted radiance pass certifies at least eight cutout
+        // taps on a moving footprint. Only these interiors get extended
+        // transport; holes keep their independent coverage reconstruction.
+        float interior = (radiance >> 31u) != 0u
+            ? (coverage > 0.0 ? smoothstep(0.9, 1.0, coverage) : 1.0) : 0.0;
         if (weight > 0.0 && rayMass > 0.90) {
             vec3 scene = temporal_unpackRadiance(observedRay) * exp2(global_aeData.cameraEV) + bloom;
             vec4 observation = vec4(post_applyPurkinje(scene), 1.0);
@@ -166,9 +171,18 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
             // entire point to the center would smear a translating leaf edge.
             vec3 residual = observation.rgb - atRay / rayMass;
             float gain = 0.20 * min(2.0, uval_mainImageSize.x / uval_renderImageSize.x);
+            // A ray predicts a bilinear combination of output pixels. A
+            // centered ray has unit squared weight; between four centers
+            // each prediction uses a quarter of their sum. Normalize part
+            // of that loss where all four samples describe the leaf.
+            vec2 phase = fract(offset);
+            vec2 squareMass = phase * phase + (1.0 - phase) * (1.0 - phase);
+            gain /= mix(1.0, squareMass.x * squareMass.y, 0.35 * interior);
             filtered = clamp(filtered + gain * weight * residual, min(lo, observation.rgb), max(hi, observation.rgb));
         }
-        return mix(current, filtered, 0.82 * support * clamp(1.0 - change / 0.55, 0.0, 1.0));
+        float retention = 0.82 * clamp(1.0 - change / 0.55, 0.0, 1.0);
+        float matchedRetention = 0.985 * clamp((0.56 - change) / 0.31, 0.0, 1.0);
+        return mix(current, filtered, support * mix(retention, matchedRetention, 0.70 * interior));
     }
     float agreement = clamp((118.0 / 255.0 - change) / (72.0 / 255.0), 0.0, 1.0);
     vec4 skyClip = global_prevCamProj * vec4(oldRay, 0.0);
