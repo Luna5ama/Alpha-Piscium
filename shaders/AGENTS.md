@@ -8,7 +8,7 @@ Put new stage entries in [pass/](pass/) and reusable rendering code in its [tech
 
 ## Preserve the rendering contract
 
-- For a resource change, trace its format, binding, coordinates, packing and lifetime through allocation, clear, writes and every read. For history, include jitter, current and previous transforms, reprojection and reset. Edit the owning [tile layout](shadesmith.json) or [Iris declarations](../scripts/shaders.properties) and regenerate through the [scripts guide](../scripts/AGENTS.md).
+- For a resource change, trace its format, binding, coordinates, packing and lifetime through allocation, clear, writes and every read. For history, include jitter, current and previous transforms, reprojection and reset. Edit the owning [tile layout](shadesmith.json), [SSBO layout](ssbo.json) or [Iris declarations](../scripts/shaders.properties) and regenerate through the [scripts guide](../scripts/AGENTS.md).
 - For sampling changes, keep the proposal, PDF, weighting and visibility test consistent. Preserve the distinction between a miss and an exhausted trace where they contribute differently. Use direct computation, explicit selection or shared memory for runtime indexing of local or constant arrays.
 - Give Iris `workGroups` and `workGroupsRender` literal components or macros that expand to literals. Select variants with the preprocessor. Entries grouped in one `pass(...)` may execute concurrently. Put a consumer that depends on another entry's writes in a later slot.
 

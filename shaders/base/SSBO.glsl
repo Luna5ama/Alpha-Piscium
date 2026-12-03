@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #ifndef GLOBAL_DATA_MODIFIER
 #define GLOBAL_DATA_MODIFIER restrict readonly buffer
 
@@ -25,7 +27,7 @@ struct CameraData {
     vec4 frustumPlanes[6];
 };
 
-layout(std430, binding = 0) GLOBAL_DATA_MODIFIER GlobalData {
+layout(std430, binding = SSBO_BINDING_GLOBAL_DATA) GLOBAL_DATA_MODIFIER GlobalData {
     uvec4 global_dispatchSize1;
     uvec4 global_dispatchSize2;
     uvec4 global_dispatchSize3;
@@ -96,6 +98,6 @@ layout(std430, binding = 0) GLOBAL_DATA_MODIFIER GlobalData {
     int voxel_tintLastFrame;
 };
 
-layout(std430, binding = 1) GLOBAL_DATA_MODIFIER IndirectComputeData {
+layout(std430, binding = SSBO_BINDING_INDIRECT_COMPUTE_DATA) GLOBAL_DATA_MODIFIER IndirectComputeData {
     uint indirectComputeData[];
 };

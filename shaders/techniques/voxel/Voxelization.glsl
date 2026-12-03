@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #ifndef INCLUDE_techniques_Voxelization_glsl
 #define INCLUDE_techniques_Voxelization_glsl a
 #include "/util/Morton.glsl"
@@ -35,7 +37,7 @@ const uint VOXEL_UNALLOCATED = 0xFFFFFFFFu;
 //   [VOXEL_GRID_BRICKS+1 .. 2*VOXEL_GRID_BRICKS] : allocation IDs (<POOL=valid, 0xFFFFFFFF=unallocated)
 //   [2*VOXEL_GRID_BRICKS+1 .. 2*VOXEL_GRID_BRICKS+NUM_DIST_BUCKETS] : per-bucket counts (allocator inter-pass)
 // ---------------------------------------------------------------------------
-layout(std430, binding = 3) VOXEL_BRICK_DATA_MODIFIER VoxelBrickData {
+layout(std430, binding = SSBO_BINDING_VOXEL_BRICKS) VOXEL_BRICK_DATA_MODIFIER VoxelBrickData {
     layout(offset = 3670016) uint voxel_brickAllocCounter;
     uint voxel_brickOccupancy[VOXEL_GRID_BRICKS];
     uint voxel_brickAllocID[VOXEL_GRID_BRICKS];
@@ -54,11 +56,11 @@ layout(std430, binding = 3) VOXEL_BRICK_DATA_MODIFIER VoxelBrickData {
 //   Base index (allocID * 4096 + subRegion * 64) is always divisible by 4.
 // ---------------------------------------------------------------------------
 #ifdef VOXEL_MATERIAL_VEC4
-layout(std430, binding = 4) VOXEL_MATERIAL_DATA_MODIFIER VoxelMaterialData {
+layout(std430, binding = SSBO_BINDING_VOXEL_MATERIALS) VOXEL_MATERIAL_DATA_MODIFIER VoxelMaterialData {
     uvec4 voxel_materials_v4[];   // material ID << 1 | full-cube flag
 };
 #else
-layout(std430, binding = 4) VOXEL_MATERIAL_DATA_MODIFIER VoxelMaterialData {
+layout(std430, binding = SSBO_BINDING_VOXEL_MATERIALS) VOXEL_MATERIAL_DATA_MODIFIER VoxelMaterialData {
     uint voxel_materials[];   // material ID << 1 | full-cube flag
 };
 #endif
@@ -111,7 +113,7 @@ uint voxel_decodeMaterialID(uint materialData) {
 //   VOXEL_TREE_TOTAL uvec2 entries laid out level-by-level (top-down).
 //   Grid=16: ~2 MB,  Grid=32: ~16 MB,  Grid=64: ~130 MB.
 // ---------------------------------------------------------------------------
-//layout(std430, binding = 8) VOXEL_TREE_DATA_MODIFIER VoxelTreeData {
+//layout(std430, binding = SSBO_BINDING_VOXEL_TREE) VOXEL_TREE_DATA_MODIFIER VoxelTreeData {
 //    uvec2 voxel_tree[];       // VOXEL_TREE_TOTAL uvec2 entries
 //};
 

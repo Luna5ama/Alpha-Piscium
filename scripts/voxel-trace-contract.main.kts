@@ -251,10 +251,12 @@ expect(setupModels, "voxel_modelBounds[index] = uvec4(packedBounds, model, 0u);"
 expect(alphaTest, "return voxel_modelBounds[material * 8u + octant].z;", "directional model header")
 expect(alphaTest, "uvec2 boxes = voxel_modelBounds[material * 8u + octant].xy;", "directional model bounds")
 expect(voxelization, "layout(offset = 3670016) uint voxel_brickAllocCounter;", "brick table follows all directional model records")
+val brickBinding = Regex("""(?m)^#define SSBO_BINDING_VOXEL_BRICKS (\d+)$""")
+    .find(read("shaders/base/SsboBindings.glsl"))?.groupValues?.get(1)
+checkNotNull(brickBinding) { "Missing generated voxel-brick SSBO binding" }
 for (size in listOf(16, 32, 64)) {
     val bytes = 3670016 + 4 * (1 + 1024 + 3 * size * size * size)
-    expect(properties, "bufferObject.3=$bytes", "maintained model storage for grid $size")
-    expect(finalProperties, "bufferObject.3=$bytes", "generated model storage for grid $size")
+    expect(finalProperties, "bufferObject.$brickBinding=$bytes", "generated model storage for grid $size")
 }
 expect(trace, "uint childBit = 1u << (mortonPrefix & 31u);", "visibility child occupancy bit")
 expect(trace, "bool isHit = (maskPart & childBit) != 0u;", "visibility child occupancy test")

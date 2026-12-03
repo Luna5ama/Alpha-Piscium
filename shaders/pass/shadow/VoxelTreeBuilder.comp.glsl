@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 // 64-Tree Builder – runs after the shadow pass (prepare2).
 //
 // Builds the bottom 2 levels of the dense 64-tree for each allocated brick:
@@ -34,7 +36,7 @@
 #include "/techniques/voxel/Voxelization.glsl"
 #include "/techniques/gi/RadianceCache.glsl"
 
-layout(std430, binding = 8) VOXEL_TREE_DATA_MODIFIER VoxelTreeData {
+layout(std430, binding = SSBO_BINDING_VOXEL_TREE) VOXEL_TREE_DATA_MODIFIER VoxelTreeData {
     uvec2 voxel_tree[];       // VOXEL_TREE_TOTAL uvec2 entries
 };
 
