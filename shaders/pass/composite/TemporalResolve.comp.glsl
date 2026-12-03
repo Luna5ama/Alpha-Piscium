@@ -10,6 +10,7 @@ layout(rgba16f) uniform writeonly image2D uimg_main;
 
 #ifdef SETTING_TAA
 #include "/techniques/temporal/Coverage.glsl"
+#include "/techniques/temporal/CoveredRadiance.glsl"
 #include "/techniques/temporal/History.glsl"
 #include "/techniques/temporal/SignalMoment.glsl"
 #include "/util/Dither.glsl"
@@ -243,7 +244,7 @@ vec3 temporal_predictPoint(vec2 previousUV, ivec2 pixel, uvec2 state) {
     return mean * (1.0 + dot(slope, position));
 }
 
-void temporal_storeHistory(ivec2 pixel, vec4 color, vec4 edge, uint depth, vec2 moment, float confidence, float response, vec2 normal) {
+void temporal_storeHistory(ivec2 pixel, vec4 color, vec4 edge, uint depth, vec2 moment, float confidence, float response, vec2 normal, uint observedRay) {
     uint packedState = temporal_packState(moment, confidence, response, normal);
     uvec4 state = uvec4(depth, packedState, 0u, 0u);
     if (temporal_evenFrame()) {
@@ -255,7 +256,7 @@ void temporal_storeHistory(ivec2 pixel, vec4 color, vec4 edge, uint depth, vec2 
         history_temporalEdgeOdd_store(pixel, edge);
         history_temporalStateOdd_store(pixel, state);
     }
-    transient_temporalContrast_store(pixel, uvec4(temporal_packContrast(edge.rgb * ((depth & TEMPORAL_CUTOUT_LAYER) != 0u ? 1.0 : confidence))));
+    transient_temporalObservation_store(pixel, uvec4(observedRay));
 }
 
 TemporalFootprint temporal_missedStrip(ivec2 center, vec2 query, vec2 renderToOutput,
@@ -476,6 +477,13 @@ void main() {
             minColor = min(minColor, color);
             maxColor = max(maxColor, color);
         }
+    }
+
+    // Preserve the pre-resolve radiance of the jittered ray for the display
+    // integral. A zero word means this neighborhood supplied no foliage.
+    uint observedRay = 0u;
+    if (layerEligible && finiteNeighborhood && foregroundSamples > 0) {
+        observedRay = temporal_packRadiance(texelFetch(usam_main, center, 0).rgb, true);
     }
 
     // Integrate the binary terrain hit independently of radiance. A bright
@@ -733,7 +741,7 @@ void main() {
                 uint flags = (temporal_packDepth(fgDepth, true, false, false, min(mag, 0.125)) & ~7168u) | TEMPORAL_CUTOUT_LAYER;
                 if (missed) flags |= (bitfieldExtract(seed, 10, 3) + 1u) << 10u;
                 temporal_storeHistory(outputPixel, vec4(rgb, age), vec4(contrast, coverage), flags,
-                    cm * temporal_signal(contrast) / max(temporal_signal(rgb), 1e-6), skyLayer ? 1.0 / 31.0 : 0.0, 2.0 * diagonal, n);
+                    cm * temporal_signal(contrast) / max(temporal_signal(rgb), 1e-6), skyLayer ? 1.0 / 31.0 : 0.0, 2.0 * diagonal, n, observedRay);
                 return;
             }
         }
@@ -1058,7 +1066,7 @@ void main() {
     signalMoment = clamp(signalMoment, -signalBound, signalBound);
     vec2 relativeMoment = meanSignal > 1e-6 ? signalMoment / meanSignal : vec2(0.0);
     uint historyDepth = temporal_packDepth(depth, cutoutPresent, material.temporalReactive, skyOnlyHistory, dot(moment, normal));
-    temporal_storeHistory(outputPixel, vec4(outputColor, frames), edge, historyDepth, relativeMoment, confidence, response, normal);
+    temporal_storeHistory(outputPixel, vec4(outputColor, frames), edge, historyDepth, relativeMoment, confidence, response, normal, observedRay);
 }
 
 #else
