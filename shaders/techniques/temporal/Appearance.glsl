@@ -165,7 +165,8 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
             // Inject only the innovation at the sampled location. Adding the
             // entire point to the center would smear a translating leaf edge.
             vec3 residual = observation.rgb - atRay / rayMass;
-            filtered = clamp(filtered + 0.40 * weight * residual, min(lo, observation.rgb), max(hi, observation.rgb));
+            float gain = 0.20 * min(2.0, uval_mainImageSize.x / uval_renderImageSize.x);
+            filtered = clamp(filtered + gain * weight * residual, min(lo, observation.rgb), max(hi, observation.rgb));
         }
         return mix(current, filtered, 0.82 * support * clamp(1.0 - change / 0.55, 0.0, 1.0));
     }
