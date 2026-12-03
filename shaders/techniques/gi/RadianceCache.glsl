@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #ifndef INCLUDE_techniques_gi_RadianceCache_glsl
 #define INCLUDE_techniques_gi_RadianceCache_glsl a
 
@@ -51,7 +53,7 @@ const float RC_MAX_ROUGHNESS = 0.25;
 //          bits 8-13: screen-touched faces,
 //          bits 16-21: pending visible faces, bits 22-27: next-frame hit faces,
 //          bit 31: valid flag)
-layout(std430, binding = 5) RC_DATA_MODIFIER RadianceCacheEntryData {
+layout(std430, binding = SSBO_BINDING_RADIANCE_CACHE_ENTRIES) RC_DATA_MODIFIER RadianceCacheEntryData {
     uvec4 rc_indirection[2u * RC_ENTRY_COUNT];
     uint rc_activeEntryCounts[2];
     uint rc_activeClearCount;
@@ -59,7 +61,7 @@ layout(std430, binding = 5) RC_DATA_MODIFIER RadianceCacheEntryData {
     uint rc_activeEntryIndices[2u * RC_ENTRY_COUNT];
 };
 
-layout(std430, binding = 6) RC_DATA_MODIFIER RadianceCacheReservoirData {
+layout(std430, binding = SSBO_BINDING_RADIANCE_CACHE_RESERVOIRS) RC_DATA_MODIFIER RadianceCacheReservoirData {
     uvec4 rc_reservoirs[];
 };
 

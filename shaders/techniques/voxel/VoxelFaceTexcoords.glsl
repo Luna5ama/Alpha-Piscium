@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #ifndef INCLUDE_techniques_voxel_VoxelFaceTexcoords_glsl
 #define INCLUDE_techniques_voxel_VoxelFaceTexcoords_glsl a
 
@@ -5,7 +7,7 @@
 // Per-material per-face atlas texcoord storage
 //
 // Layout: 16384 materials × 6 faces, each entry is vec4(minU, minV, maxU, maxV).
-// Written by ShadowPass vertex shader during voxelization (binding = 3).
+// Written by ShadowPass vertex shader during voxelization (shared voxel brick storage).
 // Read by any pass that needs to sample the block colour atlas by material+face.
 //
 // Face index convention (matches voxel_faceIndexFromNormal):
@@ -21,7 +23,7 @@ const uint VOXEL_SHADOW_FLAGS_OCTANT = 6u;
 #define VOXEL_FACE_TEXCOORD_MODIFIER restrict readonly buffer
 #endif
 
-layout(std430, binding = 3) VOXEL_FACE_TEXCOORD_MODIFIER VoxelFaceTexcoordData {
+layout(std430, binding = SSBO_BINDING_VOXEL_BRICKS) VOXEL_FACE_TEXCOORD_MODIFIER VoxelFaceTexcoordData {
     // Each face has packed UV bounds, a sprite selection key and the float bits of its alpha threshold.
     uvec2 voxel_faceTexcoords[VOXEL_FACE_TEXCOORD_COUNT];
     uint voxel_faceKeys[VOXEL_FACE_TEXCOORD_COUNT];

@@ -56,6 +56,21 @@ cross-frame resources under `fixed`. Use a supported format and specify `width` 
 Use the generated Textile bindings in GLSL and review overlap, formats, read/write stages, and history reset behavior.
 During ordinary edits, run Shadesmith for tile-layout changes. It also runs for initial bootstrap and ZIP packaging.
 
+## SSBO allocation for 2.0
+
+[ssbo.json](../../shaders/ssbo.json) lists physical storage in binding order. Use one resource name for
+blocks that share storage. The working buffer holds temporary GI and cloud data and the optional
+screen-step debug tail. Voxel brick metadata follows the face and model records. Path guiding appends
+statistics to the radiance-cache entry buffer.
+
+Run `kotlin options.main.kts` from `scripts/` after changing the declaration. Shadesmith emits
+`base/SsboBindings.glsl` and the Iris allocation fragment. The program generator reads the same header
+when resolving named indirect dispatch. Keep the regenerated header and final `shaders.properties` in Git.
+
+The bundled tool was built from Shadesmith `6bda459155b83693901caf5aace01b7659272d5a`
+with `gradlew.bat test optimizeFatJar`. Its SHA-256 is
+`01ab8628006491cdbb26d1027a9d80624ec7cb087552a12dc8e39c1cf0c85029`.
+
 ## Local Java and Shadesmith configuration
 
 Keep `scripts/config.properties` machine-local. It can set the JDK root and preprocessed shader-pack output directory.

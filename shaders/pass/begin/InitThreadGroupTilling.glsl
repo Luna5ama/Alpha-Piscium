@@ -1,6 +1,8 @@
+#include "/base/SsboBindings.glsl"
+
 #include "/util/Morton.glsl"
 
-layout(std430, binding = 7) writeonly buffer ThreadGroupTilingData {
+layout(std430, binding = SSBO_BINDING_THREAD_GROUP_TILING) writeonly buffer ThreadGroupTilingData {
     uvec2 ssbo_threadGroupTiling[];
 };
 

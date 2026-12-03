@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #ifndef INCLUDE_techniques_gi_RadianceCacheUpdate_glsl
 #define INCLUDE_techniques_gi_RadianceCacheUpdate_glsl a
 
@@ -14,7 +16,7 @@
 #include "/util/MaterialIDConst.glsl"
 #include "/util/Rand.glsl"
 
-layout(std430, binding = 2) RC_DATA_MODIFIER RadianceCacheUpdateEntryIndexData {
+layout(std430, binding = SSBO_BINDING_WORKING_BUFFER) RC_DATA_MODIFIER RadianceCacheUpdateEntryIndexData {
     uint rc_updateEntryIndices[];
 };
 

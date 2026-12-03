@@ -1,0 +1,83 @@
+{
+  "bindingCount": 9,
+  "resources": [
+    {
+      "name": "GLOBAL_DATA",
+      "sizes": [
+        {"bytes": 16384}
+      ]
+    },
+    {
+      "name": "INDIRECT_COMPUTE_DATA",
+      "renderScale": [1.0, 1.0],
+      "sizes": [
+        {"bytes": 4}
+      ]
+    },
+    {
+      "name": "WORKING_BUFFER",
+      "sizes": [
+        {"bytes": 31522816, "condition": "defined(SETTING_DEBUG_SST_STEPS)"},
+        {"bytes": 31457280}
+      ]
+    },
+    {
+      "name": "VOXEL_BRICKS",
+      "sizes": [
+        {"bytes": 6819844, "condition": "SETTING_VOXEL_GRID_SIZE == 64"},
+        {"bytes": 4067332, "condition": "SETTING_VOXEL_GRID_SIZE == 32"},
+        {"bytes": 3723268}
+      ]
+    },
+    {
+      "name": "VOXEL_MATERIALS",
+      "sizes": [
+        {"bytes": 4194304, "condition": "SETTING_VOXEL_POOL_SIZE == 256"},
+        {"bytes": 8388608, "condition": "SETTING_VOXEL_POOL_SIZE == 512"},
+        {"bytes": 16777216, "condition": "SETTING_VOXEL_POOL_SIZE == 1024"},
+        {"bytes": 33554432, "condition": "SETTING_VOXEL_POOL_SIZE == 2048"},
+        {"bytes": 67108864, "condition": "SETTING_VOXEL_POOL_SIZE == 4096"},
+        {"bytes": 134217728, "condition": "SETTING_VOXEL_POOL_SIZE == 8192"},
+        {"bytes": 268435456, "condition": "SETTING_VOXEL_POOL_SIZE == 16384"},
+        {"bytes": 536870912, "condition": "SETTING_VOXEL_POOL_SIZE == 32768"},
+        {"bytes": 1073741824}
+      ]
+    },
+    {
+      "name": "RADIANCE_CACHE_ENTRIES",
+      "sizes": [
+        {"bytes": 56623120, "condition": "defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE) && SETTING_RC_POOL_SIZE == 65536"},
+        {"bytes": 60817424, "condition": "defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE) && SETTING_RC_POOL_SIZE == 131072"},
+        {"bytes": 69206032, "condition": "defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE) && SETTING_RC_POOL_SIZE == 262144"},
+        {"bytes": 85983248, "condition": "defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE) && SETTING_RC_POOL_SIZE == 524288"},
+        {"bytes": 119537680, "condition": "defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE)"},
+        {"bytes": 52428816}
+      ]
+    },
+    {
+      "name": "RADIANCE_CACHE_RESERVOIRS",
+      "sizes": [
+        {"bytes": 8388608, "condition": "SETTING_RC_POOL_SIZE == 65536"},
+        {"bytes": 16777216, "condition": "SETTING_RC_POOL_SIZE == 131072"},
+        {"bytes": 33554432, "condition": "SETTING_RC_POOL_SIZE == 262144"},
+        {"bytes": 67108864, "condition": "SETTING_RC_POOL_SIZE == 524288"},
+        {"bytes": 134217728}
+      ]
+    },
+    {
+      "name": "THREAD_GROUP_TILING",
+      "renderScale": [0.0625, 0.0625],
+      "sizes": [
+        {"bytes": 16}
+      ]
+    },
+    {
+      "name": "VOXEL_TREE",
+      "sizes": [
+        {"bytes": 136348168, "condition": "SETTING_VOXEL_GRID_SIZE == 64"},
+        {"bytes": 17043528, "condition": "SETTING_VOXEL_GRID_SIZE == 32"},
+        {"bytes": 2130440}
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 // Setup clears the pool. Until the allocator runs, the old tree identifies every written material quad.
 #ifdef VOXEL_CLEAR_ALL
 #define VOXEL_BRICK_DATA_MODIFIER buffer
@@ -10,7 +12,7 @@
 #define VOXEL_FACE_TEXCOORD_MODIFIER buffer
 #include "/techniques/voxel/VoxelFaceTexcoords.glsl"
 
-layout(std430, binding = 8) restrict readonly buffer VoxelTreeData {
+layout(std430, binding = SSBO_BINDING_VOXEL_TREE) restrict readonly buffer VoxelTreeData {
     uint previousTree[];
 };
 #endif

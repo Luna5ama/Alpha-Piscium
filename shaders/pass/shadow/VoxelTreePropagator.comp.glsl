@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 // 64-Tree Propagator — single pass for grid=16/32 (shadowcomp3).
 // Disabled for grid=64; that case uses two passes (shadowcomp4 + shadowcomp5).
 //
@@ -6,7 +8,7 @@
 #define VOXEL_TREE_DATA_MODIFIER buffer
 #include "/techniques/voxel/Voxelization.glsl"
 
-layout(std430, binding = 8) VOXEL_TREE_DATA_MODIFIER VoxelTreeData {
+layout(std430, binding = SSBO_BINDING_VOXEL_TREE) VOXEL_TREE_DATA_MODIFIER VoxelTreeData {
     uvec2 voxel_tree[];       // VOXEL_TREE_TOTAL uvec2 entries
 };
 

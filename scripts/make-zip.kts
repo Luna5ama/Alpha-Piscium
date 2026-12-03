@@ -70,6 +70,7 @@ fun makeZip(zipFilePath: Path) {
     )
     val rootReadmePattern = Regex("^README(?:\\.[^.]+)?\\.md$", RegexOption.IGNORE_CASE)
 
+    check(shadesmithRun.waitFor() == 0) { "Shadesmith failed to generate the pack" }
     ZipOutputStream(zipFilePath.outputStream(), Charsets.UTF_8).use { zipOut ->
         zipOut.setLevel(Deflater.DEFAULT_COMPRESSION)
         zipOut.setMethod(ZipOutputStream.DEFLATED)
@@ -97,7 +98,6 @@ fun makeZip(zipFilePath: Path) {
                 }
         }
 
-        shadesmithRun.waitFor()
         addStuff(shadesmithOutputPath, shadesmithShadersPath.walk())
         addStuff(projectRootPath, projectRootPath.walk(PathWalkOption.FOLLOW_LINKS).filter { file ->
             val baseDirName = file

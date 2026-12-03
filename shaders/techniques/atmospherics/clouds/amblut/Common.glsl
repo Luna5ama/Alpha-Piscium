@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #include "../Common.glsl"
 #include "/util/PhaseFunc.glsl"
 
@@ -11,7 +13,7 @@
 #define SAMPLE_COUNT 1024
 #define SAMPLE_COUNT_D256 4
 
-layout(std430, binding = 2) AMBLUT_DATA_MODIFIER AmbLUTWorkingBuffer {
+layout(std430, binding = SSBO_BINDING_WORKING_BUFFER) AMBLUT_DATA_MODIFIER AmbLUTWorkingBuffer {
     vec2 rayDir[SAMPLE_COUNT];
     vec3 inSctr[SAMPLE_COUNT];
 } ssbo_ambLUTWorkingBuffer;

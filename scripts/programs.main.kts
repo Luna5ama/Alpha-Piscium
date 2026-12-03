@@ -1,6 +1,10 @@
+import java.util.Properties
 import kotlin.io.path.Path
 import kotlin.io.path.deleteIfExists
+import kotlin.io.path.exists
+import kotlin.io.path.inputStream
 import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.readLines
 import kotlin.io.path.writeText
 
 enum class ProgramType {
@@ -13,11 +17,29 @@ enum class ProgramType {
 
 val shadersPath = Path("../shaders")
 
+fun generateSsboLayout(): Map<String, Int> {
+    val config = Properties()
+    val configPath = Path("config.properties")
+    if (configPath.exists()) configPath.inputStream().use(config::load)
+    val javaHome = config.getProperty("JAVA_PATH")?.takeIf { it.isNotBlank() } ?: System.getProperty("java.home")
+    val javaExe = if (System.getProperty("os.name").startsWith("Windows")) "java.exe" else "java"
+    val header = shadersPath.resolve("base/SsboBindings.glsl")
+    val generation = ProcessBuilder(
+        Path(javaHome, "bin", javaExe).toString(), "-jar", "shadesmith.jar", "--ssbo-layout",
+        shadersPath.toString(), header.toString(), "ssbo.shaders.properties"
+    ).inheritIO().start()
+    check(generation.waitFor() == 0) { "Shadesmith failed to generate SSBO allocations" }
+    val binding = Regex("""#define SSBO_BINDING_([A-Z][A-Z0-9_]*) (\d+)""")
+    return header.readLines().mapNotNull { line ->
+        binding.matchEntire(line)?.destructured?.let { (name, index) -> name to index.toInt() }
+    }.toMap()
+}
+
 @DslMarker
 annotation class ProgramDsl
 
 @ProgramDsl
-class ProgramScope internal constructor() {
+class ProgramScope internal constructor(private val ssboBindings: Map<String, Int>) {
     private val indirectConfigs = StringBuilder()
     private val toggleCond = mutableMapOf<String, MutableList<String>>()
 
@@ -46,7 +68,10 @@ class ProgramScope internal constructor() {
             private val defines = mutableListOf<String>()
             private val constDefines = mutableListOf<String>()
 
-            fun indirect(bufferIndex: Int, offset: Int) {
+            fun indirect(resource: String, offset: Int) {
+                val bufferIndex = requireNotNull(this@ProgramScope.ssboBindings[resource]) {
+                    "Unknown indirect SSBO $resource for $passName"
+                }
                 this@ProgramScope.indirectConfigs.appendLine("indirect.$passName=$bufferIndex $offset")
             }
 
@@ -116,12 +141,13 @@ class ProgramScope internal constructor() {
 }
 
 fun programs(block: ProgramScope.() -> Unit) {
+    val ssboBindings = generateSsboLayout()
     ProgramType.entries.flatMap {
         shadersPath.listDirectoryEntries("$it*.csh")
     }.forEach {
         it.deleteIfExists()
     }
-    ProgramScope().apply(block).build()
+    ProgramScope(ssboBindings).apply(block).build()
     println("Updated program list")
 }
 
@@ -240,7 +266,7 @@ programs {
             cond("defined(SETTING_CLOUDS_CU)")
         }
         pass("/pass/composite/ShadowSampleSSS.comp.glsl") {
-            indirect(0, 32)
+            indirect("GLOBAL_DATA", 32)
         }
         pass(
             "/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl",
@@ -260,11 +286,11 @@ programs {
         }
         pass("/pass/composite/EnvProbeUpdate4ProjectCurrent.comp.glsl")
         pass("/pass/composite/RadianceCacheReservoirUpdate.comp.glsl") {
-            indirect(0, 32)
+            indirect("GLOBAL_DATA", 32)
             cond("defined(SETTING_RC_ENABLE)")
         }
         pass("/pass/composite/GIPathGuidePrepare.comp.glsl") {
-            indirect(0, 32)
+            indirect("GLOBAL_DATA", 32)
             cond("defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE)")
         }
         pass("/pass/composite/DOFFocus.comp.glsl") {
@@ -283,7 +309,7 @@ programs {
             pass("/pass/composite/GIReSTIRPairedSpatialReuse.comp.glsl") {
                 define("PASS_INDEX", i.toString())
                 define("PASS_BASE_SAMPLE_INDEX", (i * 7).toString())
-                indirect(0, 48)
+                indirect("GLOBAL_DATA", 48)
                 cond("defined(SETTING_GI_SPATIAL_REUSE) && SETTING_GI_SPATIAL_REUSE_COUNT > ${i * 7}")
             }
         }
@@ -299,7 +325,7 @@ programs {
             cond("defined(SETTING_DENOISER_ANTI_FIREFLY)")
         }
         pass("/pass/composite/GIDenoiserGIMip.comp.glsl") {
-            indirect(0, 16)
+            indirect("GLOBAL_DATA", 16)
         }
         pass("/pass/composite/GIDenoiserHistoryFix.comp.glsl")
         pass(
@@ -328,7 +354,7 @@ programs {
         pass("/pass/composite/TranslucentComposite.glsl")
         pass("/techniques/rtwsm/IMapCollapse.comp.glsl")
         pass("/pass/composite/VolumetricLocalCompositeBreakFix.comp.glsl") {
-            indirect(0, 0)
+            indirect("GLOBAL_DATA", 0)
             cond("defined(SETTING_DEPTH_BREAK_CORRECTION)")
         }
         pass("/pass/composite/DOFPrepare.comp.glsl") {
