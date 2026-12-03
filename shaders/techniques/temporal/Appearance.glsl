@@ -96,12 +96,14 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
             if ((previousSurface & 3u) != 1u ||
                 abs(temporal_depth(previousSurface) - depth) > max(0.04, -depth * 0.04)) return current;
         }
-        if ((observedRay >> 31u) != 0u && all(lessThan(abs(uval_cameraDelta), vec3(1e-5)))) {
+        uint priorSamples = prior.a < 0.0 ? 0u : priorTag & 63u;
+        bool integrate = (observedRay >> 31u) != 0u || (priorSamples > 0u && observedRay != TEMPORAL_NO_RAY);
+        if (integrate && all(lessThan(abs(uval_cameraDelta), vec3(1e-5)))) {
             // Average the display-light contribution of the individual ray.
             // This integral survives a phase changing the local partition from
             // sky/geometry to leaf/terrain. A phase without a ray in this
             // pixel carries its last estimate without adding a spatial sample.
-            samples = prior.a < 0.0 ? 0u : priorTag & 63u;
+            samples = priorSamples;
             vec3 initial = prior.a < 0.0 ? current : prior.rgb;
             if (any(lessThan(offset, vec2(-0.5))) || any(greaterThanEqual(offset, vec2(0.5)))) return initial;
             vec3 sampleScene = temporal_unpackRadiance(observedRay) * exp2(global_aeData.cameraEV) + bloom;
