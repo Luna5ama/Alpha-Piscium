@@ -486,8 +486,11 @@ void main() {
         // covered phase only when its foreground depth still agrees.
         bool priorSky = (previousState.x & TEMPORAL_CUTOUT_LAYER) != 0u
             && (previousState.y & (1u << 12u)) != 0u;
-        bool skyLayer = backing.a > 0.0 || (priorSky && leaf.a > 0.0
-            && temporal_sameSurface(oldDepth, max(nearLeaf, nearOpaque)));
+        // A fixed ray may see different leaves or opaque branches at each
+        // jitter phase. Keep the sky/geometry partition while that foreground
+        // depth is still in the footprint, including an all-opaque phase.
+        bool skyLayer = backing.a > 0.0 || (priorSky && ((stationary && surfacePresent)
+            || (leaf.a > 0.0 && temporal_sameSurface(oldDepth, max(nearLeaf, nearOpaque)))));
         if (skyLayer) {
             leaf += opaque;
             leafPosition += opaquePosition;
@@ -706,7 +709,18 @@ void main() {
                     }
                     float fgWeight = clamp(fgSupport, 0.0, 1.0) * fgAge / max(fgAge + weight * hit, 1e-4);
                     float bgWeight = clamp(bgSupport, 0.0, 1.0) * bgAge / max(bgAge + weight * (1.0 - hit), 1e-4);
-                    vec3 fgSample = weight * hit > 0.0 ? point.color : front;
+                    // A partially shifted history has already been low-pass filtered.
+                    // Assimilate a nearby foreground ray according to its distance
+                    // from this output pixel. Coverage still uses the footprint hit.
+                    float fgObservation = weight * hit;
+                    if (!stationary && hit > 0.0 && !missed) {
+                        vec2 tent = max(vec2(1.0) - abs(point.position), vec2(0.0));
+                        fgObservation = max(fgObservation, tent.x * tent.y);
+                        float diffusion = max(interpolation.x, interpolation.y);
+                        fgAge = min(fgAge, 1.0 / (1.0 / 128.0 + diffusion));
+                        fgWeight = clamp(fgSupport, 0.0, 1.0) * fgAge / max(fgAge + fgObservation, 1e-4);
+                    }
+                    vec3 fgSample = fgObservation > 0.0 ? point.color : front;
                     vec3 bgSample = weight * (1.0 - hit) > 0.0 ? point.color : back;
                     front = mix(fgSample, oldForeground, fgWeight);
                     back = mix(bgSample, oldBackground, bgWeight);
