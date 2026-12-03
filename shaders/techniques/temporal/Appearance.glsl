@@ -85,6 +85,8 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
     vec4 prior = history_temporalAppearance_fetch(nearest);
     uint priorTag = temporal_appearancePayload(prior.a);
     if (prior.a == 0.0 || abs(temporal_appearanceEV(priorTag) - global_aeData.cameraEV) > 0.25) return current;
+    vec2 sampleGrid = uv * uval_renderImageSize + uval_taaJitter;
+    vec2 offset = (floor(sampleGrid) + 0.5 - sampleGrid) * uval_mainImageSize / uval_renderImageSize;
     if (!moving) {
         if (prior.a < 0.0) {
             // On the first stationary frame the previous frame already
@@ -99,8 +101,6 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
             // This integral survives a phase changing the local partition from
             // sky/geometry to leaf/terrain. A phase without a ray in this
             // pixel carries its last estimate without adding a spatial sample.
-            vec2 sampleGrid = uv * uval_renderImageSize + uval_taaJitter;
-            vec2 offset = (floor(sampleGrid) + 0.5 - sampleGrid) * uval_mainImageSize / uval_renderImageSize;
             samples = prior.a < 0.0 ? 0u : priorTag & 63u;
             vec3 initial = prior.a < 0.0 ? current : prior.rgb;
             if (any(lessThan(offset, vec2(-0.5))) || any(greaterThanEqual(offset, vec2(0.5)))) return initial;
@@ -129,12 +129,21 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
     vec4 wx = temporal_cubicWeights(fract(q.x)), wy = temporal_cubicWeights(fract(q.y));
     vec3 lo = prior.rgb, hi = prior.rgb, sum = vec3(0.0);
     float mass = 0.0;
+    // Predict the previous image at the position of the incoming ray. Its
+    // offset from the output center matters most at half resolution.
+    vec3 atRay = vec3(0.0);
+    float rayMass = 0.0;
+    vec2 rayPhase = fract(q) + offset;
     for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) {
         vec4 tap = history_temporalAppearance_fetch(base + ivec2(x-1,y-1));
         if (tap.a == 0.0 || (temporal_appearancePayload(tap.a) >> 6u) != (priorTag >> 6u)) continue;
         float w = wx[x] * wy[y];
         sum += w * tap.rgb;
         mass += w;
+        vec2 tent = max(vec2(1.0) - abs(vec2(x - 1, y - 1) - rayPhase), vec2(0.0));
+        float rayWeight = tent.x * tent.y;
+        atRay += rayWeight * tap.rgb;
+        rayMass += rayWeight;
         if (x >= 1 && x <= 2 && y >= 1 && y <= 2) {
             lo = min(lo, tap.rgb);
             hi = max(hi, tap.rgb);
@@ -146,6 +155,20 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
     // depth test as the newly visible background begins contributing.
     vec3 error = abs(current - filtered);
     float change = max(error.r, max(error.g, error.b));
+    if ((observedRay >> 31u) != 0u) {
+        vec2 footprint = max(vec2(1.0) - abs(offset), vec2(0.0));
+        float weight = footprint.x * footprint.y;
+        if (weight > 0.0 && rayMass > 0.90) {
+            vec3 scene = temporal_unpackRadiance(observedRay) * exp2(global_aeData.cameraEV) + bloom;
+            vec4 observation = vec4(post_applyPurkinje(scene), 1.0);
+            _displaytransform_DRT_apply(observation);
+            // Inject only the innovation at the sampled location. Adding the
+            // entire point to the center would smear a translating leaf edge.
+            vec3 residual = observation.rgb - atRay / rayMass;
+            filtered = clamp(filtered + 0.40 * weight * residual, min(lo, observation.rgb), max(hi, observation.rgb));
+        }
+        return mix(current, filtered, 0.82 * support * clamp(1.0 - change / 0.55, 0.0, 1.0));
+    }
     float agreement = clamp((118.0 / 255.0 - change) / (72.0 / 255.0), 0.0, 1.0);
     vec4 skyClip = global_prevCamProj * vec4(oldRay, 0.0);
     vec2 parallax = (clip.xy / clip.w - skyClip.xy / max(skyClip.w, 1e-5)) * (0.5 * uval_mainImageSize);
