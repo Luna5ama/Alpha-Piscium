@@ -2,6 +2,7 @@
 #define INCLUDE_techniques_temporal_Appearance_glsl a
 
 #include "/techniques/temporal/CoveredRadiance.glsl"
+#include "/util/GBufferData.glsl"
 
 vec3 post_applyPurkinje(vec3 hdrColor);
 
@@ -72,7 +73,21 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
     vec3 ray = coords_toViewCoord(uv, -1.0, global_camProjInverse);
     vec3 oldRay = mat3(gbufferPrevModelView) * (mat3(gbufferModelViewInverse) * ray);
     vec4 previous = vec4(oldRay, 0.0);
-    if (depth > -65535.0) previous = coord_viewCurrToPrev(vec4(ray * -depth, 1.0), false);
+    float motionDepth = depth;
+    if ((radiance >> 31u) != 0u && (coverage <= 0.0 || coverage >= 0.95) &&
+        dot(uval_cameraDelta, uval_cameraDelta) > 1e-10) {
+        // A fully covered canopy can span several leaf planes in a single
+        // input footprint. Follow the visible front plane under translation.
+        ivec2 center = ivec2(uv * uval_renderImageSize);
+        for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+            ivec2 p = clamp(center + ivec2(x, y), ivec2(0), uval_renderImageSizeI - 1);
+            uint material = texelFetch(usam_gbufferSolidData2, p, 0).r;
+            if (bitfieldExtract(material, GBUFFER_TERRAIN_CUTOUT_BIT, 1) != 0u) {
+                motionDepth = max(motionDepth, texelFetch(usam_gbufferSolidViewZ, p, 0).r);
+            }
+        }
+    }
+    if (motionDepth > -65535.0) previous = coord_viewCurrToPrev(vec4(ray * -motionDepth, 1.0), false);
     vec4 clip = global_prevCamProj * previous;
     if (clip.w <= 0.0 || any(greaterThanEqual(abs(clip.xy), clip.ww))) return current;
     vec2 q = (clip.xy / clip.w * 0.5 + 0.5) * uval_mainImageSize - 0.5;
