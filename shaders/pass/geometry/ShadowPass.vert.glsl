@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #ifdef SHADOW_PASS_VOXELIZE
 #define GLOBAL_DATA_MODIFIER buffer
 #include "/util/Hash.glsl"
@@ -11,7 +13,7 @@
 #include "/techniques/voxel/VoxelFaceTexcoords.glsl"
 
 #ifdef SHADOW_PASS_VOXELIZE
-layout(std430, binding = 8) restrict readonly buffer VoxelTreeData {
+layout(std430, binding = SSBO_BINDING_VOXEL_TREE) restrict readonly buffer VoxelTreeData {
     uvec2 voxel_tree[];
 };
 #endif

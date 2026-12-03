@@ -1,3 +1,5 @@
+#include "/base/SsboBindings.glsl"
+
 #ifndef INCLUDE_techniques_gi_PathGuiding_glsl
 #define INCLUDE_techniques_gi_PathGuiding_glsl a
 
@@ -108,7 +110,7 @@ PathGuide pathGuide_debugLobe() {
 
 // Per RC face slot and RC side, one record per lobe of: xyz = sum of world-space training directions (int32 as uint),
 // w = sample count, both in fixed point with PG_FIXED_POINT_SCALE.
-layout(std430, binding = 5) PG_DATA_MODIFIER PathGuideData {
+layout(std430, binding = SSBO_BINDING_RADIANCE_CACHE_ENTRIES) PG_DATA_MODIFIER PathGuideData {
     layout(offset = (16 + 4) * 2 * RC_ENTRY_COUNT + 16) uvec4 pg_stats[];
 };
 

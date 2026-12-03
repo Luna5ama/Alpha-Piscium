@@ -7,6 +7,7 @@ Run Kotlin entry points from `scripts/`. For a new option-controlled pass, follo
 | Change | Action from this directory |
 | --- | --- |
 | Pass registration, options, sponsors or [hand-maintained Iris properties](shaders.properties) | Run `kotlin options.main.kts`. It invokes the program generator and aggregates the property fragments. |
+| [SSBO layout](../shaders/ssbo.json) | Run `kotlin options.main.kts`. Shadesmith generates the binding header and allocation fragment. The program generator resolves named indirect dispatch from the header. |
 | [Textile layout](../shaders/shadesmith.json) | Run `.\shadesmith.ps1`, then `kotlin options.main.kts`. Also run Shadesmith before the first options generation in a fresh checkout to create the image/atlas fragment. |
 | Included GLSL only | Reload the pack in Iris. |
 | Offline texture or LUT | Verify dimensions, binary format and channels against the texture declaration and shader readers. See the [offline tools](../docs/development/offline-tools.md). |

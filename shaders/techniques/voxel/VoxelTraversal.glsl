@@ -1,9 +1,11 @@
+#include "/base/SsboBindings.glsl"
+
 #ifndef INCLUDE_techniques_voxel_VoxelTraversal_glsl
 #define INCLUDE_techniques_voxel_VoxelTraversal_glsl a
 
 #include "/techniques/voxel/Voxelization.glsl"
 
-layout(std430, binding = 8) restrict readonly buffer VoxelTreeData {
+layout(std430, binding = SSBO_BINDING_VOXEL_TREE) restrict readonly buffer VoxelTreeData {
     uint voxel_treeScalar[];
 };
 
