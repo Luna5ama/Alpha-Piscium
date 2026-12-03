@@ -33,7 +33,12 @@ Shadesmith 与 Kotlin 重新生成属性，ReSTIR-CV 布局检查通过。全量
 
 在官方 Iris 1.10.4、Sodium 0.8.2 的 720p 镜面房机位以 Ultra 直接加载候选工作树。RC、空间复用
 和法线贴图开启，RC 池为 262,144。引导开关两组的绑定 5 分别读到 69,206,032 与 52,428,816 字节。
-四帧均读到四条非零间接命令和双侧 RC 活动。漫反射与镜面 GI 含正值且全图有限。默认 Vibris
-两次冷启动均返回 `STARTUP_LAUNCH_FAILED`（Win32 5），共享实例的冒烟测试待补。
+四帧均读到四条非零间接命令和双侧 RC 活动。漫反射与镜面 GI 含正值且全图有限。
 
 <!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"report.md"} -->
+
+共享 Vibris 恢复后的作业 `25a2dd77-e311-4046-a1b6-ce53fc703f43` 加载同一着色器树的
+`e6d6a21d`。实际 Iris 为 `1.10.6-vibris.3+mc1.21.11`。720p 镜面房确认 RC、路径引导和空间复用
+开启，等待 12 帧后在第 166 帧出图。截图及哈希已复核。
+
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"report.md"} -->
