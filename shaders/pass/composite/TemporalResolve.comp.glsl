@@ -422,7 +422,6 @@ void main() {
     int opaqueSamples = 0;
     int foregroundSamples = 0;
     vec2 leafPosition = vec2(0.0), backingPosition = vec2(0.0);
-    vec3 footprintMass = vec3(0.0);
     float farLeaf = 0.0, nearLeaf = -65536.0, nearBacking = -65536.0;
     bool layerEligible = !material.temporalReactive && !material.isHand;
     bool onlySky = depth <= -65535.0;
@@ -443,10 +442,6 @@ void main() {
             layerEligible = layerEligible && (tapDepth <= -65535.0 || (tapData & ((1u << 24u) | (1u << 27u))) == 0u);
             vec2 distanceToSample = vec2(tap) - renderQuery;
             float kernel = max(1.0 - abs(distanceToSample.x), 0.02) * max(1.0 - abs(distanceToSample.y), 0.02);
-            // Integrate a tent one input sample wider over unresolved foreground/background transitions.
-            vec2 width = max(vec2(1.5) - abs(distanceToSample), vec2(0.0));
-            float mass = width.x * width.y;
-            footprintMass += mass * vec3(float(isLeaf), float(tapDepth > -65535.0), 1.0);
             if (isLeaf) {
                 ++foregroundSamples;
                 leafPosition += kernel * distanceToSample;
@@ -654,10 +649,12 @@ void main() {
                 float edgeCoverage = clamp(0.5 + centerDistance / max(projectedWidth, 1e-4), 0.0, 1.0);
                 float edgeSupport = pair ? smoothstep(0.25, 0.9, separation2) : 0.0;
                 spatialCoverage = mix(spatialCoverage, edgeCoverage, 0.65 * edgeSupport);
-                float footprintCoverage = (skyLayer ? footprintMass.y : footprintMass.x) / max(footprintMass.z, 1e-6);
                 if (!stationary && pair) {
                     float mixedSupport = smoothstep(1.0, 3.0, float(min(foregroundSamples, 9 - foregroundSamples)));
-                    spatialCoverage = mix(spatialCoverage, footprintCoverage, 0.8 * mixedSupport);
+                    // The existing 3x3 material count supplies a phase-insensitive area estimate.
+                    // Let it steady the narrow subpixel estimate where both layers have support.
+                    float neighborhoodCoverage = float(foregroundSamples) / 9.0;
+                    spatialCoverage = mix(spatialCoverage, neighborhoodCoverage, 0.50 * mixedSupport);
                 }
                 vec3 front = missed ? oldForeground : leaf.rgb / leaf.a;
                 vec3 back = onlyLeaf ? oldBackground : backing.rgb / backing.a;
