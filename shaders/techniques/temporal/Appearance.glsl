@@ -9,11 +9,12 @@ vec3 post_applyPurkinje(vec3 hdrColor);
 // The two material endpoints have already passed through the display transform.
 // Reproject their visible mixture before overlays and output dithering. The
 // scene-linear color/coverage history used by lighting and exposure stays independent.
-vec4 temporal_cubicWeights(float t) {
+vec4 temporal_cubicWeights(float t, float tangent) {
     float t2 = t * t, t3 = t2 * t;
-    // Cardinal cubic with unit tangent. The inner four taps bound its output.
-    return vec4(-t + 2.0*t2 - t3, 1.0 - 2.0*t2 + t3,
-        t + t2 - t3, -t2 + t3);
+    float h10 = tangent * (t - 2.0 * t2 + t3);
+    float h11 = tangent * (t3 - t2);
+    return vec4(-h10, 1.0 - 3.0*t2 + 2.0*t3 - h11,
+        3.0*t2 - 2.0*t3 + h10, h11);
 }
 
 float temporal_translationParallax(vec2 uv, float depth) {
@@ -44,7 +45,14 @@ float temporal_visibleSkyCoverage(ivec2 pixel, uvec2 surface, float coverage) {
     vec4 z = textureGather(usam_gbufferSolidViewZ, center / vec2(textureSize(usam_gbufferSolidViewZ, 0)), 0);
     vec4 hit = step(vec4(-65535.0), z);
     float current = mix(mix(hit.w, hit.z, phase.x), mix(hit.x, hit.y, phase.x), phase.y);
-    return mix(coverage, clamp(coverage, current - 0.35, current + 0.35), support);
+    // Near the center of an input texel, a single binary ray accounts
+    // for almost the entire bilinear estimate. Its hit or miss cannot
+    // constrain the visible area as tightly as four independent rays.
+    vec2 squared = phase * phase + (1.0 - phase) * (1.0 - phase);
+    float variance = 2.706 * squared.x * squared.y;
+    float radius = sqrt(variance * (current * (1.0 - current) + 0.25 * variance));
+    vec2 interval = (current + 0.5 * variance + vec2(-radius, radius)) / (1.0 + variance);
+    return mix(coverage, clamp(coverage, interval.x, interval.y), support);
 }
 
 // The half-float alpha is a normal, finite carrier for a quarter-stop EV
@@ -143,7 +151,11 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
         vec4 other = global_prevCamProj * alternate;
         if (other.w <= 0.0 || length((other.xy / other.w - clip.xy / clip.w) * (0.5 * uval_mainImageSize)) > 0.65) return current;
     }
-    vec4 wx = temporal_cubicWeights(fract(q.x)), wy = temporal_cubicWeights(fract(q.y));
+    // Use the higher-contrast history kernel only on a supported leaf interior.
+    // In a mixed footprint its extra negative weight amplifies phase changes at real holes.
+    float tangent = (radiance >> 31u) != 0u && (coverage <= 0.0 || coverage >= 0.95) ? 1.0 : 0.5;
+    vec4 wx = temporal_cubicWeights(fract(q.x), tangent);
+    vec4 wy = temporal_cubicWeights(fract(q.y), tangent);
     vec3 lo = prior.rgb, hi = prior.rgb, sum = vec3(0.0);
     float mass = 0.0;
     // Predict the previous image at the position of the incoming ray. Its
