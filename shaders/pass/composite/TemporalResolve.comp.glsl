@@ -654,6 +654,9 @@ void main() {
                     // The existing 3x3 material count supplies a phase-insensitive area estimate.
                     // Let it steady the narrow subpixel estimate where both layers have support.
                     float neighborhoodCoverage = float(foregroundSamples) / 9.0;
+                    // A receding silhouette may still surround a sky ray. Nearby foliage
+                    // cannot increase the area of a footprint already measured to be open.
+                    if (skyLayer && depth <= -65535.0) neighborhoodCoverage = min(neighborhoodCoverage, spatialCoverage);
                     spatialCoverage = mix(spatialCoverage, neighborhoodCoverage, 0.50 * mixedSupport);
                 }
                 vec3 front = missed ? oldForeground : leaf.rgb / leaf.a;
@@ -702,7 +705,7 @@ void main() {
                     age = max(historyWeight + weight, 0.125);
                     // A direct hit is a point measurement, even after the
                     // previous footprint loses most of its valid area.
-                    float gain = weight / (age + ((!stationary && observedPair && foregroundSamples >= 2 && foregroundSamples <= 7) ? 3.0 : 0.0));
+                    float gain = weight / (age + ((!stationary && observedPair && foregroundSamples >= 2 && foregroundSamples <= 7 && !(skyLayer && hit == 0.0)) ? 3.0 : 0.0));
                     float residual = hit - predictedHit;
                     coverage = clamp(prior + gain * residual, 0.0, 1.0);
                     cm = oldMoment + gain * 0.25 * signs * residual;

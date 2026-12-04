@@ -52,6 +52,8 @@ float temporal_visibleSkyCoverage(ivec2 pixel, uvec2 surface, float coverage) {
     float variance = 2.706 * squared.x * squared.y;
     float radius = sqrt(variance * (current * (1.0 - current) + 0.25 * variance));
     vec2 interval = (current + 0.5 * variance + vec2(-radius, radius)) / (1.0 + variance);
+    // Keep the disocclusion bound on the leaf contribution when the foreground leaves the ray.
+    interval.y = min(interval.y, current + 0.35);
     return mix(coverage, clamp(coverage, interval.x, interval.y), support);
 }
 
