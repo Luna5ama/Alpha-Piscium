@@ -75,7 +75,22 @@ float temporal_appearanceEV(uint payload) {
     return (float(payload >> 6u) - 224.0) * 0.25;
 }
 
-vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint observedRay, vec3 bloom, uint radiance, float coverage, out uint samples, out bool moving) {
+// All material samples share the same rotation. Under translation the
+// nearest depth bounds how far any sample in the footprint can move
+// relative to sky. Keep the visible mixture when those motions coincide.
+float temporal_commonMotion(ivec2 pixel) {
+    if (dot(uval_cameraDelta, uval_cameraDelta) < 1e-10) return 1.0;
+    vec2 uv = (vec2(pixel) + 0.5) * uval_mainImageSizeRcp;
+    ivec2 center = ivec2(uv * uval_renderImageSize + uval_taaJitter);
+    float depth = -65536.0;
+    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+        ivec2 p = clamp(center + ivec2(x,y), ivec2(0), uval_renderImageSizeI - 1);
+        depth = max(depth, texelFetch(usam_gbufferSolidViewZ, p, 0).r);
+    }
+    return 1.0 - smoothstep(0.85, 1.6, temporal_translationParallax(uv, depth));
+}
+
+vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint observedRay, vec3 bloom, uint radiance, float coverage, float commonMotion, out uint samples, out bool moving) {
     samples = 0u;
     moving = false;
     if (frameCounter <= 1 || global_taaResetFactor.z <= 0.0) return current;
@@ -145,7 +160,7 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
         return mix(current, prior.rgb, agreement * 0.85);
     }
     float oldDepth = temporal_depth(temporal_previousState(nearest).x);
-    if (abs(oldDepth - depth) > max(0.04, -depth * 0.04)) {
+    if (commonMotion < 0.999 && abs(oldDepth - depth) > max(0.04, -depth * 0.04)) {
         // Test the competing rigid motion. A translating near occluder and
         // the sky behind it cannot borrow each other's old screen position.
         vec4 alternate = vec4(oldRay, 0.0);
@@ -156,6 +171,7 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
     // Use the higher-contrast history kernel only on a supported leaf interior.
     // In a mixed footprint its extra negative weight amplifies phase changes at real holes.
     float tangent = (radiance >> 31u) != 0u && (coverage <= 0.0 || coverage >= 0.95) ? 1.0 : 0.5;
+    tangent = mix(tangent, 0.92, commonMotion);
     vec4 wx = temporal_cubicWeights(fract(q.x), tangent);
     vec4 wy = temporal_cubicWeights(fract(q.y), tangent);
     vec3 lo = prior.rgb, hi = prior.rgb, sum = vec3(0.0);
@@ -209,11 +225,17 @@ vec3 temporal_transportAppearance(ivec2 pixel, float depth, vec3 current, uint o
             vec2 phase = fract(offset);
             vec2 squareMass = phase * phase + (1.0 - phase) * (1.0 - phase);
             gain /= mix(1.0, squareMass.x * squareMass.y, 0.35 * interior);
+            gain *= mix(1.0, 0.55, commonMotion);
             filtered = clamp(filtered + gain * weight * residual, min(lo, observation.rgb), max(hi, observation.rgb));
         }
         float retention = 0.82 * clamp(1.0 - change / 0.55, 0.0, 1.0);
         float matchedRetention = 0.985 * clamp((0.56 - change) / 0.31, 0.0, 1.0);
-        return mix(current, filtered, support * mix(retention, matchedRetention, 0.70 * interior));
+        float historyWeight = mix(retention, matchedRetention, 0.70 * interior);
+        // A jitter phase can see the backing instead of a leaf while both
+        // share one motion. The point residual above updates the mixture at
+        // its measured location; a fresh spatial blend aliases the phase.
+        historyWeight = mix(historyWeight, 0.975 * (1.0 - smoothstep(0.32, 0.65, change)), commonMotion);
+        return mix(current, filtered, support * historyWeight);
     }
     float agreement = clamp((118.0 / 255.0 - change) / (72.0 / 255.0), 0.0, 1.0);
     vec4 skyClip = global_prevCamProj * vec4(oldRay, 0.0);
