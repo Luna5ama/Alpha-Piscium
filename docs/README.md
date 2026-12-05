@@ -4,7 +4,7 @@
 
 新会话先按问题找本版的维护源、设计取舍和实测条件。已授权的工作产生新结论时，直接写回所属主题。[查找与更新主题](repository-structure.md)
 
-跨版本的设计、实验和反例见[完整项目知识库](https://github.com/Luna5ama/Alpha-Piscium/blob/codex/whole-bloom-dpf/docs/README.md)。各版本共用一个[工作发布索引 VELA.md](https://github.com/Luna5ama/Alpha-Piscium/blob/codex/whole-bloom-dpf/VELA.md)。[项目配置](https://github.com/Luna5ama/Alpha-Piscium/blob/codex/whole-bloom-dpf/.vela/project.toml)中的 `records = "docs"` 指向主题记录，`index = "VELA.md"` 指向发布索引。
+跨版本的设计、实验和反例见[完整项目知识库](https://github.com/Luna5ama/Alpha-Piscium/blob/whole-bloom-dpf/docs/README.md)。各版本共用一个[工作发布索引 VELA.md](https://github.com/Luna5ama/Alpha-Piscium/blob/whole-bloom-dpf/VELA.md)。[项目配置](https://github.com/Luna5ama/Alpha-Piscium/blob/whole-bloom-dpf/.vela/project.toml)中的 `records = "docs"` 指向主题记录，`index = "VELA.md"` 指向发布索引。
 
 ## 修改 Shader Pack
 
