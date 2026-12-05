@@ -764,6 +764,12 @@ void main() {
                         fgAge = min(fgAge, 1.0 / (1.0 / 128.0 + diffusion));
                         fgWeight = clamp(fgSupport, 0.0, 1.0) * fgAge / max(fgAge + fgObservation, 1e-4);
                     }
+                    // Foreground reprojection does not transport the backing
+                    // under parallax. With no direct ray its nominal age alone
+                    // would give the displaced old endpoint full weight.
+                    if (!onlyLeaf && parallax > 0.0) {
+                        bgWeight *= 1.0 - smoothstep(0.25, 1.0, parallax);
+                    }
                     vec3 fgSample = fgObservation > 0.0 ? point.color : front;
                     vec3 bgSample = weight * (1.0 - hit) > 0.0 ? point.color : back;
                     front = mix(fgSample, oldForeground, fgWeight);
