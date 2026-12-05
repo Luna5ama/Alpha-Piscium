@@ -134,8 +134,8 @@ void main() {
                     vec3 alt = temporal_unpackRadiance(radiance);
                     float difference = length(alt - ray);
                     float scale = max(max(length(ray), length(alt)), 1e-5);
-                    float agreement = 1.0 - smoothstep(0.25, 0.65, length(geom - ray) / max(difference, 1e-5));
-                    radianceConflict = radianceWeight * agreement * smoothstep(0.55, 0.85, difference / scale);
+                    float agreement = 1.0 - smoothstep(0.4, 1.0, length(geom - ray) / max(difference, 1e-5));
+                    radianceConflict = radianceWeight * agreement * smoothstep(0.25, 0.6, difference / scale);
                     radianceWeight *= 1.0 - radianceConflict;
                 }
             }
