@@ -298,12 +298,13 @@ vec2 temporal_moveEdgeRow(vec2 level, float shift) {
 // Three parallel rows (or columns) that repeat the same binary edge
 // bracket it between the outer and middle rays. A pixel wholly beyond
 // that bracket is visible even on a phase with no ray of its own.
-vec2 temporal_silhouetteInterval(uint mask, int count, vec2 offset, vec2 scale) {
-    bool sparseForeground = count == 3;
-    uint side = sparseForeground ? mask : (511u ^ mask);
-    bool vertical = side == 73u || side == 292u;
-    if (!vertical && side != 7u && side != 448u) return vec2(0.0, 1.0);
-    float direction = side == 73u || side == 7u ? -1.0 : 1.0;
+vec2 temporal_silhouetteInterval(vec2 sparseCenter, bool sparseForeground, vec2 offset, vec2 scale) {
+    // All nine taps have positive weight. Three hits have centroid ±1
+    // along an axis only when all three are on its outer row or column.
+    vec2 side = sparseCenter - offset;
+    bool vertical = abs(side.x) > 0.99999;
+    if (!vertical && abs(side.y) <= 0.99999) return vec2(0.0, 1.0);
+    float direction = sign(vertical ? side.x : side.y);
     float spacing = vertical ? scale.x : scale.y;
     float middle = direction * (vertical ? offset.x : offset.y) * spacing;
     vec2 sparse = clamp(vec2(0.5 - middle - spacing, 0.5 - middle), 0.0, 1.0);
@@ -436,7 +437,6 @@ void main() {
     float nearOpaque = -65536.0, farOpaque = 0.0;
     int opaqueSamples = 0;
     int foregroundSamples = 0;
-    uint leafMask = 0u, solidMask = 0u;
     vec2 leafPosition = vec2(0.0), backingPosition = vec2(0.0);
     float farLeaf = 0.0, nearLeaf = -65536.0, nearBacking = -65536.0;
     bool layerEligible = !material.temporalReactive && !material.isHand;
@@ -455,9 +455,6 @@ void main() {
             float tapDepth = texelFetch(usam_gbufferSolidViewZ, tap, 0).r;
             uint tapData = texelFetch(usam_gbufferSolidData2, tap, 0).r;
             bool isLeaf = tapDepth > -65535.0 && bitfieldExtract(tapData, GBUFFER_TERRAIN_CUTOUT_BIT, 1) != 0u;
-            uint bit = 1u << ((y + 1) * 3 + x + 1);
-            if (tapDepth > -65535.0) solidMask |= bit;
-            if (isLeaf) leafMask |= bit;
             layerEligible = layerEligible && (tapDepth <= -65535.0 || (tapData & ((1u << 24u) | (1u << 27u))) == 0u);
             vec2 distanceToSample = vec2(tap) - renderQuery;
             float kernel = max(1.0 - abs(distanceToSample.x), 0.02) * max(1.0 - abs(distanceToSample.y), 0.02);
@@ -776,8 +773,9 @@ void main() {
                     back = mix(bgSample, oldBackground, bgWeight);
                 }
                 if (!stationary && observedPair && parallax > 0.75 && (foregroundSamples == 3 || foregroundSamples == 6)) {
-                    vec2 interval = temporal_silhouetteInterval(skyLayer ? solidMask : leafMask,
-                        foregroundSamples, vec2(center) - renderQuery, renderToOutput);
+                    bool sparseForeground = foregroundSamples == 3;
+                    vec2 interval = temporal_silhouetteInterval(sparseForeground ? frontCenter : backCenter,
+                        sparseForeground, vec2(center) - renderQuery, renderToOutput);
                     float bounded = clamp(coverage, interval.x, interval.y);
                     if (bounded != coverage) {
                         // Adding or removing a uniform portion of the remaining
