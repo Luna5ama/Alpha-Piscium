@@ -80,6 +80,12 @@ with weight `min(f_r / f_o, 1)`: `f_r` is the center's specular BRDF toward the 
 the sample's own frame. It has no visibility or Jacobian term. The paired passes keep the weighted mean and weight sum in
 `transient_ssgiSpecOut`, which is otherwise unused until spatial shading writes the final result.
 
+## 2.2 spatial feedback experiment in Basilica
+
+The experimental branch `2.2/exp/restir-spatial-feedback` tested whether feeding a spatially selected reservoir back into temporal history darkens the vault after convergence. In a fixed 720p Basilica view, independent 1-in-8 selection of the visibility-tested spatial result with confidence 1 reduced the vault's mean linear luminance difference from its temporal control from -31.89% to -0.31% after 1,024 warmup frames. The revised difference was -0.98% after 2,048 warmup frames. Each measurement averaged the next 256 frames of raw diffuse plus specular GI. These results cover this static camera and these settings.
+
+The first capture at `de071ae3e` reused the denoiser history tile and was overwritten before display. Capture `4dc08f614` used an independent RGBA16F image. The mixture is implemented at `ead7e0167`. In the project checkout, `git show 4d9f3c00e:docs/rendering/global-illumination.md` gives the local experiment's reasoning, regional results and evidence location under **Basilica long-history energy**.
+
 ## GI denoising
 
 After ReSTIR shading, the pipeline runs:
