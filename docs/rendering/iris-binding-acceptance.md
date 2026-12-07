@@ -42,3 +42,47 @@ Shadesmith 与 Kotlin 重新生成属性，ReSTIR-CV 布局检查通过。全量
 开启，等待 12 帧后在第 166 帧出图。截图及哈希已复核。
 
 <!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"report.md"} -->
+
+封存原件包括旧 Iris 的四帧 GPU 读回、两版实载日志与截图、共享任务回执及离线复核输入。
+
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"Camera.java"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"check-expanded.py"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"check-layout.py"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"CheckOfficialProperties.java"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"End.java"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"expanded-compare.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"expanded-gi-matrix.json"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"layout-check.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-preprocessor.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-off-0.png"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-off-0.txt"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-off-1.png"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-off-1.txt"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-off-launcher.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-off-settings.txt"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-on-0.png"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-on-0.txt"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-on-1.png"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-on-1.txt"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-on-launcher.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mirror-on-settings.txt"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/mod-sha512.json"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/pack.json"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"official-results/run.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"Probe.java"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"run-old-iris.py"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"vibris-first-response.json"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"vibris-retry-response.json"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"voxel-trace-baseline.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"voxel-trace-check.log"} -->
+<!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"Watch.java"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"capture-manifest.json"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"capture-result.json"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"capture-shader.log"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"iris-runtime.log"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"job-00000000.json"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"job-events.jsonl"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"job-request.json"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"job-result.json"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"job-state.json"} -->
+<!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"ssbo-shared-smoke-720p.png"} -->
