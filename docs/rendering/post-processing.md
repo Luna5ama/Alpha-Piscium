@@ -129,11 +129,11 @@ Reprojection reads unexposed scene-linear history from the previous frame. Tempo
 
 ## Display transform
 
-[`PostComposite`](../../shaders/pass/composite/PostComposite.comp.glsl) adds Bloom and calls [`DRT`](../../shaders/techniques/displaytransform/DRT.glsl). The default is Skibidi (v44 SDR and v41 HDR) with Custom Look and Display P3 target primaries. Custom Look defaults to a gain of 1.0 in each RGB channel. SDR grading retains the primary calibration and HSL mixer, converts to the chosen output primaries and transfer function, then applies the common Look to encoded RGB. Final output dithers SDR to eight bits.
+[`PostComposite`](../../shaders/pass/composite/PostComposite.comp.glsl) adds Bloom and calls [`DRT`](../../shaders/techniques/displaytransform/DRT.glsl). The default is Skibidi v44 with Custom Look and Display P3 target primaries. Custom Look defaults to a gain of 1.0 in each RGB channel. SDR grading retains the primary calibration and HSL mixer, converts to the chosen output primaries and transfer function, then applies the common Look to encoded RGB for the other DRTs. Final output dithers SDR to eight bits.
 
 | DRT | Input and reference | Target gamut |
 | --- | --- | --- |
-| Skibidi | Linear AP0. SDR uses v44 with the adjustable v44 Look and gamut formation from drt-bench `340f7111` and `04ddd69b`, including the AP blue-cusp anchor refinement `e056d5e7`. HDR uses the v41 formation from `280aa5e3`. | Native radial allocation in the chosen D65 RGB space. |
+| Skibidi | Linear AP0. SDR uses v44 with the adjustable v44 Look and gamut formation from drt-bench `340f7111` and `04ddd69b`, including the AP blue-cusp anchor refinement `e056d5e7`. HDR uses the v44 SDR anchor and the scene-aware expansion from drt-bench `a69ad38e`. | SDR uses native radial allocation in the chosen D65 RGB space. HDR forms Rec.2020 first and maps other targets from that signal. |
 | AgX | AP’s [analytical AgX](../../shaders/techniques/displaytransform/AgX.glsl) from `792ffe98a`. After the common camera EV, its inset BT.709 is log encoded over −12.47393 to +4.02607 EV. A scene-linear 0.18 neutral maps to the old contrast curve’s midpoint. | Fixed BT.709 formation. HDR Mod expresses this curve in scene paper-white units. |
 | OpenDRT | Standard v1.1.0 from the same drt-bench revision, via XYZ. | Uses the selected display basis for its output rendering. |
 | Psychov30 | RenoDX `6d563066956190c8b9a2c7a907398bfac3629a3c` test30, via linear BT.709 with white-point adaptation. | Uses the existing 709 or 2020 operator. Other targets use the native SDR or HDR default. |
@@ -142,9 +142,9 @@ AgX uses menu value `1`. Iris also reads the previously saved value `4` as AgX.
 
 The Skibidi v44 shell (513 × 257) and envelope (79 × 257) occupy separate tiles in the fixed R32F atlas. Setup writes each table once per pipeline load. The display pass samples each tile at its original texel centers with linear filtering. Sharing the image leaves the normal-mapped temporal pipeline within the Iris 1.10.4 limit of 16 custom images.
 
-For Skibidi, preset D65 and user-entered primary coordinates feed the same gamut matrix. An invalid triangle falls back to Display P3. Rec.709 uses the pinned v41 scalar fields. For other targets [`SkibidiGamut`](../../shaders/pass/setup/SkibidiGamut.comp.glsl) generates the per-hue boundary seeds, red cusp and EO12 fit when Iris runs setup. Its coefficients and weighted bins occupy 670,728 bytes after the 16 KiB global block in SSBO 0. The persistent 145 × 81 tile begins at (0, 256) in the fixed R32F image. Expanding that image from 256 × 264 to 256 × 345 costs 82,944 bytes. One 256-lane workgroup carries the four setup phases. Each workgroup barrier follows a group memory barrier. The fitter reads the newly stored boundary fields through coherent image loads with bilinear interpolation. The steady-state display pass uses the filtered sampler. This allows the existing frame passes to use concurrent compute.
+For Skibidi, preset D65 and user-entered primary coordinates feed the same display gamut matrix. An invalid triangle falls back to Display P3. In SDR the v44 shell and envelope tabulate that display gamut. HDR uses BT.709 for both setup tables and the Look-adjusted 100-nit anchor. [`SkibidiHDR`](../../shaders/techniques/displaytransform/SkibidiHDR.glsl) combines that linear anchor with the same exposed AP0 input, expands luminance to the game peak and bounds the color contribution by source chromaticity. It allocates the selected display gamut along a constant-luminance ray before converting to signed linear BT.709. At reduced Look saturation the scene-color contribution is reduced as well, so zero saturation retains the expanded gray scale. The former EO18 fitter, 145 × 81 atlas region and setup-only tail of SSBO 0 have been retired.
 
-When HDR Mod supplies both presence and enable macros, DRTs read game paper white and peak in nits. The Look uses signed sRGB relative to game paper white, including pixels above white. At handoff AP scales by game paper white divided by UI white, then applies signed sRGB encoding in BT.709 primaries. The mod consumes floating-point output and handles monitor primaries and transfer. The SDR path applies whenever either macro is absent. [HDR Mod shaderpack interface](https://github.com/rrtt217/Minecraft-HDR-Mod/wiki/For-Shaderpack-Devs)
+When HDR Mod supplies both presence and enable macros, DRTs read game paper white and peak in nits. Skibidi applies the Look once while forming the anchor. For the other DRTs, the post-DRT Look uses signed sRGB relative to game paper white. The coverage path mixes two graded values in linear light. At handoff AP scales by game paper white divided by UI white, then applies signed sRGB encoding in BT.709 primaries. The mod consumes floating-point output and handles monitor primaries and transfer. The SDR path applies whenever either macro is absent. [HDR Mod shaderpack interface](https://github.com/rrtt217/Minecraft-HDR-Mod/wiki/For-Shaderpack-Devs)
 
 ### 2.1 validation record
 
@@ -158,6 +158,13 @@ The restored analytical AgX in `36b0255ee` produced bit-identical output to the 
 
 <!-- vela:evidence {"run":"23a5bb6b-e350-4f8d-8f17-2ca49e2f85ab","path":"numeric.json"} -->
 <!-- vela:evidence {"run":"23a5bb6b-e350-4f8d-8f17-2ca49e2f85ab","path":"native-result.json"} -->
+
+Skibidi v44 HDR shader revision `82b248b73` compiled across 56 generated GLSL variants. The llvmpipe comparison reused the same AP0 samples at EV 0 for SDR and HDR. For the 0017 sun disc at 203-nit paper white, disk-center median Y was 322.51, 376.18 and 561.92 nits in Neutral and 398.53, 497.42 and 985.69 nits in the frozen Custom Look, with 400, 500 and 1000-nit display peaks respectively. The 400-nit analytical comparison applies the Dell G2724D panel map once after decoding AP's Rec.2020 signal. The physical display adaptation belongs to the HDR presentation chain. On the shared-anchor comparison, maximum HDR expansion error was 0.00657 of a 10-bit PQ code. At the same AP0 input with each implementation's own SDR anchor, the largest full-chain difference was 7.038 codes in the 0068 blue-light region. The retained report records the input regions, equal-Jz spacing, both Look settings, SDR equality and the offline signed encoder and coverage checks. Native display readback and setup and frame timing remain pending after the default Vibris launcher returned Windows error 5.
+
+<!-- vela:evidence {"run":"181a2c95-50d4-42bc-a460-f62cde1ce3e8","path":"report.md"} -->
+<!-- vela:evidence {"run":"181a2c95-50d4-42bc-a460-f62cde1ce3e8","path":"float-validation.json"} -->
+<!-- vela:evidence {"run":"181a2c95-50d4-42bc-a460-f62cde1ce3e8","path":"compile-matrix.json"} -->
+
 
 In an isolated GL dispatch, preset P3 and manual (680,320), (265,690), (150,60) in thousandths produced identical tables and SDR/HDR sample values on llvmpipe. The single-workgroup P3 bake differed from the four-dispatch bake by at most 0.00000346 in the EO12 table. All 54 packaged GLSL variants compiled, including manual exposure, TAA off, custom target, and absent, disabled and enabled HDR interfaces. The 65 × 37 weighted-histogram fixture yielded +7.355 EV for the dark uniform scene and the same scene with a small bright emitter, −0.456 EV for bright snow, and +6.668 EV for a dark cave with a bright exit. These values describe the synthetic fixture.
 
@@ -203,7 +210,7 @@ The AgX choice image, input identifiers and baseline script are in project Vela 
 
 候选实验仍按显示器原色在 setup 中制表。192 个色相、每个色相 15 个饱和度各自取 79 个亮度样本，同一方向的样本共用 11 个插值系数。枚举这些方向仅访问 7,203 个网格节点中的 4,168 个，原型在格线附近多留 12 个节点。需要拟合的控制点由 79,233 减至 45,980，227,520 个训练样本全部保留。将四邻点的系数按方向各读一次，源码中的控制点读取由 10,010,880 次减至 126,720 次。P3、Rec.2020、手填 P3 和窄色域在 llvmpipe 上逐项对照，每个目标共 9,417 个有效 LUT 表值，最大绝对差为 `1.67e-6`。`builds/skibidi-setup-20261122/check_fit.py` 可重做软件对照，`software.json` 保存四组结果。
 
-**2.1 保留现行 dense 制表。** 在 RTX 3080 Ti、NVIDIA 617.42、无头 OpenGL 4.6 上，按方向拟合的 rays 将默认 P3 的制表派发从 6.77 ms 缩短到 4.59 ms。两种程序在初始化或重设目标时各派发一次。首次观测的 P3 驱动链接却从 599 ms 增到 755 ms，单次派发节省的约 2 ms 无法抵消这次链接增加的 156 ms。
+**早期 2.1 HDR 在 EO18 路径保留了 dense 制表。** 在 RTX 3080 Ti、NVIDIA 617.42、无头 OpenGL 4.6 上，按方向拟合的 rays 将默认 P3 的制表派发从 6.77 ms 缩短到 4.59 ms。两种程序在初始化或重设目标时各派发一次。首次观测的 P3 驱动链接却从 599 ms 增到 755 ms，单次派发节省的约 2 ms 无法抵消这次链接增加的 156 ms。
 
 | 目标 | GLSL 编译，dense / rays（ms） | 首次观测的链接，dense / rays（ms） | 重开进程后的链接，dense / rays（ms） | GPU 派发，dense / rays（ms） |
 | --- | ---: | ---: | ---: | ---: |
