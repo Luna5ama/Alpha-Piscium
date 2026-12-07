@@ -44,6 +44,8 @@ Shadesmith 与 Kotlin 重新生成属性，ReSTIR-CV 布局检查通过。全量
 <!-- vela:evidence {"run":"35a311df-cc8f-467b-9e29-1de3c0dae49c","path":"report.md"} -->
 
 封存原件包括旧 Iris 的四帧 GPU 读回、两版实载日志与截图、共享任务回执及离线复核输入。
+AP-10 槽位收尾时逐件核对 SHA-256 并转存到项目本机的 `.vela/local/evidence/ssbo-allocation-2-0/`。
+[官方 Iris 验收](../../.vela/local/evidence/ssbo-allocation-2-0/db315285-2c8b-43a4-894d-77276ecc5b8a/report.md) · [共享 Vibris 验收](../../.vela/local/evidence/ssbo-allocation-2-0/35a311df-cc8f-467b-9e29-1de3c0dae49c/report.md) · [原件 SHA-256](../../.vela/local/evidence/ssbo-allocation-2-0/sha256.json)
 
 <!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"Camera.java"} -->
 <!-- vela:evidence {"run":"db315285-2c8b-43a4-894d-77276ecc5b8a","path":"check-expanded.py"} -->
