@@ -138,6 +138,28 @@ void main() {
         debugOutput(texelPos, outputColor);
         #endif
 
+        #if defined(AP_HDR_OUTPUT) && SETTING_DRT_TYPE == 0 && defined(SETTING_TAA) && SETTING_DEBUG_OUTPUT != 3
+        vec3 backgroundScene = outputColor.rgb;
+        vec3 foregroundScene = vec3(0.0);
+        float visibleCoverage = 0.0;
+        int layerCount = 1;
+        float coverage = abs(edge.a);
+        if (radianceWeight < 0.999 && coverage > 0.0 && coverage < 1.0 && any(notEqual(sceneContrast, vec3(0.0)))) {
+            vec3 exposedContrast = sceneContrast * exp2(global_aeData.cameraEV);
+            backgroundScene = max(outputColor.rgb - coverage * exposedContrast, 0.0);
+            foregroundScene = max(outputColor.rgb + (1.0 - coverage) * exposedContrast, 0.0);
+            visibleCoverage = temporal_visibleSkyCoverage(texelPos, surface, coverage);
+            layerCount = 2;
+        }
+
+        vec3 gradedColor = vec3(0.0);
+        for (int layer = 0; layer < layerCount; ++layer) {
+            vec3 scene = layer == 0 ? backgroundScene : foregroundScene;
+            vec3 gradedLayer = displayGraded(post_applyPurkinje(scene));
+            gradedColor = layer == 0 ? gradedLayer : mix(gradedColor, gradedLayer, visibleCoverage);
+        }
+        outputColor.rgb = displayEncodeHDR(gradedColor);
+        #else
         #if defined(SETTING_TAA) && SETTING_DEBUG_OUTPUT != 3
         float coverage = abs(edge.a);
         if (radianceWeight < 0.999 && coverage > 0.0 && coverage < 1.0 && any(notEqual(sceneContrast, vec3(0.0)))) {
@@ -152,6 +174,7 @@ void main() {
             outputColor.rgb = post_applyPurkinje(outputColor.rgb);
             _displaytransform_DRT_apply(outputColor);
         }
+        #endif
         #if defined(SETTING_TAA) && SETTING_DEBUG_OUTPUT == 0
         bool moving = false;
         if (appearance) {
