@@ -30,9 +30,17 @@ float skConeInverse(float x) {
     float b = texelFetch(usam_skibidiCones, ivec2(lo + 1, 0), 0).g;
     return fma(p - float(lo), b - a, a);
 }
+mat3 skAnchorToXYZ() {
+    // HDR extends the 100-nit BT.709 anchor before allocating display gamut.
+    #if defined(HDR_MOD_INSTALLED) && defined(HDR_ENABLED)
+    return rec709ToXYZ();
+    #else
+    return targetGamutToXYZ();
+    #endif
+}
 vec3 skTargetRGB(float t, vec2 ab) {
     float j = t * skJWhite;
     vec3 cone = skFromOpponent * vec3(j / (.44 + .56 * j), ab + skGray(t));
     vec3 lms = vec3(skConeInverse(cone.r), skConeInverse(cone.g), skConeInverse(cone.b));
-    return inverse(targetGamutToXYZ()) * skLmsToXYZ * lms;
+    return inverse(skAnchorToXYZ()) * skLmsToXYZ * lms;
 }
