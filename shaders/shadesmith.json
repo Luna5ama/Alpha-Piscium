@@ -98,11 +98,6 @@
             "width": 79,
             "height": 257
         },
-        "persistent_drtGeometry": {
-            "format": "R32F",
-            "width": 145,
-            "height": 81
-        },
         "persistent_multiSctrLUT": {
             "format": "RGBA16F",
             "width": 32,

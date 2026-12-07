@@ -55,14 +55,8 @@ float skCurveRow(float degrees) {
     }
     return (row + (degrees - start) / (end - start) + .5) / 79.;
 }
-vec3 drt_skibidi_ap0(vec3 ap0) {
-    ap0 = mix(ap0, sign(ap0) * 65504., isinf(ap0));
-    ap0 = mix(ap0, vec3(0.), isnan(ap0));
-    vec3 raw = skAP0To2020 * ap0;
+vec3 skV44Anchor(vec3 ap0, vec3 raw, vec3 gain, vec3 bias, vec3 power, float sat) {
     vec3 encoded = skAnchor(raw);
-    vec3 gain, bias, power;
-    float sat;
-    displayLookParameters(gain, bias, power, sat);
     vec3 graded = pow(max(encoded * gain + bias, 0.), power);
     float luma = dot(graded, vec3(.2126, .7152, .0722));
     graded = clamp(luma + sat * (graded - luma), 0., 1.);
@@ -93,7 +87,7 @@ vec3 drt_skibidi_ap0(vec3 ap0) {
     rank *= 1. - .15 * skRamp((jab.x - .52) / .41) * (1. - rank);
     vec2 ray = vec2(cos(angle) * .25, sin(angle) / 9.);
     vec3 delta = vec3(ray, (-ray.x - 15. * ray.y) / 3.);
-    float width = skMin(inverse(rec709ToXYZ()) * delta) / skMin(inverse(targetGamutToXYZ()) * delta);
+    float width = skMin(inverse(rec709ToXYZ()) * delta) / skMin(inverse(skAnchorToXYZ()) * delta);
     float outer = mix(envelope.x, envelope.y, w) * sat / (1. + .3 * w) * width;
     if (guard > 0.) {
         float level = 1. - sqrt(max(1. - jab.x, 0.));
@@ -118,5 +112,30 @@ vec3 drt_skibidi_ap0(vec3 ap0) {
             persistent_skibidiShell_sample((vec2(ah, jab.x) * vec2(512., 256.) + .5) / vec2(513., 257.)).r;
         rgb = skTargetRGB(jab.x, dir * min(cap, radius));
     }
-    return inverse(rec709ToXYZ()) * targetGamutToXYZ() * clamp(rgb, 0., 1.);
+    #ifdef AP_HDR_OUTPUT
+    return clamp(rgb, 0., 1.);
+    #else
+    return inverse(rec709ToXYZ()) * skAnchorToXYZ() * clamp(rgb, 0., 1.);
+    #endif
+}
+
+#ifdef AP_HDR_OUTPUT
+#include "SkibidiHDR.glsl"
+#endif
+
+vec3 drt_skibidi_ap0(vec3 ap0) {
+    ap0 = mix(ap0, sign(ap0) * 65504., isinf(ap0));
+    ap0 = mix(ap0, vec3(0.), isnan(ap0));
+    vec3 raw = skAP0To2020 * ap0;
+    vec3 gain, bias, power;
+    float sat;
+    displayLookParameters(gain, bias, power, sat);
+    vec3 anchor = skV44Anchor(ap0, raw, gain, bias, power, sat);
+    #ifdef AP_HDR_OUTPUT
+    float peak = hdrPeakRatio();
+    vec3 rec2020 = skHDRFromAnchor(raw, anchor, 1. / peak, sat);
+    return skHDRToLinear709(rec2020) * peak;
+    #else
+    return anchor;
+    #endif
 }

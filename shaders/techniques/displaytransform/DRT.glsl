@@ -17,11 +17,7 @@ float hdrPeakRatio() {
 #include "DisplayLookParameters.glsl"
 
 #if SETTING_DRT_TYPE == 0
-#ifdef AP_HDR_OUTPUT
-#include "Skibidi.glsl"
-#else
 #include "SkibidiV44.glsl"
-#endif
 // Iris still loads the previously saved AgX value 4.
 #elif SETTING_DRT_TYPE == 1 || SETTING_DRT_TYPE == 4
 #include "AgX.glsl"
@@ -75,7 +71,7 @@ vec3 displayLook(vec3 val) {
 vec3 displayGraded(vec3 scene) {
     vec4 color = vec4(displayLinear(scene), 1.0);
     #ifdef AP_HDR_OUTPUT
-    #if SETTING_TONE_MAPPING_LOOK != 0
+    #if SETTING_DRT_TYPE != 0 && SETTING_TONE_MAPPING_LOOK != 0
     // One maps to the scene paper white. Retain signed wide-gamut channels and highlights above one.
     vec3 encoded = sign(color.rgb) * colors_oetf(COLORS_TF_SRGB, abs(color.rgb));
     encoded = displayLook(encoded);
