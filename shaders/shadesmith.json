@@ -78,7 +78,7 @@
         "history_temporalAppearance": "RGBA16F",
         "history_temporalRadianceEven": "R32UI",
         "history_temporalRadianceOdd": "R32UI",
-        "transient_temporalContrast": "R32UI",
+        "transient_temporalObservation": "R32UI",
         "transient_translucentZLayer1": "RG32UI",
         "transient_translucentZLayer2": "RG32UI",
         "transient_translucentZLayer3": "RG32UI",

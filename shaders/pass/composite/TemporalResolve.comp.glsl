@@ -10,6 +10,7 @@ layout(rgba16f) uniform writeonly image2D uimg_main;
 
 #ifdef SETTING_TAA
 #include "/techniques/temporal/Coverage.glsl"
+#include "/techniques/temporal/CoveredRadiance.glsl"
 #include "/techniques/temporal/History.glsl"
 #include "/techniques/temporal/SignalMoment.glsl"
 #include "/util/Dither.glsl"
@@ -243,7 +244,7 @@ vec3 temporal_predictPoint(vec2 previousUV, ivec2 pixel, uvec2 state) {
     return mean * (1.0 + dot(slope, position));
 }
 
-void temporal_storeHistory(ivec2 pixel, vec4 color, vec4 edge, uint depth, vec2 moment, float confidence, float response, vec2 normal) {
+void temporal_storeHistory(ivec2 pixel, vec4 color, vec4 edge, uint depth, vec2 moment, float confidence, float response, vec2 normal, uint observedRay) {
     uint packedState = temporal_packState(moment, confidence, response, normal);
     uvec4 state = uvec4(depth, packedState, 0u, 0u);
     if (temporal_evenFrame()) {
@@ -255,7 +256,7 @@ void temporal_storeHistory(ivec2 pixel, vec4 color, vec4 edge, uint depth, vec2 
         history_temporalEdgeOdd_store(pixel, edge);
         history_temporalStateOdd_store(pixel, state);
     }
-    transient_temporalContrast_store(pixel, uvec4(temporal_packContrast(edge.rgb * ((depth & TEMPORAL_CUTOUT_LAYER) != 0u ? 1.0 : confidence))));
+    transient_temporalObservation_store(pixel, uvec4(observedRay));
 }
 
 TemporalFootprint temporal_missedStrip(ivec2 center, vec2 query, vec2 renderToOutput,
@@ -292,6 +293,22 @@ vec2 temporal_moveEdgeRow(vec2 level, float shift) {
     vec2 split = clamp(vec2(1.0 + shift), start, end);
     return vec2(dot(split - clamp(vec2(shift), start, end), vec2(1.0)),
         dot(clamp(vec2(2.0 + shift), start, end) - split, vec2(1.0)));
+}
+
+// Three parallel rows (or columns) that repeat the same binary edge
+// bracket it between the outer and middle rays. A pixel wholly beyond
+// that bracket is visible even on a phase with no ray of its own.
+vec2 temporal_silhouetteInterval(vec2 sparseCenter, bool sparseForeground, vec2 offset, vec2 scale) {
+    // All nine taps have positive weight. Three hits have centroid ±1
+    // along an axis only when all three are on its outer row or column.
+    vec2 side = sparseCenter - offset;
+    bool vertical = abs(side.x) > 0.99999;
+    if (!vertical && abs(side.y) <= 0.99999) return vec2(0.0, 1.0);
+    float direction = sign(vertical ? side.x : side.y);
+    float spacing = vertical ? scale.x : scale.y;
+    float middle = direction * (vertical ? offset.x : offset.y) * spacing;
+    vec2 sparse = clamp(vec2(0.5 - middle - spacing, 0.5 - middle), 0.0, 1.0);
+    return sparseForeground ? sparse : 1.0 - sparse.yx;
 }
 
 void main() {
@@ -478,6 +495,18 @@ void main() {
         }
     }
 
+    // A distant leaf against a bank can lose neighborhood support for just
+    // one jitter phase. A valid center ray from that phase still measures
+    // the background visible through the opening of a stationary pixel.
+    bool hasFoliage = layerEligible && finiteNeighborhood && foregroundSamples > 0;
+    bool stationaryBacking = stationary && (previousState.x & 3u) == 1u &&
+        !material.temporalReactive && !material.isHand && texelFetch(usam_overlays, center, 0).a == 0.0;
+    uint observedRay = TEMPORAL_NO_RAY;
+    if (hasFoliage || stationaryBacking) {
+        vec3 point = texelFetch(usam_main, center, 0).rgb;
+        if (!any(isnan(point)) && !any(isinf(point))) observedRay = temporal_packRadiance(point, hasFoliage);
+    }
+
     // Integrate the binary terrain hit independently of radiance. A bright
     // receiver and sky can both be seen through the same leaf openings.
     if (layerEligible && finiteNeighborhood && texelFetch(usam_overlays, center, 0).a == 0.0) {
@@ -486,8 +515,11 @@ void main() {
         // covered phase only when its foreground depth still agrees.
         bool priorSky = (previousState.x & TEMPORAL_CUTOUT_LAYER) != 0u
             && (previousState.y & (1u << 12u)) != 0u;
-        bool skyLayer = backing.a > 0.0 || (priorSky && leaf.a > 0.0
-            && temporal_sameSurface(oldDepth, max(nearLeaf, nearOpaque)));
+        // A fixed ray may see different leaves or opaque branches at each
+        // jitter phase. Keep the sky/geometry partition while that foreground
+        // depth is still in the footprint, including an all-opaque phase.
+        bool skyLayer = backing.a > 0.0 || (priorSky && ((stationary && surfacePresent)
+            || (leaf.a > 0.0 && temporal_sameSurface(oldDepth, max(nearLeaf, nearOpaque)))));
         if (skyLayer) {
             leaf += opaque;
             leafPosition += opaquePosition;
@@ -633,6 +665,16 @@ void main() {
                 float edgeCoverage = clamp(0.5 + centerDistance / max(projectedWidth, 1e-4), 0.0, 1.0);
                 float edgeSupport = pair ? smoothstep(0.25, 0.9, separation2) : 0.0;
                 spatialCoverage = mix(spatialCoverage, edgeCoverage, 0.65 * edgeSupport);
+                if (!stationary && pair) {
+                    float mixedSupport = smoothstep(1.0, 3.0, float(min(foregroundSamples, 9 - foregroundSamples)));
+                    // The existing 3x3 material count supplies a phase-insensitive area estimate.
+                    // Let it steady the narrow subpixel estimate where both layers have support.
+                    float neighborhoodCoverage = float(foregroundSamples) / 9.0;
+                    // A receding silhouette may still surround a sky ray. Nearby foliage
+                    // cannot increase the area of a footprint already measured to be open.
+                    if (skyLayer && depth <= -65535.0) neighborhoodCoverage = min(neighborhoodCoverage, spatialCoverage);
+                    spatialCoverage = mix(spatialCoverage, neighborhoodCoverage, 0.50 * mixedSupport);
+                }
                 vec3 front = missed ? oldForeground : leaf.rgb / leaf.a;
                 vec3 back = onlyLeaf ? oldBackground : backing.rgb / backing.a;
                 float coverage = spatialCoverage;
@@ -677,7 +719,9 @@ void main() {
                     float uncertainty = clamp(replacement + blur * 0.25, 0.0, 1.0);
                     float historyWeight = min(oldFrames, 1.0 / (1.0/384.0 + 0.18 * uncertainty));
                     age = max(historyWeight + weight, 0.125);
-                    float gain = weight / age;
+                    // A direct hit is a point measurement, even after the
+                    // previous footprint loses most of its valid area.
+                    float gain = weight / (age + ((!stationary && observedPair && foregroundSamples >= 2 && foregroundSamples <= 7 && !(skyLayer && hit == 0.0)) ? 3.0 : 0.0));
                     float residual = hit - predictedHit;
                     coverage = clamp(prior + gain * residual, 0.0, 1.0);
                     cm = oldMoment + gain * 0.25 * signs * residual;
@@ -706,10 +750,42 @@ void main() {
                     }
                     float fgWeight = clamp(fgSupport, 0.0, 1.0) * fgAge / max(fgAge + weight * hit, 1e-4);
                     float bgWeight = clamp(bgSupport, 0.0, 1.0) * bgAge / max(bgAge + weight * (1.0 - hit), 1e-4);
-                    vec3 fgSample = weight * hit > 0.0 ? point.color : front;
+                    // A partially shifted history has already been low-pass filtered.
+                    // Assimilate a nearby foreground ray according to its distance
+                    // from this output pixel. Coverage still uses the footprint hit.
+                    float fgObservation = weight * hit;
+                    if (!stationary && hit > 0.0 && !missed) {
+                        vec2 tent = max(vec2(1.0) - abs(point.position), vec2(0.0));
+                        fgObservation = max(fgObservation, tent.x * tent.y);
+                        float diffusion = max(interpolation.x, interpolation.y);
+                        fgAge = min(fgAge, 1.0 / (1.0 / 128.0 + diffusion));
+                        fgWeight = clamp(fgSupport, 0.0, 1.0) * fgAge / max(fgAge + fgObservation, 1e-4);
+                    }
+                    // Foreground reprojection does not transport the backing
+                    // under parallax. With no direct ray its nominal age alone
+                    // would give the displaced old endpoint full weight.
+                    if (!onlyLeaf && parallax > 0.0) {
+                        bgWeight *= 1.0 - smoothstep(0.25, 1.0, parallax);
+                    }
+                    vec3 fgSample = fgObservation > 0.0 ? point.color : front;
                     vec3 bgSample = weight * (1.0 - hit) > 0.0 ? point.color : back;
                     front = mix(fgSample, oldForeground, fgWeight);
                     back = mix(bgSample, oldBackground, bgWeight);
+                }
+                if (!stationary && observedPair && parallax > 0.75 && (foregroundSamples == 3 || foregroundSamples == 6)) {
+                    bool sparseForeground = foregroundSamples == 3;
+                    vec2 interval = temporal_silhouetteInterval(sparseForeground ? frontCenter : backCenter,
+                        sparseForeground, vec2(center) - renderQuery, renderToOutput);
+                    float bounded = clamp(coverage, interval.x, interval.y);
+                    if (bounded != coverage) {
+                        // Adding or removing a uniform portion of the remaining
+                        // class scales its centered moments by the same factor.
+                        float keep = bounded < coverage ? bounded / max(coverage, 1e-6)
+                            : (1.0 - bounded) / max(1.0 - coverage, 1e-6);
+                        cm *= keep;
+                        diagonal *= keep;
+                        coverage = bounded;
+                    }
                 }
                 coverage = unpackHalf2x16(packHalf2x16(vec2(clamp(coverage, 0.0, 1.0), 0.0))).x;
                 vec3 contrast = front - back;
@@ -719,7 +795,7 @@ void main() {
                 uint flags = (temporal_packDepth(fgDepth, true, false, false, min(mag, 0.125)) & ~7168u) | TEMPORAL_CUTOUT_LAYER;
                 if (missed) flags |= (bitfieldExtract(seed, 10, 3) + 1u) << 10u;
                 temporal_storeHistory(outputPixel, vec4(rgb, age), vec4(contrast, coverage), flags,
-                    cm * temporal_signal(contrast) / max(temporal_signal(rgb), 1e-6), skyLayer ? 1.0 / 31.0 : 0.0, 2.0 * diagonal, n);
+                    cm * temporal_signal(contrast) / max(temporal_signal(rgb), 1e-6), skyLayer ? 1.0 / 31.0 : 0.0, 2.0 * diagonal, n, observedRay);
                 return;
             }
         }
@@ -1044,7 +1120,7 @@ void main() {
     signalMoment = clamp(signalMoment, -signalBound, signalBound);
     vec2 relativeMoment = meanSignal > 1e-6 ? signalMoment / meanSignal : vec2(0.0);
     uint historyDepth = temporal_packDepth(depth, cutoutPresent, material.temporalReactive, skyOnlyHistory, dot(moment, normal));
-    temporal_storeHistory(outputPixel, vec4(outputColor, frames), edge, historyDepth, relativeMoment, confidence, response, normal);
+    temporal_storeHistory(outputPixel, vec4(outputColor, frames), edge, historyDepth, relativeMoment, confidence, response, normal, observedRay);
 }
 
 #else

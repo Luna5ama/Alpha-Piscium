@@ -132,6 +132,19 @@ void _displaytransform_DRT_apply(inout vec4 color) {
     #endif
 }
 
+// Mix two already encoded output colors by their display-linear contribution.
+vec3 displayMixOutputs(vec3 a, vec3 b, float weight) {
+    #ifdef AP_HDR_OUTPUT
+    vec3 x = sign(a) * colors_eotf(COLORS_TF_SRGB, abs(a));
+    vec3 y = sign(b) * colors_eotf(COLORS_TF_SRGB, abs(b));
+    vec3 linear = mix(x, y, weight);
+    return sign(linear) * colors_oetf(COLORS_TF_SRGB, abs(linear));
+    #else
+    return colors_oetf(COLORS_OUTPUT_TF, mix(colors_eotf(COLORS_OUTPUT_TF, a),
+        colors_eotf(COLORS_OUTPUT_TF, b), weight));
+    #endif
+}
+
 vec3 displayCoverage(vec3 backgroundScene, vec3 foregroundScene, float coverage) {
     vec3 foreground = displayGraded(foregroundScene);
     vec3 background = displayGraded(backgroundScene);

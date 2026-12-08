@@ -91,25 +91,4 @@ float temporal_stripHalfWidth(vec2 normal, float center, float coverage) {
     return 0.5 * (lower + upper);
 }
 
-// Three signed 9-bit mantissas and a shared 5-bit exponent. The color
-// transport is only for the display pass. Full precision stays in history.
-uint temporal_packContrast(vec3 rgb) {
-    float maxMagnitude = min(max(max(abs(rgb.r), abs(rgb.g)), abs(rgb.b)), 65504.0);
-    if (maxMagnitude == 0.0) return 0u;
-    int exponent = int(clamp(ceil(log2(maxMagnitude * (1.0 / 255.0))), -23.0, 8.0));
-    ivec3 mantissa = ivec3(round(clamp(rgb * exp2(float(-exponent)), -255.0, 255.0)));
-    uvec3 fields = uvec3(mantissa) & 511u;
-    return fields.x | (fields.y << 9u) | (fields.z << 18u) | (uint(exponent + 23) << 27u);
-}
-
-vec3 temporal_unpackContrast(uint encoded) {
-    ivec3 mantissa = ivec3(
-        bitfieldExtract(int(encoded), 0, 9),
-        bitfieldExtract(int(encoded), 9, 9),
-        bitfieldExtract(int(encoded), 18, 9)
-    );
-    int exponent = int(encoded >> 27u) - 23;
-    return vec3(mantissa) * exp2(float(exponent));
-}
-
 #endif
