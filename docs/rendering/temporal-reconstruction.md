@@ -756,3 +756,13 @@ Vibris 实载普通提交，Iris 1.10.6-vibris.3。计时按旧、新、新、�
 <!-- vela:evidence {"run":"14bd74b5-8a57-414f-a6f4-2d0ab4511668","path":"centroid-equivalence.json"} -->
 <!-- vela:evidence {"run":"14bd74b5-8a57-414f-a6f4-2d0ab4511668","path":"centroid-time-moving/time.json"} -->
 <!-- vela:evidence {"run":"14bd74b5-8a57-414f-a6f4-2d0ab4511668","path":"centroid-time-static/time.json"} -->
+
+### 叶片亚像素收敛合入 2.1/dev
+
+2026-12-08 按用户批准，把 `2.1/leaf-subpixel-convergence` 的 `991dff5f0` 与 Skibidi v44 HDR 集成后的 `b7b119908` 合成 `64e08b0a7`，直接推到 `origin/2.1/dev`。合并没有文本冲突。两侧都改了 `PostComposite`、`DRT.glsl` 和 `shadesmith.json`：HDR 侧新增 Skibidi 分层分级分支，叶片侧改了 `sceneContrast` 的来源与外观历史混合。两个分支读同一个 `sceneContrast`。`displayMixOutputs` 与 `displayEncodeHDR` 都在纸白缩放后的 sRGB 编码空间混合，所以合并后的行为就是两侧改动的并集。Shadesmith 和选项生成器重生成的 `Textile.glsl` 与 `shaders.properties` 与合并结果逐字一致。上表的画质和耗时沿用 `991dff5f0` 的实测，合并没有改变它们涉及的通道。
+
+Vibris 用 Iris 1.10.6-vibris.3、RTX 3080 Ti 和 NVIDIA 617.42，在 `shadow-forest-1-1080p` 实载 `64e08b0a7`，116 个程序全部编译通过，出图正常。Iris 预处理会去掉 HDR 分支，因此另把原始入口展开后用 glslang 编译：`composite67_a` 覆盖 HDR 开启、安装未开启、未安装三种状态 × DRT 0–3 × Look 0/3，加上 `final.fsh`，27 个变体全部通过。
+
+<!-- vela:evidence {"run":"3362aaee-70a4-45f7-9b32-0f4380c6e76f","path":"compile-validate/result.json"} -->
+<!-- vela:evidence {"run":"3362aaee-70a4-45f7-9b32-0f4380c6e76f","path":"load-forest/result.json"} -->
+<!-- vela:evidence {"run":"3362aaee-70a4-45f7-9b32-0f4380c6e76f","path":"hdr-matrix/compile-matrix.json"} -->
