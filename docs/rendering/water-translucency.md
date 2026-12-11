@@ -47,6 +47,46 @@ When `SETTING_WATER_CAUSTICS` is enabled:
 
 All three programs are disabled together when the setting is off.
 
+### 2026-12-10 焦散／SSS 接收滤波与 SPD 金字塔暂停记录
+
+用户决定暂时搁置焦散／SSS 接收滤波降噪和 SPD 金字塔，原话为「sss/焦散降噪和spd暂时搁置」。两条线仅在用户明确要求重启时恢复。暂停期间不定时复查，不安排 GPU 作业。保留 AP-5、AP-17、AP-19、AP-20 的本地检出、分支和已封存证据。
+
+#### 已有结论与证据
+
+运行路径相对于主检出 `I:/code/mcshaders/Alpha-Piscium`。
+
+| 项目 | 结论 | 检出、修订与证据 |
+| --- | --- | --- |
+| 加宽递归档 | 已在 `origin/2.2/dev@e51045a7`。 | AP-17 `2.2/caustics-pyramid-wider@e51045a7e`。加宽试验见 `.vela/local/runs/916f7344-d31f-4af6-a882-1c1e5d168b02/report.md`，此前滤波试点见 `.vela/local/runs/d374fb64-4846-44ec-9c65-1212198dca9b/report.md`。 |
+| 自写紧凑版 | 技术复验通过。森林和河床 1080p／1440p 的配对结果中，所测链路比加宽版每帧省 0.234–0.445 ms。是否进入 `2.2/dev` 取决于观感，现已搁置。 | AP-5 `2.2/exp/receiver-filter-compact-trial@71f3a97ff`。复验与画面对照见 `.vela/local/runs/1f974c4f-955b-4741-9e08-24630b5762ed/report.md`。 |
+| 两级 SPD 适配 | 实机滤波链比自写两级慢约 0.005–0.010 ms。保留自写两级。 | AP-19 `2.2/exp/receiver-guided-spd-pyramid@9bf62179c`。实机对照见 `.vela/local/runs/85887165-55cd-4e93-badf-dcac86ab58a4/summary.md`。 |
+| 更深 SPD 金字塔 | 返工扩到 2–6 级和半径 0–4 档。全部级数与档位组合通过编译，实机比较了其中十组配置。默认级数和半径待定。 | AP-20 `2.2/exp/receiver-spd-deeper@856779475`，实测着色器修订 `898f3dc0a`。代价与画面观察见 `.vela/local/runs/996f3f42-8ac7-4f82-b3db-62f6c2bc99bf/report.md`。 |
+
+<!-- vela:evidence {"run":"1f974c4f-955b-4741-9e08-24630b5762ed","path":"report.md"} -->
+<!-- vela:evidence {"run":"85887165-55cd-4e93-badf-dcac86ab58a4","path":"summary.md"} -->
+<!-- vela:evidence {"run":"996f3f42-8ac7-4f82-b3db-62f6c2bc99bf","path":"report.md"} -->
+
+#### 未决项
+
+- 紧凑版的观感取舍及是否进入 `2.2/dev`，沿用上表 AP-5 的复验原件。
+- SPD 的默认级数和半径，沿用上表 AP-19 和 AP-20 的实机对照。
+- 稀疏光子暗区颗粒，尚未立项，现有代码尚未为此修改。水下焦散在光子稀疏的暗区颗粒很重，亮纹区正常。用户截图在 [AP · 项目讨论](t3-thread://v2/f177d674-fd39-42e2-800d-0172ae75cc9c/import:codex:01a227f0-fedf-77a0-8468-4e5c31a7e04b)。
+
+##### 稀疏光子暗区颗粒
+
+接收滤波的采样权重由空间、深度和法线三项相乘，亮度不参与。[`CausticsPhotonTrace.comp.glsl`](../../shaders/pass/composite/CausticsPhotonTrace.comp.glsl) 每帧把一个阴影贴图纹素的光子面积贡献写入单个屏幕像素，因此稀疏暗区的大多数像素没有光子。接收滤波的范围也不随光子密度变化。[`ReceiverFilter.comp.glsl`](../../shaders/pass/composite/ReceiverFilter.comp.glsl) 的 `blend` 使用固定的细粗层混合基准，SPD 试验分支的 `receiverCoarseWeight()` 使用按均匀输入拟合的档位常数。
+
+数据来自封存的岸线输入 `.vela/local/runs/d4326ab5-378c-4f44-9fd1-ae32a166e054/visual-shore/a-raw.bin`，为 1280×720 中截取的 384×288 区域。该运行的 A 臂使用 AP-5 `2.2/exp/receiver-filter-compact-trial@71f3a97ff`。按 15×15 邻域的局部均值分档，变异系数包含真实焦散纹理造成的波动。
+
+| 15×15 局部均值 | 像素数 | 无光子占比 | 变异系数 |
+| --- | ---: | ---: | ---: |
+| 低于 0.25 | 7,324 | 80.6% | 2.56 |
+| 0.75–1.0 | 18,279 | 3.4% | 0.48 |
+
+<!-- vela:evidence {"run":"d4326ab5-378c-4f44-9fd1-ae32a166e054","path":"visual-shore/a-raw.bin"} -->
+
+待验证方案是在追踪阶段原子累加面积贡献的同时累加光子数，降采样时逐级向下汇总计数，重建时根据细层 3×3 邻域的光子数选择细层或更粗层，替代固定混合常数。该方案尚未实现或验证。若用户要求恢复，验收需比较暗档变异系数、亮纹峰值和深度台阶漏光，再测 1080p 与 1440p 的 GPU 时间。
+
 ### Receiver filtering pilot on 2.2
 
 The local candidate at `8dc11cc60` exposes the original PCSS caustic sampling, a 3×3 bilateral filter, and a two-level receiver pyramid in Water settings. The filter preserves the per-shadow-sample water-depth response at the receiver. Only the filtered coloured SSS term enters the direct composite. Both variants kept the stone beside backlit leaves free of SSS and retained the submerged-leaf contribution once across 21,466 jointly eligible pixels.
