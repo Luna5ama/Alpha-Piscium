@@ -16,7 +16,13 @@ For cross-version experiments and published work, use the shared topic and Vela 
 
 ## Deliver
 
+For local playtests and visual review, hand the user a ready-to-open Git worktree. Verify its shader entry points and generated files against the candidate, then give the absolute directory, branch, revision and any setting needed to see the change. Keep that checkout available through the review. Skip ZIP packaging for this handoff. Package a ZIP when the user asks for an archive or a release that distributes one.
+
 Keep work in progress and other checkouts intact. Before committing, run `git diff --check` and `git diff --cached --check`. Store raw captures and full logs in an ignored run directory or the project artifact store. In the existing Git topic, record the conclusion, conditions, source revision and a retrievable evidence location. For authorized publication, merge the approved changes locally into the named target, run the affected checks, and push that branch directly. Read back the remote commit and entry points. If the remote rejects the push, report the exact rule to the maintainer. Open a pull request only on explicit user request. Report what changed, what was removed, what was verified and where the result is available.
+
+Keep the main checkout on the current version’s development branch, currently `2.0/dev`. Use numbered sibling worktrees for feature branches and experiments.
+
+Name feature branches `<version>/<name>` and experimental or archived branches `<version>/exp/<name>`. The cross-version knowledge branch is `whole-bloom-dpf`.
 
 <!-- vela:worktrees -->
 ## Worktrees
