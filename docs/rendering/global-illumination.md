@@ -215,3 +215,21 @@ A viewport-margined Hi-Z test rejects fully separated screen segments before mar
 The bound belongs to the current material and face after its rotating clear. Shadow draws can only increase that unsigned alpha word, and the caller discards its previous value. The adjacent sprite-key update consumes the previous key from its own atomic maximum. Even a tied key enters the UV write. Keep that tie behavior when changing either layout. [Threshold snapshot](../../shaders/pass/begin/ClearVoxelData.comp.glsl) · [Shadow writer](../../shaders/pass/geometry/ShadowPass.vert.glsl)
 
 Against `8ce1cf34c`, packaged shaders from `fd0ff43c6` saved 0.174 ms in the basilica, 0.304 ms with non-cube geometry, 0.213 ms at night and 0.097 ms in the mirror room at 720p. These are per-frame GPU savings across the measured GI stages, shared Hi-Z, early global update and both terrain-shadow draws on an RTX 3080 Ti. The [four-hour tracing measurements](../experiments/2026-11-27-gi-tracing-4h.md) include pass costs, full-package comparisons, per-ray validation and motion captures.
+
+## Initial voxel model intersections, December 2026
+
+At pack load, [setup22](../../shaders/pass/setup/ClearVoxelFaceTexcoords.comp.glsl) projects the model texture onto
+three axes. The [interval table](../../shaders/techniques/voxel/VoxelQuadMasks.glsl) costs 1.6875 MiB. After the
+directional boxes clip the model range, the [initial trace](../../shaders/techniques/voxel/VoxelAlphaTest.glsl)
+uses three lookups to skip axis-aligned quads that cannot meet the ray segment. Surviving quads still take the
+exact intersection and alpha tests. General quads and the visibility pass retain their previous tests.
+
+Keep the bins closed at shared edges and extend the outside bins beyond the unit block. Pad the model-space
+endpoints for floating-point projection. A clipped range can start anywhere in a 16-quad group. Shift in ones
+for uncovered bits and test the rest of a long range explicitly. A zero-filled shift changed 1,172 results
+on the non-cube fixture. Equal-distance hits still retry earlier indices first after alpha rejection.
+
+At 720p on an RTX 3080 Ti, `3d771988c` saved 0.250 ms in the non-cube scene, 0.074 ms in the basilica and
+0.076 ms at night against `b2fe9c483` across the measured GI and terrain-shadow stages. Treat the mirror
+room as neutral. The [December experiment](../experiments/2026-12-17-voxel-tracing.md) includes the timing
+boundary, reload cost, paired results, coverage limits and the same-frame hit and color checks.
