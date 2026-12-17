@@ -59,6 +59,29 @@ before that configuration. On Iris 1.10.6-vibris.3, a reload of the 720p shadow-
 texture by default and eleven per texture with RTWSM debug enabled. The [original measurement](../experiments/2026-11-28-whole-renderer.md)
 also records the timing for the default path on two other scenes.
 
+## Near detail and warp stability
+
+On 2026-12-10 the maintainer reported that including distant terrain in the view degraded nearby shadows, that some
+regions with little visible shadow contribution received substantial detail, and that shadow edges moved on warp
+updates. The following observations apply to the source at `9428a05b78a3`. The contribution of each effect to the
+reported scene still needs a frame sequence.
+
+- Forward importance uses the current shadow projection. Backward importance writes into the same grid using the next
+  projection, before the surface shadow pass can return early for fully occluded, non-subsurface receivers. When the
+  fitted bounds change, equal bin indices can refer to different places. [Forward](../../shaders/pass/geometry/ShadowPass.vert.glsl),
+  [backward](../../shaders/techniques/rtwsm/Backward.glsl), [consumer](../../shaders/pass/composite/ShadowSample.comp.glsl)
+- Each axis takes a maximum along the other axis. Two diagonal peaks can increase density at both empty cross positions.
+  The reduction reads even indices along its scan direction. An isolated peak at `(41, 83)` enters neither axis, while
+  one at `(42, 84)` enters both. [Axis reduction](../../shaders/techniques/rtwsm/IMapCollapse.comp.glsl)
+- The history filter admits increases immediately and quantizes importance in quarter-octave steps. The final warp
+  normalizes each axis by its total. The prefix pass also indexes a 16-float shared array with local indices up to 255.
+  [Importance filter](../../shaders/techniques/rtwsm/IMapBlur.comp.glsl), [warp construction](../../shaders/techniques/rtwsm/GetWarp.comp.glsl)
+
+For a visual comparison, fix the sun and player position and turn until a distant hillside enters the frame beside a
+nearby fence shadow. Track the same fence edge in world space before TAA. Hold the fitted projection and the warp fixed
+in separate runs to distinguish their effects. A low sun with an off-screen caster also checks that a nearby receiver
+keeps its shadow when importance comes from visible surfaces.
+
 ## Distant Horizons
 
 [`scripts/shaders.properties`](../../scripts/shaders.properties) currently sets `dhShadow.enabled=false` because the

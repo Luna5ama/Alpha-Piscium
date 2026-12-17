@@ -16,4 +16,4 @@ Review the generated wrappers, option and Textile bindings, languages and final 
 
 ## Package or release
 
-For a local test ZIP, refresh any affected generated files, then run `kotlin make-zip.main.kts`. [Packaging](make-zip.kts) runs Shadesmith and assembles the pack under `../builds/`. Inspect the archive for the changed shader or asset. The [release script](release.main.kts) can switch branches, push tags, upload and announce a release. Run it only for an explicitly requested release from the intended revision.
+For local playtests, refresh the affected generated files in the worktree and hand over its root directory as described in the [project guide](../AGENTS.md#deliver). For a requested ZIP, run `kotlin make-zip.main.kts`. [Packaging](make-zip.kts) runs Shadesmith and assembles the pack under `../builds/`. Inspect the archive for the changed shader or asset. The [release script](release.main.kts) can switch branches, push tags, upload and announce a release. Run it only for an explicitly requested release from the intended revision.
