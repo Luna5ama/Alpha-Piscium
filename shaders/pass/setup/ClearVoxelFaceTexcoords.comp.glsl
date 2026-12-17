@@ -2,6 +2,9 @@
 #include "/Base.glsl"
 #define VOXEL_FACE_TEXCOORD_MODIFIER buffer
 #include "/techniques/voxel/VoxelFaceTexcoords.glsl"
+#include "/techniques/voxel/VoxelQuadMasks.glsl"
+
+layout(r32ui) uniform restrict writeonly uimage2D uimg_voxelQuadMasks;
 
 layout(local_size_x = 256) in;
 // Eight directional boxes per material cover the six face entries in the same dispatch.
@@ -39,8 +42,46 @@ uint voxel_shadowMaterialFlags(uint material) {
         | (uint(pbr.isFullCube || hasModel || pbr.emissive > 0.0) << 1u) | uint(pbr.isFullCube);
 }
 
+vec3 axisAlignedExtent(float axis, vec2 halfSize) {
+    return axis < 253.5 / 255.0 ? vec3(0.0, halfSize) :
+        (axis < 254.5 / 255.0 ? vec3(halfSize.x, 0.0, halfSize.y) : vec3(halfSize, 0.0));
+}
+
+void buildQuadMasks(int index) {
+    const int groupsPerRow = VOXEL_QUADS_PER_ROW / VOXEL_QUAD_GROUP;
+    int rows = imageSize(uimg_voxelQuadMasks).y;
+    if (index >= 3 * rows) return;
+    int axis = index / rows;
+    int row = index % rows;
+    ivec2 first = ivec2((row % groupsPerRow) * VOXEL_QUAD_GROUP, row / groupsPerRow);
+    uvec2 edges[VOXEL_QUAD_BINS];
+    for (int i = 0; i < VOXEL_QUAD_BINS; ++i) edges[i] = uvec2(0u);
+    for (int q = 0; q < 32 && first.x + q < VOXEL_QUADS_PER_ROW; ++q) {
+        ivec2 tc = ivec2((first.x + q) * 2, first.y);
+        vec4 centerAxis = texelFetch(usam_blockModelQuads, tc, 0);
+        vec2 halfSize = texelFetch(usam_blockModelQuads, tc + ivec2(1, 0), 0).zw + 1e-6;
+        float extent = axisAlignedExtent(centerAxis.w, halfSize)[axis];
+        float lo = centerAxis[axis] - extent;
+        float hi = centerAxis[axis] + extent;
+        for (int i = 0; i < VOXEL_QUAD_BINS; ++i) {
+            if (hi >= float(i) / float(VOXEL_QUAD_BINS)) edges[i].x |= 1u << q;
+            if (lo <= float(i + 1) / float(VOXEL_QUAD_BINS)) edges[i].y |= 1u << q;
+        }
+    }
+    // The first and last bins also include geometry just outside the unit block.
+    edges[0].x = 0xffffffffu;
+    edges[VOXEL_QUAD_BINS - 1].y = 0xffffffffu;
+    for (int hi = 0; hi < VOXEL_QUAD_BINS; ++hi) {
+        for (int lo = 0; lo <= hi; ++lo) {
+            int column = axis * VOXEL_QUAD_INTERVALS + hi * (hi + 1) / 2 + lo;
+            imageStore(uimg_voxelQuadMasks, ivec2(column, row), uvec4(edges[lo].x & edges[hi].y));
+        }
+    }
+}
+
 void main() {
     uint index = gl_GlobalInvocationID.x;
+    buildQuadMasks(int(index));
     if (index < VOXEL_FACE_TEXCOORD_COUNT) {
         voxel_faceTexcoords[index] = uvec2(0u);
         voxel_faceAlpha[index] = 0u;
@@ -74,8 +115,7 @@ void main() {
         vec2 halfSize = normalYZHalfSize.zw;
         vec3 extent;
         if (axisAligned) {
-            extent = centerAxis.w < 253.5 / 255.0 ? vec3(0.0, halfSize) :
-                (centerAxis.w < 254.5 / 255.0 ? vec3(halfSize.x, 0.0, halfSize.y) : vec3(halfSize, 0.0));
+            extent = axisAlignedExtent(centerAxis.w, halfSize);
         } else {
             vec3 normal = vec3(centerAxis.w, normalYZHalfSize.xy) * (255.0 / 126.0) - 1.0;
             vec3 axis = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
