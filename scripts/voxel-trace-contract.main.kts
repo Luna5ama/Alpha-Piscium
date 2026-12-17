@@ -57,6 +57,8 @@ fun reject(text: String, pattern: Regex, label: String) {
 val mappings = read("shaders/block.properties")
 val models = read("shaders/techniques/voxel/BlockModels.glsl")
 val alphaTest = read("shaders/techniques/voxel/VoxelAlphaTest.glsl")
+val quadMasks = read("shaders/techniques/voxel/VoxelQuadMasks.glsl")
+val setupModels = read("shaders/pass/setup/ClearVoxelFaceTexcoords.comp.glsl")
 val hardcoded = read("shaders/util/HardcodedPBR.glsl")
 val trace = read("shaders/techniques/voxel/VoxelTrace.glsl")
 val initialTrace = read("shaders/pass/composite/GIReSTIRInitalSampleVoxelFallback.comp.glsl")
@@ -149,6 +151,41 @@ fun checkQuadProperty(text: String, label: String) {
 checkQuadProperty(properties, "maintained properties")
 checkQuadProperty(finalProperties, "final properties")
 
+// The setup dispatch and the initial trace share one row per overlapping group of quads.
+fun shaderInt(text: String, prefix: String): Int =
+    text.substringAfter(prefix, "").takeWhile { it.isDigit() }.toIntOrNull()
+        ?: error("Missing shader integer after $prefix")
+val bins = shaderInt(quadMasks, "const int VOXEL_QUAD_BINS = ")
+val group = shaderInt(quadMasks, "const int VOXEL_QUAD_GROUP = ")
+val quadsPerRow = quadTextureWidth / 2
+require(group in 1..32 && quadsPerRow % group == 0 && bins > 0)
+expect(quadMasks, "const int VOXEL_QUADS_PER_ROW = $quadsPerRow;", "model mask row stride")
+val maskWidth = 3 * bins * (bins + 1) / 2
+val maskHeight = quadsPerRow / group * expectedQuadTextureHeight
+val setupWidth = shaderInt(setupModels, "local_size_x = ") * shaderInt(setupModels, "workGroups = ivec3(")
+if (setupWidth < 3 * maskHeight) failures += "setup does not cover all three axes of the model mask image"
+val maskProperty = "image.uimg_voxelQuadMasks=usam_voxelQuadMasks RED_INTEGER R32UI UNSIGNED_INT false false $maskWidth $maskHeight"
+expect(properties, maskProperty, "maintained model mask image")
+expect(finalProperties, maskProperty, "generated model mask image")
+expect(setupModels, "buildQuadMasks(int(index));", "initialize model masks at pack load")
+expect(setupModels, "edges[0].x = 0xffffffffu;", "open lower edge of first bin")
+expect(setupModels, "edges[VOXEL_QUAD_BINS - 1].y = 0xffffffffu;", "open upper edge of last bin")
+expect(setupModels, "edges[lo].x & edges[hi].y", "closed quad interval intersection")
+expect(quadMasks, "~(~bits >> uint(first % VOXEL_QUAD_GROUP))", "conservative clipped mask shift")
+
+// Exercise each offset, all six-bit counts and every individual bit, including
+// the case where the clipped range extends past the end of the mask word.
+for (skip in 0 until group) for (count in 1..63) for (bit in -1..31) {
+    val word = if (bit < 0) 0u else 1u shl bit
+    val mask = (word.inv() shr skip).inv() and (UInt.MAX_VALUE shr (32 - minOf(32, count)))
+    for (q in 0 until count) {
+        val selected = q >= 32 || (mask and (1u shl q)) != 0u
+        check(selected == (q + skip >= 32 || q + skip == bit)) {
+            "quad mask changed membership: skip=$skip count=$count bit=$bit q=$q"
+        }
+    }
+}
+
 if (Files.exists(root.resolve("shaders/textures/block_model_aabbs.bin"))) failures += "obsolete AABB asset remains"
 listOf(models, properties, finalProperties, textures).forEachIndexed { index, text ->
     reject(text, Regex("aabb", RegexOption.IGNORE_CASE), "AABB token in runtime source $index")
@@ -217,6 +254,11 @@ expect(initialModel, "if (dot(normal, rayDir) > 0.0) normal = -normal;", "genera
 expect(initialModel, "normal = _voxel_unrotateBlockModelVector(rotation, normal);", "closest normal inverse rotation")
 expect(initialModel, "voxel_alphaTest(material, fma(blockRayDir, vec3(closestT), blockRayOrigin), normal)", "closest surface alpha test")
 expect(initialModel, "candidateT == previousT && int(quad) < previousQuad", "equal-distance alpha retry order")
+expect(initialModel, "voxel_quadMask(firstQuad, rayOrigin, rayDir, minT, maxT)", "use clipped interval in model space")
+expect(initialModel, "candidates &= 0xffffffffu >> (32u - min(32u, quadCount));", "limit masked quads to the clipped range")
+expect(initialModel, "while (mask != 0u || tail < quadCount)", "test quads beyond the mask word")
+expect(initialModel, "mask != 0u ? uint(findLSB(mask)) : tail++", "ascending quad order with exact tail")
+reject(shadowModel, Regex("voxel_quadMask\\("), "initial-only model mask in visibility")
 expect(shadowModel, "if (voxel_alphaTestFace(material", "axis-aligned visibility alpha test")
 expect(shadowModel, "if (voxel_alphaTest(material", "general visibility alpha test")
 expect(shadowModel, "if (anyHit) return true;", "accepted visibility hit termination")
@@ -225,17 +267,24 @@ if (Regex("(?m)\\b(?:const\\s+)?(?:vec[234]|u?int|float|bool)\\s+\\w+\\s*\\[").c
 }
 
 reject(hardcoded, Regex("blockModelMetadata|usam_pbrLUT2"), "unconditional model metadata decode")
-expect(shadowVertex, "uint lookupMaterial = hardcoded.isKnown ? materialID : 0u;", "safe voxelization model lookup")
+expect(shadowVertex, "uint safeMaterial = materialID < VOXEL_FACE_TEXCOORD_MATERIALS ? materialID : 0u;", "safe shadow flag index")
+expect(shadowVertex, "uint flags = voxel_modelBounds[safeMaterial * 8u + VOXEL_SHADOW_FLAGS_OCTANT].w;", "precomputed shadow flags")
+expect(shadowVertex, "uint lookupMaterial = (flags & 4u) != 0u ? materialID : 0u;", "safe voxelization model lookup")
 expect(shadowVertex, Regex("""if \(lookupMaterial != 0u\) \{\s*uint faceIdx = voxel_faceIndexFromNormal"""), "skip face writes for unmapped vertices")
 expect(shadowVertex, "uint lowerBound = voxel_modelBounds[materialID * 8u + faceIdx].w;", "read immutable pre-shadow alpha threshold")
 expect(shadowVertex, Regex("""if \(threshold > lowerBound\) \{\s*atomicMax\(voxel_faceAlpha\[index\], threshold\);"""), "preserve raising face thresholds")
 expect(read("shaders/pass/begin/ClearVoxelData.comp.glsl"), "voxel_modelBounds[index].w = bound;", "publish pre-shadow alpha threshold")
-expect(shadowVertex, "uint blockModelMetadata = texelFetch(usam_pbrLUT2, ivec2(63, int(lookupMaterial)), 0).x;", "voxelization model metadata lookup")
+expect(setupModels, "uint mapped = pbr.isKnown ? material : 0u;", "safe setup model lookup")
+expect(setupModels, "bool hasModel = texelFetch(usam_pbrLUT2, ivec2(63, int(mapped)), 0).x != 0u;", "voxelization model metadata lookup")
+expect(setupModels, "(uint(pbr.isKnown) << 2u)", "known-material shadow flag")
+expect(setupModels, "(uint(pbr.isFullCube || hasModel || pbr.emissive > 0.0) << 1u) | uint(pbr.isFullCube)", "voxel eligibility and cube flags")
+expect(shadowVertex, "if ((flags & 2u) != 0u)", "shadow voxel eligibility")
 
 expect(builder, Regex("#define\\s+VOXEL_MATERIAL_DATA_MODIFIER\\s+(?:restrict\\s+)?readonly\\s+buffer"), "read-only tree-builder material buffer")
 reject(builder, Regex("voxel_materials_v4\\s*\\[[^]]+]\\s*="), "tree-builder material writeback")
 expect(voxelization, "uint voxel_decodeMaterialID(uint materialData)", "voxel material decode API")
-expect(shadowVertex, "materialID != 0u ? (materialID << 1u) | uint(hardcoded.isFullCube) : 2u", "voxel material and placeholder encoding")
+expect(shadowVertex, "bool fullCube = (flags & 1u) != 0u;", "shadow cube flag")
+expect(shadowVertex, "materialID != 0u ? (materialID << 1u) | uint(fullCube) : 2u", "voxel material and placeholder encoding")
 expect(shadowVertex, "atomicMax(voxel_materials[matIdx], materialData)", "voxel material arbitration")
 expect(voxelization, "return materialData >= 4u;", "encoded voxel opacity classification")
 expect(builder, "bool voxel_isGIOpaqueMaterial(uint materialData)", "encoded tree-builder material classification")
@@ -245,9 +294,8 @@ if (Files.exists(faceMaskPath) || Files.exists(faceMaskImplementationPath)) fail
 reject(programs, Regex("VoxelFaceMask"), "voxel face-mask program registration")
 reject(voxelization, Regex("open-face mask|0xFFFFu"), "packed face-mask material layout")
 reject(trace, Regex("packedMaterial|openFaceMask|>>\\s*16u"), "packed neighbor face-mask consumption")
-val setupModels = read("shaders/pass/setup/ClearVoxelFaceTexcoords.comp.glsl")
 expect(setupModels, "uint faceMask = 42u - (octant & 1u) - ((octant & 2u) << 1u) - ((octant & 4u) << 2u);", "setup directional mask")
-expect(setupModels, "voxel_modelBounds[index] = uvec4(packedBounds, model, 0u);", "packed directional model publication")
+expect(setupModels, "voxel_modelBounds[index] = uvec4(packedBounds, model, flags);", "packed directional model publication")
 expect(alphaTest, "return voxel_modelBounds[material * 8u + octant].z;", "directional model header")
 expect(alphaTest, "uvec2 boxes = voxel_modelBounds[material * 8u + octant].xy;", "directional model bounds")
 expect(voxelization, "layout(offset = 3670016) uint voxel_brickAllocCounter;", "brick table follows all directional model records")
