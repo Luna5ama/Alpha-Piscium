@@ -4,6 +4,9 @@
 #include "/util/BitPacking.glsl"
 #include "/techniques/voxel/VoxelFaceTexcoords.glsl"
 #include "/techniques/voxel/BlockModels.glsl"
+#ifdef RESTIR_INITIAL_CANDIDATE_WRITE
+#include "/techniques/voxel/VoxelQuadMasks.glsl"
+#endif
 
 uint voxel_directionalModel(uint material, ivec3 directionSign) {
     uint octant = uint(-(directionSign.x + 2 * directionSign.y + 4 * directionSign.z));
@@ -129,34 +132,51 @@ bool voxel_intersectAlphaTestedBlockModel(
     if (!voxel_clipModelQuadRange(material, blockRayDir, rayOrigin, inverseRayDir, minT, maxT, firstQuad, quadCount)) {
         return false;
     }
+    // Only axis-aligned models use the conservative mask. The remaining tail
+    // and all general quads keep their original texture order.
+    uint candidates = 0u;
+    if (axisAligned && quadCount != 0u) {
+        candidates = voxel_quadMask(firstQuad, rayOrigin, rayDir, minT, maxT);
+        candidates &= 0xffffffffu >> (32u - min(32u, quadCount));
+    }
+    // Start just after the last index at minT. On an alpha rejection, resume
+    // at earlier indices at the same distance, then at greater distances.
     float previousT = minT;
     int previousQuad = int(quadCount);
-    bool rejected = false;
     while (true) {
         float closestT = maxT;
         int closestQuad = -1;
         int closestAxis = -1;
         vec3 closestNormal;
-        ivec2 texelCoord = firstQuad;
-        for (uint quad = 0u; quad < quadCount; ++quad) {
-            float candidateT = closestT;
-            int axis = -1;
-            vec3 normal;
-            bool candidate;
-            if (axisAligned) {
+        if (axisAligned) {
+            uint mask = candidates;
+            uint tail = 32u;
+            while (mask != 0u || tail < quadCount) {
+                uint quad = mask != 0u ? uint(findLSB(mask)) : tail++;
+                mask &= mask - 1u;
+                ivec2 texelCoord = firstQuad + ivec2(quad * 2u, 0u);
+                float candidateT = closestT;
+                int axis = -1;
                 _voxel_intersectBlockModelAxisAlignedQuad(rayOrigin, rayDir, inverseRayDir, texelCoord, candidateT, axis);
-                candidate = axis >= 0;
-            } else {
-                candidate = _voxel_intersectBlockModelQuad(rayOrigin, rayDir, texelCoord, candidateT, normal);
+                if (axis >= 0 && (candidateT > previousT || (candidateT == previousT && int(quad) < previousQuad))) {
+                    closestT = candidateT;
+                    closestQuad = int(quad);
+                    closestAxis = axis;
+                }
             }
-            if (candidate && candidateT >= minT &&
-                (!rejected || candidateT > previousT || (candidateT == previousT && int(quad) < previousQuad))) {
-                closestT = candidateT;
-                closestQuad = int(quad);
-                closestAxis = axis;
-                if (!axisAligned) closestNormal = normal;
+        } else {
+            ivec2 texelCoord = firstQuad;
+            for (uint quad = 0u; quad < quadCount; ++quad) {
+                float candidateT = closestT;
+                vec3 normal;
+                if (_voxel_intersectBlockModelQuad(rayOrigin, rayDir, texelCoord, candidateT, normal) &&
+                    (candidateT > previousT || (candidateT == previousT && int(quad) < previousQuad))) {
+                    closestT = candidateT;
+                    closestQuad = int(quad);
+                    closestNormal = normal;
+                }
+                texelCoord.x += 2;
             }
-            texelCoord.x += 2;
         }
         if (closestQuad < 0) return false;
         vec3 normal;
@@ -172,7 +192,6 @@ bool voxel_intersectAlphaTestedBlockModel(
             hitNormal = normal;
             return true;
         }
-        rejected = true;
         previousT = closestT;
         previousQuad = closestQuad;
     }
