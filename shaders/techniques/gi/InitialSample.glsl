@@ -22,6 +22,18 @@ const float RESTIR_INITIAL_CANDIDATE_INVALID = -3.0;
 // The voxel trace ran out of steps: a legal sample with zero radiance, not a sky miss.
 const float RESTIR_INITIAL_CANDIDATE_TRACE_EXHAUSTED = -4.0;
 
+#ifdef RESTIR_INITIAL_CANDIDATE_WRITE
+// The direction pass and the resolver must reconstruct the same biased ray.
+// A hit leaves 31 bits for voxel_decodeMaterialID. A miss distinguishes a
+// grid exit from exhaustion, which must never contribute sky radiance.
+const uint RESTIR_VOXEL_HIT_BIT = 0x80000000u;
+const uint RESTIR_VOXEL_EXHAUSTED = 1u;
+
+float restir_initialVoxelBias(vec2 grid) {
+    return grid.x > 0.0 ? 0.0 : min(0.005, grid.y);
+}
+#endif
+
 struct restir_InitialCandidate {
     vec3 radiance;
     float hitDistance;

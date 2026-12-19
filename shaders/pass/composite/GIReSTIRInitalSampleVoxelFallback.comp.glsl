@@ -71,10 +71,20 @@ void gi_resolveRay(inout restir_InitialCandidate candidate, ivec2 pixel, vec3 p,
     ivec2 hitPixel;
     int status = gi_traceScreen(p, d, vec2(0.0, hasGrid ? grid.x : GI_RAY_END), false, t, hitPixel);
     if (status == GI_SCREEN_CLEAR && hasGrid) {
-        const float selfOffset = 0.005;
-        float bias = grid.x > 0.0 ? 0.0 : min(selfOffset, grid.y);
+        float bias = restir_initialVoxelBias(grid);
         VoxelRay ray = voxelray_setup(fma(dir, vec3(bias), worldPos), dir, 0u);
-        VoxelHit hit = voxel_traceRay(ray, 256, true);
+        // No trace continuation is enqueued here. Preserve the grid exit,
+        // exhausted state and exact last distance used by screen arbitration.
+        uint state = transient_restir_initialCandidateNormal_load(pixel).x;
+        vec4 payload = uintBitsToFloat(transient_restir_spatialInput_load(pixel));
+        VoxelHit hit;
+        hit.hit = (state & RESTIR_VOXEL_HIT_BIT) != 0u;
+        hit.materialID = hit.hit ? (state & ~RESTIR_VOXEL_HIT_BIT) : 0u;
+        hit.normal = payload.xyz;
+        ray.lastT = payload.w;
+        ray.level = int(state == RESTIR_VOXEL_EXHAUSTED);
+        // Use the sanitized DDA direction, including its near-zero component rule.
+        hit.hitPos = hit.hit ? fma(ray.worldRayDir, vec3(ray.lastT), ray.worldRayOrigin) : vec3(0.0);
         float voxelT = hit.hit ? ray.lastT + bias : GI_RAY_END;
         float nearEnd = min(GI_SCREEN_NEAR_DISTANCE, grid.y);
         // The same surface can win just behind the voxel hit. Include its tolerance
