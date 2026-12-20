@@ -194,6 +194,14 @@ void main() {
                 kernelRadius = clamp(kernelRadius, baseKernelRadius.y, baseKernelRadius.z);
                 kernelRadius *= diffShadowScale;
                 kernelRadius = max(kernelRadius, baseKernelRadius.y * 0.5);
+                #ifdef VOXY
+                // The pixel minimum can span many blocks on LOD receivers.
+                // Keep a one-block footprint there, with room for adjacent taps.
+                if (texelFetch(usam_hiz, texelPos, 0).b < 0.0) {
+                    float blockPixels = 0.5 * uval_mainImageSize.y * global_camProj[1][1] / -centerGeomData.viewPos.z;
+                    kernelRadius = min(kernelRadius, max(1.5, blockPixels));
+                }
+                #endif
                 float diffGeometryStrictness = 1.0 - diffHistoryFactor;
 
                 vec3 V = normalize(-centerGeomData.viewPos);
