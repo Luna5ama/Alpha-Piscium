@@ -29,8 +29,11 @@ bool gi_visible(vec3 p, vec3 d, vec3 worldPos, vec3 worldDir, float maxT) {
         return gi_traceScreen(p, d, vec2(0.0, maxT), true, t, pixel) == GI_SCREEN_CLEAR;
     }
     if (gi_traceScreen(p, d, vec2(0.0, interval.x), true, t, pixel) != GI_SCREEN_CLEAR) return false;
-    if (gi_traceScreen(p, d, vec2(interval.x, min(interval.y, GI_SCREEN_NEAR_DISTANCE)), false, t, pixel)
-        == GI_SCREEN_HIT) return false;
+    int status = gi_traceGridScreen(p, d, interval, GI_RAY_END, t, pixel);
+    if (status == GI_SCREEN_HIT) return false;
+    #ifdef VOXY
+    if (status == GI_SCREEN_EXHAUSTED) return false;
+    #endif
     return voxel_isVisible(worldPos, worldDir, interval, 128)
         && gi_traceScreen(p, d, vec2(interval.y, maxT), true, t, pixel) == GI_SCREEN_CLEAR;
 }

@@ -76,12 +76,17 @@ void gi_resolveRay(inout restir_InitialCandidate candidate, ivec2 pixel, vec3 p,
         VoxelRay ray = voxelray_setup(fma(dir, vec3(bias), worldPos), dir, 0u);
         VoxelHit hit = voxel_traceRay(ray, 256, true);
         float voxelT = hit.hit ? ray.lastT + bias : GI_RAY_END;
-        float nearEnd = min(GI_SCREEN_NEAR_DISTANCE, grid.y);
         // The same surface can win just behind the voxel hit. Include its tolerance
         // and the rounding of a world-space hit position before bounding the walk.
         float worldScale = max(abs(worldPos.x), max(abs(worldPos.y), abs(worldPos.z)));
-        float winningEnd = min(nearEnd, voxelT + 0.0625 + worldScale * 4.8e-7);
-        status = gi_traceScreen(p, d, vec2(grid.x, nearEnd), false, winningEnd, t, hitPixel);
+        float winningEnd = voxelT + 0.0625 + worldScale * 4.8e-7;
+        status = gi_traceGridScreen(p, d, grid, winningEnd, t, hitPixel);
+        #ifdef VOXY
+        if (status == GI_SCREEN_EXHAUSTED) {
+            candidate.hitDistance = RESTIR_INITIAL_CANDIDATE_TRACE_EXHAUSTED;
+            return;
+        }
+        #endif
         if (status == GI_SCREEN_HIT) {
             vec3 screenWorld = fma(dir, vec3(t), worldPos);
             bool same = hit.hit && gi_sameVoxelSurface(hit, screenWorld, hitPixel);
