@@ -10,3 +10,6 @@ __pycache__/
 .omo/
 .codex/
 .vibris/
+
+# Local experiments, reports and handoff bundles
+/outputs/
