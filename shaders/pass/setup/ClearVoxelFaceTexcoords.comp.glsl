@@ -4,7 +4,7 @@
 #include "/techniques/voxel/VoxelFaceTexcoords.glsl"
 #include "/techniques/voxel/VoxelQuadMasks.glsl"
 
-layout(r32ui) uniform restrict writeonly uimage2D uimg_voxelQuadMasks;
+layout(rgba32ui) uniform restrict writeonly uimage2D uimg_frgba32ui;
 
 layout(local_size_x = 256) in;
 // Eight directional boxes per material cover the six face entries in the same dispatch.
@@ -49,7 +49,7 @@ vec3 axisAlignedExtent(float axis, vec2 halfSize) {
 
 void buildQuadMasks(int index) {
     const int groupsPerRow = VOXEL_QUADS_PER_ROW / VOXEL_QUAD_GROUP;
-    int rows = imageSize(uimg_voxelQuadMasks).y;
+    int rows = textureSize(usam_blockModelQuads, 0).y * groupsPerRow;
     if (index >= 3 * rows) return;
     int axis = index / rows;
     int row = index % rows;
@@ -71,10 +71,15 @@ void buildQuadMasks(int index) {
     // The first and last bins also include geometry just outside the unit block.
     edges[0].x = 0xffffffffu;
     edges[VOXEL_QUAD_BINS - 1].y = 0xffffffffu;
+    // Each axis owns 36 consecutive words, so no texel is shared between invocations.
+    uvec4 masks = uvec4(0u);
     for (int hi = 0; hi < VOXEL_QUAD_BINS; ++hi) {
         for (int lo = 0; lo <= hi; ++lo) {
             int column = axis * VOXEL_QUAD_INTERVALS + hi * (hi + 1) / 2 + lo;
-            imageStore(uimg_voxelQuadMasks, ivec2(column, row), uvec4(edges[lo].x & edges[hi].y));
+            masks[column & 3] = edges[lo].x & edges[hi].y;
+            if ((column & 3) == 3) {
+                persistent_voxelQuadMasks_store(voxel_maskTexel(column, row), masks);
+            }
         }
     }
 }
