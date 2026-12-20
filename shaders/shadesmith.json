@@ -97,6 +97,11 @@
             "width": 256,
             "height": 64
         },
+        "persistent_voxelQuadMasks": {
+            "format": "RGBA32UI",
+            "width": 432,
+            "height": 256
+        },
         "persistent_envProbe": {
             "format": "RGBA32UI",
             "width": 1024,

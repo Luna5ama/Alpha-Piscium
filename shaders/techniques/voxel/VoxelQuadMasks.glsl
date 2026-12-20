@@ -8,8 +8,17 @@ const int VOXEL_QUAD_GROUP = 16;
 const int VOXEL_QUAD_BINS = 8;
 const int VOXEL_QUAD_INTERVALS = VOXEL_QUAD_BINS * (VOXEL_QUAD_BINS + 1) / 2;
 
+// Pack four adjacent intervals per texel. Fold 16 logical rows across the fixed atlas tile.
+const int VOXEL_MASK_ROWS_PER_STRIP = 16;
+ivec2 voxel_maskTexel(int column, int row) {
+    const int stride = 3 * VOXEL_QUAD_INTERVALS / 4;
+    return ivec2((row % VOXEL_MASK_ROWS_PER_STRIP) * stride + column / 4, row / VOXEL_MASK_ROWS_PER_STRIP);
+}
+
 #ifdef RESTIR_INITIAL_CANDIDATE_WRITE
-uniform usampler2D usam_voxelQuadMasks;
+uint voxel_intervalMask(int column, int row) {
+    return persistent_voxelQuadMasks_fetch(voxel_maskTexel(column, row))[column & 3];
+}
 
 uint voxel_quadMask(ivec2 firstQuad, vec3 rayOrigin, vec3 rayDir, float minT, float maxT) {
     vec3 start = fma(rayDir, vec3(minT), rayOrigin);
@@ -22,9 +31,9 @@ uint voxel_quadMask(ivec2 firstQuad, vec3 rayOrigin, vec3 rayDir, float minT, fl
     ivec3 column = ((hi * (hi + 1)) >> 1) + lo + ivec3(0, 1, 2) * VOXEL_QUAD_INTERVALS;
     int first = firstQuad.y * VOXEL_QUADS_PER_ROW + (firstQuad.x >> 1);
     int row = first / VOXEL_QUAD_GROUP;
-    uint bits = texelFetch(usam_voxelQuadMasks, ivec2(column.x, row), 0).x
-              & texelFetch(usam_voxelQuadMasks, ivec2(column.y, row), 0).x
-              & texelFetch(usam_voxelQuadMasks, ivec2(column.z, row), 0).x;
+    uint bits = voxel_intervalMask(column.x, row)
+              & voxel_intervalMask(column.y, row)
+              & voxel_intervalMask(column.z, row);
     // Clipping the model boxes can start a range partway through a row.
     // Shift in ones so every quad beyond the row still gets an exact test.
     return ~(~bits >> uint(first % VOXEL_QUAD_GROUP));

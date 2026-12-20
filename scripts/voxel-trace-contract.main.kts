@@ -164,9 +164,19 @@ val maskWidth = 3 * bins * (bins + 1) / 2
 val maskHeight = quadsPerRow / group * expectedQuadTextureHeight
 val setupWidth = shaderInt(setupModels, "local_size_x = ") * shaderInt(setupModels, "workGroups = ivec3(")
 if (setupWidth < 3 * maskHeight) failures += "setup does not cover all three axes of the model mask image"
-val maskProperty = "image.uimg_voxelQuadMasks=usam_voxelQuadMasks RED_INTEGER R32UI UNSIGNED_INT false false $maskWidth $maskHeight"
-expect(properties, maskProperty, "maintained model mask image")
-expect(finalProperties, maskProperty, "generated model mask image")
+// One invocation writes a complete axis. Neither an axis nor a strip may end mid-texel.
+val strips = shaderInt(quadMasks, "const int VOXEL_MASK_ROWS_PER_STRIP = ")
+require(maskWidth % (3 * 4) == 0 && strips > 0 && maskHeight % strips == 0)
+val textile = read("shaders/base/Textile.glsl")
+val maskTile = textile.lineSequence().single { it.startsWith("#define persistent_voxelQuadMasks_fetch(") }
+    .substringAfter("usam_frgba32ui, ").substringBefore("_TEXEL_TO_TEXEL")
+expect(textile, "#define ${maskTile}_SIZE ivec2(${maskWidth / 4 * strips}, ${maskHeight / strips})", "packed model mask tile")
+expect(setupModels, "masks[column & 3] = edges[lo].x & edges[hi].y", "packed interval lanes")
+expect(setupModels, "persistent_voxelQuadMasks_store(voxel_maskTexel(column, row), masks)", "packed mask writer")
+expect(quadMasks, "persistent_voxelQuadMasks_fetch(voxel_maskTexel(column, row))[column & 3]", "packed mask reader")
+// Count the normal-mapping image too. Iris 1.10.4 ignores declarations after the sixteenth.
+val imageCount = finalProperties.lineSequence().count { it.trimStart().startsWith("image.") }
+if (imageCount > 16) failures += "Iris 1.10.4 supports 16 custom images, found $imageCount"
 expect(setupModels, "buildQuadMasks(int(index));", "initialize model masks at pack load")
 expect(setupModels, "edges[0].x = 0xffffffffu;", "open lower edge of first bin")
 expect(setupModels, "edges[VOXEL_QUAD_BINS - 1].y = 0xffffffffu;", "open upper edge of last bin")
