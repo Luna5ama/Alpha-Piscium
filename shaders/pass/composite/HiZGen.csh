@@ -13,7 +13,13 @@ vec4 spd_reduce4(vec4 v0, vec4 v1, vec4 v2, vec4 v3) {
     vec4 result = vec4(0.0);
     result.x = max4(v0.x, v1.x, v2.x, v3.x);
     result.y = min4(v0.y, v1.y, v2.y, v3.y);
+    #ifdef VOXY
+    // The sign of the upper GI bound flags cells containing a merged LOD surface.
+    result.z = max4(abs(v0.z), abs(v1.z), abs(v2.z), abs(v3.z));
+    if (min4(v0.z, v1.z, v2.z, v3.z) < 0.0) result.z = -result.z;
+    #else
     result.z = max4(v0.z, v1.z, v2.z, v3.z);
+    #endif
     result.w = min4(v0.w, v1.w, v2.w, v3.w);
     return result;
 }
@@ -34,6 +40,9 @@ vec4 spd_loadInput(ivec2 texelPos, uint slice) {
         float incidence = abs(dot(data.geomNormal, viewRay));
         float radius = min(0.02, (slope + 2e-6) / max(incidence, 1e-20));
         bounds.zw = revZ * vec2(1.0 + radius, 1.0 - radius);
+        #ifdef VOXY
+        if (texelFetch(usam_gbufferVoxySolidData, pixel, 0).w == floatBitsToUint(viewZ)) bounds.z = -bounds.z;
+        #endif
     }
     if (all(lessThan(texelPos, uval_mainImageSizeI))) {
         imageStore(uimg_hiz, texelPos, bounds);

@@ -53,7 +53,7 @@ vec3 gi_screenSurface(ivec2 pixel, float z) {
 }
 
 // Hi-Z bounds select cells. The pixel's depth and geometric plane decide the hit.
-int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float winningEnd,
+int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, bool insideGrid, float winningEnd,
                    out float hitT, out ivec2 hitPixel) {
     hitT = GI_RAY_END;
     hitPixel = ivec2(-1);
@@ -86,6 +86,7 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
             ivec2 cell = lo >> coverLevel;
             if (all(lessThan(cell, tile.zw))) {
                 vec2 bounds = texelFetch(usam_hiz, tile.xy + cell, 0).ba;
+                bounds.x = abs(bounds.x);
                 vec2 rayZ = vec2(a.z, a.z + delta.z);
                 float pad = 1e-6 * max(1.0, max(abs(rayZ.x), abs(rayZ.y)));
                 if (max(rayZ.x, rayZ.y) < bounds.y - pad || min(rayZ.x, rayZ.y) > bounds.x + pad) {
@@ -105,6 +106,16 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
             maxU = min(1.0, fraction * (z.y / z.x) + 3.0 / pixelLength + 1e-4);
         }
     }
+    #ifdef VOXY
+    // Only LOD geometry needs a screen test beyond the ordinary near overlap.
+    // Cull whole cells past that point, then check the exact distance at the leaf.
+    float nearU = 1.0;
+    if (insideGrid && span.y > GI_SCREEN_NEAR_DISTANCE) {
+        vec2 z = fma(vec2(GI_SCREEN_NEAR_DISTANCE, span.y), vec2(d.z), vec2(p.z));
+        nearU = span.x > GI_SCREEN_NEAR_DISTANCE ? -1.0 :
+            (GI_SCREEN_NEAR_DISTANCE - span.x) / (span.y - span.x) * (z.y / z.x) + 1e-4;
+    }
+    #endif
     float u = 0.0;
     for (int stepIndex = 0; stepIndex < 128; ++stepIndex) {
         vec2 xy = fma(delta.xy, vec2(u), a.xy);
@@ -119,7 +130,11 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
         float endU = min(1.0, min(crossU.x, crossU.y));
         vec2 depth = texelFetch(usam_hiz, tile.xy + cell, 0).ba;
         vec2 z = fma(vec2(u, endU), vec2(delta.z), vec2(a.z));
-        bool overlap = max(z.x, z.y) >= depth.y && min(z.x, z.y) <= depth.x;
+        bool overlap = max(z.x, z.y) >= depth.y && min(z.x, z.y) <= abs(depth.x);
+        #ifdef VOXY
+        bool lod = depth.x < 0.0;
+        overlap = overlap && (u <= nearU || lod);
+        #endif
         if (overlap && level > 0) {
             --level;
             continue;
@@ -134,7 +149,11 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
                 float cosTheta = dot(data.geomNormal, d);
                 if (abs(cosTheta) > 1e-5) {
                     float t = dot(gi_screenSurface(cell, viewZ) - p, data.geomNormal) / cosTheta;
-                    if (t > 0.0 && t >= span.x && t <= span.y) {
+                    bool inRange = t > 0.0 && t >= span.x && t <= span.y;
+                    #ifdef VOXY
+                    inRange = inRange && (!insideGrid || lod || t <= GI_SCREEN_NEAR_DISTANCE);
+                    #endif
+                    if (inRange) {
                         vec2 raster = gi_rasterPos(fma(d, vec3(t), p)).xy;
                         if (all(equal(ivec2(floor(raster)), cell))) {
                             hitT = t;
@@ -157,7 +176,16 @@ int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, float win
 }
 
 int gi_traceScreen(vec3 p, vec3 d, vec2 segment, bool requireCoverage, out float hitT, out ivec2 hitPixel) {
-    return gi_traceScreen(p, d, segment, requireCoverage, GI_RAY_END, hitT, hitPixel);
+    return gi_traceScreen(p, d, segment, requireCoverage, false, GI_RAY_END, hitT, hitPixel);
+}
+
+int gi_traceGridScreen(vec3 p, vec3 d, vec2 grid, float winningEnd, out float hitT, out ivec2 hitPixel) {
+    #ifdef VOXY
+    grid.y = min(grid.y, winningEnd);
+    #else
+    grid.y = min(grid.y, GI_SCREEN_NEAR_DISTANCE);
+    #endif
+    return gi_traceScreen(p, d, grid, false, true, winningEnd, hitT, hitPixel);
 }
 
 #endif
