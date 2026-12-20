@@ -889,7 +889,10 @@ void main() {
 
             float canonicalTerm = canonicalConfidence * canonicalPHat;
             float canonicalDenominator = canonicalTerm;
-            if (canonicalTerm > 0.0 && historyReusable) {
+            // Spatial shade excludes screen-only endpoints from history. Neither
+            // temporal proposal can generate that path, so its MIS weight is one.
+            bool screenOnly = (initialPackedHitNormal & 1u) != 0u;
+            if (canonicalTerm > 0.0 && historyReusable && !screenOnly) {
                 canonicalDenominator += evaluateSplatProposalTerm(
                     viewPos,
                     targetGeomNormal,

@@ -20,5 +20,5 @@
         "-1": "off",
         "1": "SRC_ALPHA SRC_COLOR ONE ONE"
     },
-    "taaOffset": "{return uval_taaJitterUV;}"
+    "taaOffset": "{return 2.0 * uval_taaJitterUV;}"
 }

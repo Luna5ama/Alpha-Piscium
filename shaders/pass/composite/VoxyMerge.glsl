@@ -53,6 +53,8 @@ void main() {
 
     if (!hasSolid && !hasTranslucent) return;
 
+    // Voxy applies the same clip-space jitter as the ordinary G-buffer.
+    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
     float solidZ = imageLoad(uimg_gbufferSolidViewZ, texelPos).r;
 
     if (hasSolid) {
@@ -69,7 +71,6 @@ void main() {
             uint matID = (rawProp >> 16) & 0xFFFFu;
             vec2 lmCoord = vec2(rawProp & 0xFFu, (rawProp >> 8) & 0xFFu) / 255.0;
 
-            vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
             vec3 viewPosCenter = coords_toViewCoord(screenPos, voxyZ, global_camProjInverse);
 
             vec2 dUVdx = vec2(0.0);
@@ -87,7 +88,7 @@ void main() {
                         float neighborZ = uintBitsToFloat(voxyNeighbor.w);
                         if (abs(neighborZ - voxyZ) < 0.2) {
                             vec2 uvNeighbor = unpackUnorm2x16(voxyNeighbor.x);
-                            vec2 neighborScreenPos = (vec2(texelPos + ivec2(dx, 0)) + 0.5) * uval_mainImageSizeRcp;
+                            vec2 neighborScreenPos = screenPos + vec2(dx, 0) * uval_mainImageSizeRcp;
                             vec3 viewPosNeighbor = coords_toViewCoord(neighborScreenPos, neighborZ, global_camProjInverse);
 
                             dUVdx += (uvNeighbor - uvCenter) * float(dx);
@@ -106,7 +107,7 @@ void main() {
                         float neighborZ = uintBitsToFloat(voxyNeighbor.w);
                         if (abs(neighborZ - voxyZ) < 0.2) {
                             vec2 uvNeighbor = unpackUnorm2x16(voxyNeighbor.x);
-                            vec2 neighborScreenPos = (vec2(texelPos + ivec2(0, dy)) + 0.5) * uval_mainImageSizeRcp;
+                            vec2 neighborScreenPos = screenPos + vec2(0, dy) * uval_mainImageSizeRcp;
                             vec3 viewPosNeighbor = coords_toViewCoord(neighborScreenPos, neighborZ, global_camProjInverse);
 
                             dUVdy += (uvNeighbor - uvCenter) * float(dy);
@@ -191,7 +192,6 @@ void main() {
             vec3 geomViewBitangent = normalize(cross(geomViewTangent, geomViewNormal));
             geomViewTangent = normalize(cross(geomViewNormal, geomViewBitangent));
 
-            vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
             vec3 viewPos = coords_toViewCoord(screenPos, voxyZ, global_camProjInverse);
             float zOffset = 0.0;
             vec3 finalNormal = geomViewNormal;
