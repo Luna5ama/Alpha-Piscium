@@ -42,7 +42,7 @@ fun rayQuad(origin: V3, direction: V3, a: V3, b: V3, c: V3, d: V3): Pair<Double,
         .minByOrNull { it.first }
 
 val root = Path.of("..").toAbsolutePath().normalize()
-fun read(path: String) = Files.readString(root.resolve(path))
+fun read(path: String) = Files.readString(root.resolve(path)).replace("\r\n", "\n")
 val failures = mutableListOf<String>()
 fun expect(text: String, token: String, label: String) {
     if (!text.contains(token)) failures += "$label: missing $token"
