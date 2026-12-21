@@ -1,3 +1,7 @@
 [submodule ".agents/iris-docs"]
 	path = .agents/iris-docs
 	url = https://github.com/Luna5ama/iris-docs.git
+[submodule "docs"]
+	path = docs
+	url = https://github.com/Luna5ama/Alpha-Piscium-Docs.git
+	update = none
