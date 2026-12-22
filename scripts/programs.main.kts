@@ -377,10 +377,21 @@ programs {
                 cond("defined(SETTING_BLOOM) && $condition")
             }
         }
-        for (level in 1..10) {
+        for (level in 1..4) {
             bloomLevel(level, "BLOOM_DOWN_SAMPLE", "SETTING_BLOOM_PASS >= $level")
         }
-        for (level in 10 downTo 2) {
+        concurrent {
+            shader("/techniques/Bloom.comp.glsl") {
+                constDefine("BLOOM_DOWN_SAMPLE", 1)
+                constDefine("BLOOM_PASS", 5)
+                cond("defined(SETTING_BLOOM) && SETTING_BLOOM_PASS == 5")
+            }
+            // Levels 5 and deeper, down and back up to level 6.
+            shader("/techniques/BloomTail.comp.glsl") {
+                cond("defined(SETTING_BLOOM) && SETTING_BLOOM_PASS > 5")
+            }
+        }
+        for (level in 6 downTo 2) {
             bloomLevel(level, "BLOOM_UP_SAMPLE", "SETTING_BLOOM_PASS >= $level")
         }
         pass("/pass/composite/PostComposite.comp.glsl")
