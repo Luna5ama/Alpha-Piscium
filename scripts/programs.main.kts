@@ -52,27 +52,53 @@ class ProgramScope internal constructor(private val ssboBindings: Map<String, In
         private var index = 1
 
         fun pass(vararg shaderPaths: String, block: PassScope.() -> Unit = {}) {
-            val prefix = "$pass${index++}"
-            shaderPaths.forEachIndexed { index, string ->
-                val suffix = if (index == 0) "" else "_${'a' + index - 1}"
-                PassScope("$prefix$suffix", string).apply(block).build()
+            concurrent {
+                shaderPaths.forEach { shader(it, block) }
             }
         }
 
-        fun pass(shaderPath: String, block: PassScope.() -> Unit = {}) {
-            PassScope("$pass${index++}", shaderPath).apply(block).build()
+        // Iris spends a render pass and a full barrier on every numbered slot. Dispatches that
+        // share a slot skip both, so none of them may depend on another one's writes.
+        fun concurrent(block: ConcurrentScope.() -> Unit) {
+            ConcurrentScope("$pass${index++}").apply(block).build()
         }
+
         @ProgramDsl
-        inner class PassScope(private val passName: String, private val shaderPath: String) {
+        inner class ConcurrentScope(private val prefix: String) {
+            private val shaders = mutableListOf<PassScope>()
+
+            fun shader(shaderPath: String, block: PassScope.() -> Unit = {}) {
+                shaders += this@PassCollectionScope.PassScope(shaderPath).apply(block)
+            }
+
+            // Iris stops at the first disabled lettered program, so only the unlettered program and
+            // the trailing ones can carry conditions.
+            internal fun build() {
+                val (optional, always) = shaders.partition { it.condition != null }
+                val conditions = optional.map { it.condition }.distinct()
+                check(conditions.size <= 2) { "$prefix has more than two independently disabled programs: $conditions" }
+                val trailing = optional.filter { it.condition == conditions.last() }
+                val leading = optional - trailing.toSet()
+                check(leading.size <= 1) { "$prefix has more than one leading disabled program" }
+                (leading + always + trailing).forEachIndexed { index, shader ->
+                    shader.build(if (index == 0) prefix else "${prefix}_${'a' + index - 1}")
+                }
+            }
+        }
+
+        @ProgramDsl
+        inner class PassScope(private val shaderPath: String) {
             private var cond: String? = null
+            internal val condition get() = cond
+            private var indirect: Pair<Int, Int>? = null
             private val defines = mutableListOf<String>()
             private val constDefines = mutableListOf<String>()
 
             fun indirect(resource: String, offset: Int) {
                 val bufferIndex = requireNotNull(this@ProgramScope.ssboBindings[resource]) {
-                    "Unknown indirect SSBO $resource for $passName"
+                    "Unknown indirect SSBO $resource for $shaderPath"
                 }
-                this@ProgramScope.indirectConfigs.appendLine("indirect.$passName=$bufferIndex $offset")
+                indirect = bufferIndex to offset
             }
 
             fun cond(condition: String) {
@@ -87,8 +113,11 @@ class ProgramScope internal constructor(private val ssboBindings: Map<String, In
                 constDefines.add(if (value != null) "#define $name $value" else "#define $name")
             }
 
-            internal fun build() {
-                cond?.takeIf { it.isNotBlank() }?.let {
+            internal fun build(passName: String) {
+                indirect?.let { (bufferIndex, offset) ->
+                    this@ProgramScope.indirectConfigs.appendLine("indirect.$passName=$bufferIndex $offset")
+                }
+                cond?.let {
                     this@ProgramScope.toggleCond.computeIfAbsent(it) { mutableListOf() }.add(passName)
                 }
 
@@ -173,135 +202,115 @@ programs {
     }
 
     ProgramType.BEGIN {
-        pass(
-            "/pass/begin/UpdateGlobalData.comp.glsl",
-            "/pass/begin/ClearRTWSM.comp.glsl",
-            "/techniques/atmospherics/air/lut/GenerateTransmittance.comp.glsl"
-        )
-        pass(
-            "/techniques/atmospherics/air/SliceEndPoints.comp.glsl",
-            "/techniques/atmospherics/air/lut/GenerateMultiSctr.comp.glsl",
-            "/pass/begin/ClearScreen1.comp.glsl",
-            "/pass/begin/ClearScreen2.comp.glsl"
-        )
-        pass(
-            "/techniques/atmospherics/clouds/amblut/Sample.comp.glsl",
-            "/techniques/atmospherics/air/lut/GenerateSkyViewLUT.comp.glsl"
-        )
-        pass(
-            "/techniques/atmospherics/clouds/amblut/Gather.comp.glsl",
-            "/pass/begin/ClearEnvProbe.comp.glsl",
-            "/pass/begin/InitThreadGroupTilling.glsl",
-            "/pass/begin/ClearVoxelData.comp.glsl"
-        )
-        pass("/pass/begin/ClearScreen3.comp.glsl") {
-            cond("defined(VOXY)")
+        val multiPassAllocator = "SETTING_VOXEL_GRID_SIZE > 16"
+        concurrent {
+            shader("/pass/begin/UpdateGlobalData.comp.glsl")
+            shader("/pass/begin/ClearRTWSM.comp.glsl")
+            shader("/techniques/atmospherics/air/lut/GenerateTransmittance.comp.glsl")
+            shader("/pass/begin/VoxelAllocatorMP_Clear.comp.glsl") { cond(multiPassAllocator) }
         }
-        pass("/pass/begin/RadianceCachePreClear.comp.glsl") {
-            cond("defined(SETTING_RC_ENABLE)")
+        concurrent {
+            shader("/techniques/atmospherics/air/SliceEndPoints.comp.glsl")
+            shader("/techniques/atmospherics/air/lut/GenerateMultiSctr.comp.glsl")
+            shader("/pass/begin/ClearScreen1.comp.glsl")
+            shader("/pass/begin/ClearScreen2.comp.glsl")
+            shader("/pass/begin/ClearVoxelData.comp.glsl")
+            shader("/pass/begin/RadianceCachePreClear.comp.glsl") { cond("defined(SETTING_RC_ENABLE)") }
+            shader("/pass/begin/VoxelAllocatorMP_Remap.comp.glsl") { cond(multiPassAllocator) }
         }
-        pass("/pass/begin/VoxelAllocatorMP_Clear.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE > 16")
+        concurrent {
+            shader("/techniques/atmospherics/clouds/amblut/Sample.comp.glsl")
+            shader("/techniques/atmospherics/air/lut/GenerateSkyViewLUT.comp.glsl")
+            // Both allocators replace the brick list that ClearVoxelData reads.
+            shader("/pass/begin/VoxelAllocator.comp.glsl") { cond("SETTING_VOXEL_GRID_SIZE == 16") }
+            shader("/pass/begin/VoxelAllocatorMP_PrefixSum.comp.glsl") { cond(multiPassAllocator) }
         }
-        pass("/pass/begin/VoxelAllocatorMP_Remap.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE > 16")
-        }
-        pass("/pass/begin/VoxelAllocatorMP_PrefixSum.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE > 16")
-        }
-        pass("/pass/begin/VoxelAllocatorMP_Assign.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE > 16")
-        }
-        pass("/pass/begin/VoxelAllocator.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE == 16")
+        concurrent {
+            shader("/techniques/atmospherics/clouds/amblut/Gather.comp.glsl")
+            shader("/pass/begin/ClearEnvProbe.comp.glsl")
+            shader("/pass/begin/InitThreadGroupTilling.glsl")
+            shader("/pass/begin/ClearScreen3.comp.glsl") { cond("defined(VOXY)") }
+            shader("/pass/begin/VoxelAllocatorMP_Assign.comp.glsl") { cond(multiPassAllocator) }
         }
     }
 
     ProgramType.PREPARE {
-        pass("/pass/shadowcomp/EvaluateShadowWaterNormal.glsl")
-        pass("/pass/shadow/VoxelTreeBuilder.comp.glsl")
-        pass("/pass/shadow/VoxelTreePropagator.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE < 64")
-        }
-        pass("/pass/shadow/VoxelTreePropagatorLower.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE == 64")
-        }
-        pass("/pass/shadow/VoxelTreePropagatorUpper.comp.glsl") {
-            cond("SETTING_VOXEL_GRID_SIZE == 64")
-        }
+        pass(
+            "/pass/shadowcomp/EvaluateShadowWaterNormal.glsl",
+            "/pass/shadow/VoxelTreeBuilder.comp.glsl"
+        )
     }
 
     ProgramType.COMPOSITE {
+        val radianceCache = "defined(SETTING_RC_ENABLE)"
+        val pathGuiding = "defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE)"
+        val clouds = "defined(SETTING_CLOUDS_CU)"
+        val caustics = "defined(SETTING_WATER_CAUSTICS)"
+        val spatialDenoiser = "defined(SETTING_DENOISER_SPATIAL)"
+        val temporalAA = "defined(SETTING_TAA)"
+
         pass("/pass/composite/VoxyMerge.glsl") {
             cond("defined(VOXY)")
         }
+        concurrent {
+            shader("/pass/composite/EnvProbeUpdate1ReprojectScatter.comp.glsl")
+            shader("/pass/composite/HiZGen.csh")
+            shader("/pass/composite/GIDenoiserEdgeClassificationAndVolumetricsDepthLayers.comp.glsl")
+            shader("/pass/composite/ShadowSampleSetup.comp.glsl")
+            shader("/pass/shadow/VoxelTreePropagatorLower.comp.glsl")
+            shader("/pass/composite/RadianceCacheTouch.comp.glsl") { cond(radianceCache) }
+            shader("/pass/composite/EvaluateScreenPixelSize.comp.glsl") { cond(caustics) }
+        }
+        concurrent {
+            shader("/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl") { define("PASS", 1) }
+            shader("/pass/composite/GIDenoiserEdgeDilation.comp.glsl")
+            shader("/pass/composite/GIDenoiserReproject.comp.glsl")
+            shader("/pass/shadow/VoxelTreePropagatorUpper.comp.glsl")
+            shader("/pass/composite/RadianceCacheAllocate.comp.glsl") { cond(radianceCache) }
+            shader("/techniques/atmospherics/clouds/RenderVolumetric.comp.glsl") { cond(clouds) }
+        }
+        concurrent {
+            shader("/pass/composite/ShadowSampleSSS.comp.glsl") { indirect("GLOBAL_DATA", 32) }
+            shader("/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl") { define("PASS", 2) }
+            shader("/pass/composite/CausticsPhotonTrace.comp.glsl") { cond(caustics) }
+            shader("/techniques/atmospherics/clouds/ss/Accum.comp.glsl") { cond(clouds) }
+        }
+        concurrent {
+            shader("/pass/composite/EnvProbeUpdate3ReprojectGather.comp.glsl")
+            shader("/pass/composite/CausticsRemap.comp.glsl") { cond(caustics) }
+            shader("/pass/composite/RadianceCacheReservoirUpdate.comp.glsl") {
+                indirect("GLOBAL_DATA", 64)
+                cond(radianceCache)
+            }
+        }
+        concurrent {
+            shader("/pass/composite/ShadowSample.comp.glsl")
+            shader("/pass/composite/DOFFocus.comp.glsl") {
+                cond("defined(SETTING_DOF) && !defined(SETTING_DOF_MANUAL_FOCUS)")
+            }
+            shader("/pass/composite/GIPathGuidePrepare.comp.glsl") {
+                indirect("GLOBAL_DATA", 64)
+                cond(pathGuiding)
+            }
+        }
         pass(
-            "/pass/composite/EnvProbeUpdate1ReprojectScatter.comp.glsl",
-            "/pass/composite/HiZGen.csh"
+            "/pass/composite/DirectLighting.glsl",
+            "/pass/composite/GIReSTIRInitalSampleHiZ.comp.glsl",
+            "/techniques/rtwsm/IMapCollapse.comp.glsl"
         )
         pass(
-            "/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl",
-            "/pass/composite/GIDenoiserEdgeClassificationAndVolumetricsDepthLayers.comp.glsl"
-        ) {
-            define("PASS", 1)
-        }
-        pass(
-            "/pass/composite/ShadowSampleSetup.comp.glsl",
-            "/pass/composite/GIDenoiserEdgeDilation.comp.glsl"
+            "/pass/composite/EnvProbeUpdate4ProjectCurrent.comp.glsl",
+            "/pass/composite/EpipolarScatteringAir.comp.glsl",
+            "/techniques/rtwsm/IMapBlur.comp.glsl"
         )
-        pass("/pass/composite/GIDenoiserReproject.comp.glsl")
-        pass("/pass/composite/EvaluateScreenPixelSize.comp.glsl") {
-            cond("defined(SETTING_WATER_CAUSTICS)")
-        }
-        pass("/pass/composite/CausticsPhotonTrace.comp.glsl") {
-            cond("defined(SETTING_WATER_CAUSTICS)")
-        }
-        pass("/pass/composite/CausticsRemap.comp.glsl") {
-            cond("defined(SETTING_WATER_CAUSTICS)")
-        }
-        pass("/techniques/atmospherics/clouds/RenderVolumetric.comp.glsl") {
-            cond("defined(SETTING_CLOUDS_CU)")
-        }
-        pass("/techniques/atmospherics/clouds/ss/Accum.comp.glsl") {
-            cond("defined(SETTING_CLOUDS_CU)")
-        }
-        pass("/pass/composite/ShadowSampleSSS.comp.glsl") {
-            indirect("GLOBAL_DATA", 32)
-        }
-        pass(
-            "/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl",
-            "/pass/composite/ShadowSample.comp.glsl"
-        ){
-            define("PASS", 2)
-        }
-        pass(
-            "/pass/composite/EnvProbeUpdate3ReprojectGather.comp.glsl",
-            "/pass/composite/DirectLighting.glsl"
-        )
-        pass("/pass/composite/RadianceCacheTouch.comp.glsl") {
-            cond("defined(SETTING_RC_ENABLE)")
-        }
-        pass("/pass/composite/RadianceCacheAllocate.comp.glsl") {
-            cond("defined(SETTING_RC_ENABLE)")
-        }
-        pass("/pass/composite/EnvProbeUpdate4ProjectCurrent.comp.glsl")
-        pass("/pass/composite/RadianceCacheReservoirUpdate.comp.glsl") {
-            indirect("GLOBAL_DATA", 32)
-            cond("defined(SETTING_RC_ENABLE)")
-        }
-        pass("/pass/composite/GIPathGuidePrepare.comp.glsl") {
-            indirect("GLOBAL_DATA", 32)
-            cond("defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE)")
-        }
-        pass("/pass/composite/DOFFocus.comp.glsl") {
-            cond("defined(SETTING_DOF) && !defined(SETTING_DOF_MANUAL_FOCUS)")
-        }
-        pass("/pass/composite/GIReSTIRInitalSampleHiZ.comp.glsl")
         pass("/pass/composite/GIReSTIRInitalSampleVoxelFallback.comp.glsl")
         pass("/pass/composite/GIReferenceAccumulate.comp.glsl") {
             cond("SETTING_GI_USE_REFERENCE > 0")
         }
-        pass("/pass/composite/GIReSTIRTemporalReuse.comp.glsl")
+        pass(
+            "/pass/composite/GIReSTIRTemporalReuse.comp.glsl",
+            "/pass/composite/EpipolarScatteringWater.comp.glsl"
+        )
         pass("/pass/composite/GIReSTIRDuplicationMapDecorrelate.comp.glsl") {
             cond("defined(SETTING_GI_DECORRELATE)")
         }
@@ -317,10 +326,10 @@ programs {
         pass("/pass/composite/GIReSTIRSpatialReuseTrace.comp.glsl") {
             cond("defined(SETTING_GI_SPATIAL_REUSE)")
         }
-        pass("/pass/composite/GIPathGuideSplat.comp.glsl") {
-            cond("defined(SETTING_GI_PATH_GUIDING) && defined(SETTING_RC_ENABLE)")
+        concurrent {
+            shader("/pass/composite/GIDenoiserAccum.comp.glsl")
+            shader("/pass/composite/GIPathGuideSplat.comp.glsl") { cond(pathGuiding) }
         }
-        pass("/pass/composite/GIDenoiserAccum.comp.glsl")
         pass("/pass/composite/GIDenoiserAntiFireFly.comp.glsl") {
             cond("defined(SETTING_DENOISER_ANTI_FIREFLY)")
         }
@@ -328,23 +337,11 @@ programs {
             indirect("GLOBAL_DATA", 16)
         }
         pass("/pass/composite/GIDenoiserHistoryFix.comp.glsl")
-        pass(
-            "/pass/composite/GIDenoiserBlur.comp.glsl",
-            "/pass/composite/EpipolarScatteringAir.comp.glsl"
-        ) {
-            cond("defined(SETTING_DENOISER_SPATIAL)")
+        pass("/pass/composite/GIDenoiserBlur.comp.glsl") {
+            cond(spatialDenoiser)
         }
-        pass("/pass/composite/EpipolarScatteringAir.comp.glsl") {
-            cond("!defined(SETTING_DENOISER_SPATIAL)")
-        }
-        pass(
-            "/pass/composite/GIDenoiserPostBlur.comp.glsl",
-            "/pass/composite/EpipolarScatteringWater.comp.glsl"
-        ) {
-            cond("defined(SETTING_DENOISER_SPATIAL)")
-        }
-        pass("/pass/composite/EpipolarScatteringWater.comp.glsl") {
-            cond("!defined(SETTING_DENOISER_SPATIAL)")
+        pass("/pass/composite/GIDenoiserPostBlur.comp.glsl") {
+            cond(spatialDenoiser)
         }
         pass("/pass/composite/SSTStepDebug.comp.glsl") {
             cond("defined(SETTING_DEBUG_SST_STEPS)")
@@ -352,59 +349,45 @@ programs {
         pass("/pass/composite/TranslucentBackComposite.glsl")
         pass("/pass/composite/TranslucentSST.glsl")
         pass("/pass/composite/TranslucentComposite.glsl")
-        pass("/techniques/rtwsm/IMapCollapse.comp.glsl")
+        // Also separates the indirect arguments written above from the dispatch that reads them.
+        pass("/techniques/rtwsm/GetWarp.comp.glsl")
         pass("/pass/composite/VolumetricLocalCompositeBreakFix.comp.glsl") {
             indirect("GLOBAL_DATA", 0)
             cond("defined(SETTING_DEPTH_BREAK_CORRECTION)")
         }
-        pass("/pass/composite/DOFPrepare.comp.glsl") {
-            cond("defined(SETTING_DOF)")
+        concurrent {
+            shader("/pass/composite/DOFPrepare.comp.glsl") { cond("defined(SETTING_DOF)") }
+            shader("/pass/composite/VoxelDebug.comp.glsl") { cond("defined(SETTING_DEBUG_VOXEL_TRACE)") }
         }
-        pass("/pass/composite/VoxelDebug.comp.glsl") {
-            cond("defined(SETTING_DEBUG_VOXEL_TRACE)")
-        }
-        pass("/pass/composite/TAAPrepare.comp.glsl")
+        pass(
+            "/pass/composite/TAAPrepare.comp.glsl",
+            "/techniques/rtwsm/Write2DWarp.comp.glsl"
+        )
         pass("/pass/composite/TAAResolve.comp.glsl")
         pass("/pass/composite/FXAA.comp.glsl") {
-            cond("defined(SETTING_TAA)")
+            cond(temporalAA)
         }
         pass("/pass/composite/RCAS.comp.glsl") {
-            cond("defined(SETTING_TAA)")
+            cond(temporalAA)
         }
-        for (i in 1..10) {
+        fun bloomLevel(level: Int, direction: String, condition: String) {
             pass("/techniques/Bloom.comp.glsl") {
-                constDefine("BLOOM_DOWN_SAMPLE", 1)
-                constDefine("BLOOM_PASS", i)
-                var cond = "defined(SETTING_BLOOM)"
-                if (i > 1) {
-                    cond += " && SETTING_BLOOM_PASS > ${i - 1}"
-                }
-                cond(cond)
+                constDefine(direction, 1)
+                constDefine("BLOOM_PASS", level)
+                cond("defined(SETTING_BLOOM) && $condition")
             }
         }
-        for (i in 10 downTo 2) {
-            pass("/techniques/Bloom.comp.glsl") {
-                constDefine("BLOOM_UP_SAMPLE", 1)
-                constDefine("BLOOM_PASS", i)
-                var cond = "defined(SETTING_BLOOM)"
-                if (i > 1) {
-                    cond += " && SETTING_BLOOM_PASS > ${i - 1}"
-                }
-                cond(cond)
-            }
+        for (level in 1..10) {
+            bloomLevel(level, "BLOOM_DOWN_SAMPLE", "SETTING_BLOOM_PASS >= $level")
         }
-        pass(
-            "/techniques/rtwsm/IMapBlur.comp.glsl",
-            "/pass/composite/PostComposite.comp.glsl"
-        )
-        pass(
-            "/techniques/rtwsm/GetWarp.comp.glsl",
-            "/pass/composite/ExposureMip.comp.glsl"
-        )
+        for (level in 10 downTo 2) {
+            bloomLevel(level, "BLOOM_UP_SAMPLE", "SETTING_BLOOM_PASS >= $level")
+        }
+        pass("/pass/composite/PostComposite.comp.glsl")
+        pass("/pass/composite/ExposureMip.comp.glsl")
         pass("/pass/composite/ExposureGather.comp.glsl") {
             cond("defined(SETTING_DEBUG_AE)")
         }
-        pass("/techniques/rtwsm/Write2DWarp.comp.glsl")
         pass("/pass/composite/OverlayComposite.comp.glsl")
     }
 }

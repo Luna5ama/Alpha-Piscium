@@ -103,6 +103,7 @@ void rc_allocateEntry(uint listIndex) {
             uint totalFaceCount = validFaceCountPrefix + validFaceCount;
             if (totalFaceCount != 0u) {
                 updateEntryIndicesBaseIndex = atomicAdd(rc_entryCounter, totalFaceCount);
+                atomicMax(global_dispatchSize5.x, (updateEntryIndicesBaseIndex + totalFaceCount + 127u) / 128u);
             }
         }
         updateEntryIndicesBaseIndex = RC_SUBGROUP_BROADCAST_LAST(updateEntryIndicesBaseIndex) + validFaceCountPrefix;

@@ -32,6 +32,7 @@ layout(std430, binding = SSBO_BINDING_GLOBAL_DATA) GLOBAL_DATA_MODIFIER GlobalDa
     uvec4 global_dispatchSize2;
     uvec4 global_dispatchSize3;
     uvec4 global_dispatchSize4;
+    uvec4 global_dispatchSize5; // Radiance cache face updates
     mat4 gbufferPrevModelViewInverse;
     mat4 global_shadowRotationMatrix;
     mat4 global_shadowRotationMatrixInverse;

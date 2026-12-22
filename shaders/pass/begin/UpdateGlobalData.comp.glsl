@@ -189,6 +189,7 @@ void main() {
         restirSpatialGroups.x *= 2;
         restirSpatialGroups.y *= 256;
         global_dispatchSize4 = uvec4(restirSpatialGroups.x, restirSpatialGroups.y, 1u, 0u);
+        global_dispatchSize5 = uvec4(0u, 1u, 1u, 0u);
         global_restirVisibilityRayCount = 0u;
 
         #ifdef SETTING_RC_ENABLE
