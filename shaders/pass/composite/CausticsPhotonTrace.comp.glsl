@@ -11,7 +11,6 @@
 #include "/techniques/HiZ.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
-const ivec3 workGroups = ivec3(SHADOW_MAP_SIZE_D16, SHADOW_MAP_SIZE_D16, 1);
 
 layout(r32i) uniform iimage2D uimg_r32f;
 
@@ -100,9 +99,14 @@ bool intersectViewFrustumFromProj(vec3 ro, vec3 rd, out vec3 hitPos) {
 }
 
 void main() {
+    uint tileIndex = gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x;
+    if (tileIndex >= global_dispatchSize6.w) {
+        return;
+    }
     initSharedData();
 
-    ivec2 texelPosWarped = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 tilePos = ivec2(unpackUInt2x16(indirectComputeData[WATER_TILE_LIST_BASE + tileIndex]));
+    ivec2 texelPosWarped = tilePos * 16 + ivec2(gl_LocalInvocationID.xy);
     vec2 jitter = rand_stbnVec2(texelPosWarped, frameCounter);
     vec2 screenPosWarped = (vec2(texelPosWarped) + jitter) / 1.0 / SHADOW_MAP_SIZE.x;
     vec4 waterNormalAndMast = texture(usam_shadow_waterNormal, screenPosWarped);

@@ -259,7 +259,10 @@ programs {
             shader("/pass/composite/ShadowSampleSetup.comp.glsl")
             shader("/pass/shadow/VoxelTreePropagatorLower.comp.glsl")
             shader("/pass/composite/RadianceCacheTouch.comp.glsl") { cond(radianceCache) }
-            shader("/pass/composite/EvaluateScreenPixelSize.comp.glsl") { cond(caustics) }
+            shader("/pass/composite/EvaluateScreenPixelSize.comp.glsl") {
+                indirect("GLOBAL_DATA", 96)
+                cond(caustics)
+            }
         }
         concurrent {
             shader("/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl") { define("PASS", 1) }
@@ -272,12 +275,18 @@ programs {
         concurrent {
             shader("/pass/composite/ShadowSampleSSS.comp.glsl") { indirect("GLOBAL_DATA", 32) }
             shader("/pass/composite/EnvProbeUpdate2ReprojectDilate.comp.glsl") { define("PASS", 2) }
-            shader("/pass/composite/CausticsPhotonTrace.comp.glsl") { cond(caustics) }
+            shader("/pass/composite/CausticsPhotonTrace.comp.glsl") {
+                indirect("GLOBAL_DATA", 80)
+                cond(caustics)
+            }
             shader("/techniques/atmospherics/clouds/ss/Accum.comp.glsl") { cond(clouds) }
         }
         concurrent {
             shader("/pass/composite/EnvProbeUpdate3ReprojectGather.comp.glsl")
-            shader("/pass/composite/CausticsRemap.comp.glsl") { cond(caustics) }
+            shader("/pass/composite/CausticsRemap.comp.glsl") {
+                indirect("GLOBAL_DATA", 96)
+                cond(caustics)
+            }
             shader("/pass/composite/RadianceCacheReservoirUpdate.comp.glsl") {
                 indirect("GLOBAL_DATA", 64)
                 cond(radianceCache)

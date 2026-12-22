@@ -33,6 +33,8 @@ layout(std430, binding = SSBO_BINDING_GLOBAL_DATA) GLOBAL_DATA_MODIFIER GlobalDa
     uvec4 global_dispatchSize3;
     uvec4 global_dispatchSize4;
     uvec4 global_dispatchSize5; // Radiance cache face updates
+    uvec4 global_dispatchSize6; // Shadow map tiles with water, listed from WATER_TILE_LIST_BASE
+    uvec4 global_dispatchSize7; // Full-screen caustics passes, empty without water
     mat4 gbufferPrevModelViewInverse;
     mat4 global_shadowRotationMatrix;
     mat4 global_shadowRotationMatrixInverse;
@@ -102,3 +104,6 @@ layout(std430, binding = SSBO_BINDING_GLOBAL_DATA) GLOBAL_DATA_MODIFIER GlobalDa
 layout(std430, binding = SSBO_BINDING_INDIRECT_COMPUTE_DATA) GLOBAL_DATA_MODIFIER IndirectComputeData {
     uint indirectComputeData[];
 };
+
+// ShadowSampleSetup owns the entries below until the last shadow pass has run.
+const uint WATER_TILE_LIST_BASE = 1024u;
