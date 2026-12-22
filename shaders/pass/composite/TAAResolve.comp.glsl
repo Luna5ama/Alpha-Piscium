@@ -326,6 +326,10 @@ void main() {
         float ditherNoise = fract(rand_stbnVec1(rand_newStbnPos(texelPos, 0u), 0u) + rand_r2Seq1(frameCounter));
         outputData.rgb = dither_fp16(outputData.rgb, ditherNoise);
         transient_taaOutput_store(texelPos, outputData);
+        #ifdef SETTING_BLOOM
+        // The bloom filters read a black border around every level.
+        transient_bloom_store(texelPos, vec4(0.0));
+        #endif
     }
 }
 
@@ -339,6 +343,10 @@ void main() {
         color = dither_fp16(color, ditherNoise);
         color = min(agxInvertible_inverse(color), FP16_MAX);
         imageStore(uimg_main, texelPos, vec4(color, 1.0));
+        #ifdef SETTING_BLOOM
+        // The bloom filters read a black border around every level.
+        transient_bloom_store(texelPos, vec4(0.0));
+        #endif
     }
 }
 

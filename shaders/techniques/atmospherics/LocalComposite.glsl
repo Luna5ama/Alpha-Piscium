@@ -12,6 +12,9 @@
 #define LAYER_INDEX 0
 #include "air/UnwarpEpipolar.glsl"
 
+// Set when VolumetricLocalCompositeBreakFix finishes the pixel instead.
+bool atmospherics_localCompositeDeferred = false;
+
 ScatteringResult atmospherics_localComposite(int layerIndex, ivec2 texelPos) {
     vec2 layerViewZ;
     if (layerIndex == 0) {
@@ -48,6 +51,7 @@ ScatteringResult atmospherics_localComposite(int layerIndex, ivec2 texelPos) {
                     uint texelPosEncoded = packUInt2x16(uvec2(texelPos));
                     indirectComputeData[writeIndex] = texelPosEncoded;
                     layerResult = scatteringResult_init();
+                    atmospherics_localCompositeDeferred = true;
                 }
             }
         }

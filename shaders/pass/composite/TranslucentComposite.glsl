@@ -8,6 +8,7 @@
 #include "/techniques/atmospherics/LocalComposite.glsl"
 #include "/techniques/textile/CSR32F.glsl"
 #include "/techniques/Lighting.glsl"
+#include "/techniques/TAAInput.glsl"
 #include "/util/FullScreenComp.glsl"
 #include "/util/GBufferData.glsl"
 #include "/util/Material.glsl"
@@ -125,6 +126,11 @@ void main() {
         }
         ScatteringResult sctrResult = atmospherics_localComposite(2, texelPos);
         outputColor.rgb = scatteringResult_apply(sctrResult, outputColor.rgb);
+        #ifndef TAA_INPUT_SEPARATE_PASS
+        if (!atmospherics_localCompositeDeferred) {
+            outputColor.rgb = taaInput_fromLinear(outputColor.rgb);
+        }
+        #endif
 
         imageStore(uimg_main, texelPos, outputColor);
     }

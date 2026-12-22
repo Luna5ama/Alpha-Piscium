@@ -359,11 +359,14 @@ programs {
             shader("/pass/composite/DOFPrepare.comp.glsl") { cond("defined(SETTING_DOF)") }
             shader("/pass/composite/VoxelDebug.comp.glsl") { cond("defined(SETTING_DEBUG_VOXEL_TRACE)") }
         }
+        // TAAInput.glsl folds this conversion into the passes above when nothing needs the linear image.
+        pass("/pass/composite/TAAPrepare.comp.glsl") {
+            cond("defined(SETTING_DOF) || SETTING_DEBUG_OUTPUT == 1")
+        }
         pass(
-            "/pass/composite/TAAPrepare.comp.glsl",
+            "/pass/composite/TAAResolve.comp.glsl",
             "/techniques/rtwsm/Write2DWarp.comp.glsl"
         )
-        pass("/pass/composite/TAAResolve.comp.glsl")
         pass("/pass/composite/FXAA.comp.glsl") {
             cond(temporalAA)
         }

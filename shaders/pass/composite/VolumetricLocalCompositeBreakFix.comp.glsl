@@ -1,6 +1,7 @@
 #include "/util/BitPacking.glsl"
 #include "/util/Coords.glsl"
 #include "/util/Rand.glsl"
+#include "/techniques/TAAInput.glsl"
 
 layout(local_size_x = 64) in;
 
@@ -29,6 +30,9 @@ void main() {
         vec4 outputColor = texelFetch(usam_main, texelPos, 0);
         outputColor.rgb *= sctrResult.transmittance;
         outputColor.rgb += sctrResult.inScattering;
+        #ifndef TAA_INPUT_SEPARATE_PASS
+        outputColor.rgb = taaInput_fromLinear(outputColor.rgb);
+        #endif
         imageStore(uimg_main, texelPos, outputColor);
     }
 }
