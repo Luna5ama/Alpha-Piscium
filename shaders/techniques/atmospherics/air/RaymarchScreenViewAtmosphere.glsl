@@ -30,7 +30,7 @@ shared vec4 shared_sliceShadowScreenStartEnd;
 shared vec3 shared_sliceShadowScreenStartLength;
 #define SHADOW_SAMPLE_COUNT (WORK_GROUP_SIZE * 8)
 shared float shared_sliceShadowSamples[SHADOW_SAMPLE_COUNT];
-
+shared uint shared_sliceShadowMaxT;
 
 void loadSharedShadowSample(uint index) {
     float fi = float(index);
@@ -73,21 +73,31 @@ void screenViewRaymarch_init(vec2 screenPos) {
         shared_sliceShadowScreenStartLength = vec3(sliceShadowStartShadowScreen, distance(sliceShadowStartShadowScreen, sliceShadowEndShadowScreen));
     }
 
-    barrier();
-
-    loadSharedShadowSample(gl_LocalInvocationIndex);
-    loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE);
-    loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE * 2);
-    loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE * 3);
-    loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE * 4);
-    loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE * 5);
-    loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE * 6);
-    loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE * 7);
+    if (gl_LocalInvocationIndex == 0) {
+        shared_sliceShadowMaxT = 0u;
+    }
     barrier();
 }
 
 float compT(vec3 startLength, vec3 shadowPos) {
     return distance(shadowPos.xy, startLength.xy) / startLength.z;
+}
+
+// Rays of a slice share its table but rarely reach the end of it. Each one reports its reach first.
+void screenViewRaymarch_reserve(vec3 startShadowPos, vec3 endShadowPos) {
+    vec3 startLength = shared_sliceShadowScreenStartLength;
+    float t = sqrt(max(compT(startLength, startShadowPos), compT(startLength, endShadowPos)));
+    atomicMax(shared_sliceShadowMaxT, floatBitsToUint(min(t, 1.0)));
+}
+
+void screenViewRaymarch_fill() {
+    barrier();
+    // Two spare entries absorb rounding in the interpolated lookup.
+    uint count = min(uint(uintBitsToFloat(shared_sliceShadowMaxT) * float(SHADOW_SAMPLE_COUNT - 1)) + 3u, uint(SHADOW_SAMPLE_COUNT));
+    for (uint index = gl_LocalInvocationIndex; index < count; index += WORK_GROUP_SIZE) {
+        loadSharedShadowSample(index);
+    }
+    barrier();
 }
 
 float atmosphere_sample_shadow(vec3 startShadowPos, vec3 endShadowPos) {
@@ -124,15 +134,25 @@ float atmosphere_sample_shadow(vec3 startShadowPos, vec3 endShadowPos) {
 
 const vec3 ORIGIN_VIEW = vec3(0.0);
 
+vec3 screenViewRaymarch_shadowPos(vec4 scenePos) {
+    vec4 shadowCS = global_shadowProj * global_shadowRotationMatrix * global_shadowView * scenePos;
+    return shadowCS.xyz / shadowCS.w * 0.5 + 0.5;
+}
+
+void screenViewRaymarch_viewSegment(ivec2 texelPos, float startZ, float endZ, out vec3 startViewPos, out vec3 endViewPos) {
+    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
+    startViewPos = coords_toViewCoord(screenPos, startZ, global_camProjInverse);
+    endViewPos = coords_toViewCoord(screenPos, max(endZ, -shadowDistance), global_camProjInverse);
+}
+
 ScatteringResult raymarchScreenViewAtmosphere(ivec2 texelPos, float startZ, float endZ, uint steps, float noiseV) {
     #ifndef SHARED_MEMORY_SHADOW_SAMPLE
     _texelPos = texelPos;
     #endif
     ScatteringResult result = scatteringResult_init();
 
-    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
-    vec3 startViewPos = coords_toViewCoord(screenPos, startZ, global_camProjInverse);
-    vec3 endViewPos = coords_toViewCoord(screenPos, max(endZ, -shadowDistance), global_camProjInverse);
+    vec3 startViewPos, endViewPos;
+    screenViewRaymarch_viewSegment(texelPos, startZ, endZ, startViewPos, endViewPos);
 
     float lmCoordSky = transient_lmCoord_fetch(texelPos).y;
     float multiSctrFactor = max(lmCoordSky, linearStep(0.0, 240.0, float(eyeBrightnessSmooth.y)));
@@ -150,16 +170,8 @@ ScatteringResult raymarchScreenViewAtmosphere(ivec2 texelPos, float startZ, floa
     LightParameters moonParams = lightParameters_init(atmosphere, MOON_ILLUMINANCE, uval_moonDirWorld, rayDir);
     ScatteringParameters scatteringParams = scatteringParameters_init(sunParam, moonParams, multiSctrFactor);
 
-    vec4 originScene = gbufferModelViewInverse * vec4(startViewPos, 1.0);
-    vec4 endScene = gbufferModelViewInverse * vec4(endViewPos, 1.0);
-
-    vec4 originShadowCS = global_shadowProj * global_shadowRotationMatrix * global_shadowView * originScene;
-    vec4 endShadowCS = global_shadowProj * global_shadowRotationMatrix * global_shadowView * endScene;
-
-    vec3 startShadow = originShadowCS.xyz / originShadowCS.w;
-    startShadow = startShadow * 0.5 + 0.5;
-    vec3 endShadow = endShadowCS.xyz / endShadowCS.w;
-    endShadow = endShadow * 0.5 + 0.5;
+    vec3 startShadow = screenViewRaymarch_shadowPos(gbufferModelViewInverse * vec4(startViewPos, 1.0));
+    vec3 endShadow = screenViewRaymarch_shadowPos(gbufferModelViewInverse * vec4(endViewPos, 1.0));
 
     if (endZ == -65536.0) {
         scatteringParams.multiSctrFactor = 1.0;

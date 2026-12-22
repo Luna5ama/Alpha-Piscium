@@ -36,6 +36,17 @@ const ivec3 workGroups = ivec3(SETTING_EPIPOLAR_SLICES, 1, 1);
 
 layout(rgba32ui) uniform restrict uimage2D uimg_frgba32ui;
 
+ivec2 sliceSampleTexelPos(vec4 sliceEndPoints, uint sliceSampleIndex) {
+    float sliceSampleP = float(sliceSampleIndex) / float(SETTING_SLICE_SAMPLES - 1);
+    vec2 screenPos = mix(sliceEndPoints.xy, sliceEndPoints.zw, sliceSampleP) * 0.5 + 0.5;
+    return ivec2(clamp(screenPos * uval_mainImageSize, vec2(0.5), vec2(uval_mainImageSize - 0.5)));
+}
+
+vec2 airLayerViewZ(int layerIndex, ivec2 texelPos) {
+    uvec4 layerData = layerIndex == 0 ? transient_translucentZLayer1_fetch(texelPos) : transient_translucentZLayer3_fetch(texelPos);
+    return -abs(uintBitsToFloat(layerData.xy));
+}
+
 void main() {
     ivec2 imgSizei = ivec2(SETTING_EPIPOLAR_SLICES, SETTING_SLICE_SAMPLES);
     vec2 imgSize = vec2(SETTING_EPIPOLAR_SLICES, SETTING_SLICE_SAMPLES);
@@ -50,28 +61,30 @@ void main() {
             screenViewRaymarch_init(screenPos);
         }
         for (uint i = 0; i < LOOP_COUNT; i++) {
+            ivec2 texelPosI = sliceSampleTexelPos(sliceEndPoints, gl_LocalInvocationID.y + i * WORK_GROUP_SIZE);
+            for (int layerIndex = 0; layerIndex < 2; layerIndex++) {
+                vec2 layerViewZ = airLayerViewZ(layerIndex, texelPosI);
+                if (layerViewZ.x > -FLT_MAX) {
+                    vec3 startViewPos, endViewPos;
+                    screenViewRaymarch_viewSegment(texelPosI, layerViewZ.x, layerViewZ.y, startViewPos, endViewPos);
+                    screenViewRaymarch_reserve(
+                        screenViewRaymarch_shadowPos(gbufferModelViewInverse * vec4(startViewPos, 1.0)),
+                        screenViewRaymarch_shadowPos(gbufferModelViewInverse * vec4(endViewPos, 1.0))
+                    );
+                }
+            }
+        }
+        screenViewRaymarch_fill();
+        for (uint i = 0; i < LOOP_COUNT; i++) {
             uint sliceSampleIndex = gl_LocalInvocationID.y + i * WORK_GROUP_SIZE;
-            float sliceSampleP = float(sliceSampleIndex)  / float(SETTING_SLICE_SAMPLES - 1);
-            vec2 screenPos = mix(sliceEndPoints.xy, sliceEndPoints.zw, sliceSampleP) * 0.5 + 0.5;
-
-            vec2 texelPos = screenPos * uval_mainImageSize;
-            texelPos = clamp(texelPos, vec2(0.5), vec2(uval_mainImageSize - 0.5));
-            ivec2 texelPosI = ivec2(texelPos);
+            ivec2 texelPosI = sliceSampleTexelPos(sliceEndPoints, sliceSampleIndex);
             float noiseV = rand_stbnVec1(texelPosI, frameCounter);
 
             ivec2 baseWriteTexelPos = ivec2(gl_GlobalInvocationID.x, sliceSampleIndex + 1u);
 
             for (int layerIndex = 0; layerIndex < 2; layerIndex++) {
                 int actualIndex = layerIndex * 2;
-                vec2 layerViewZ;
-                if (actualIndex == 0) {
-                    layerViewZ = uintBitsToFloat(transient_translucentZLayer1_fetch(texelPosI).xy);
-                } else if (actualIndex == 1) {
-                    layerViewZ = uintBitsToFloat(transient_translucentZLayer2_fetch(texelPosI).xy);
-                } else {
-                    layerViewZ = uintBitsToFloat(transient_translucentZLayer3_fetch(texelPosI).xy);
-                }
-                layerViewZ = -abs(layerViewZ);
+                vec2 layerViewZ = airLayerViewZ(layerIndex, texelPosI);
                 ScatteringResult result = scatteringResult_init();
 
                 if (layerViewZ.x > -FLT_MAX) {
