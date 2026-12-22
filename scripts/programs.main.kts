@@ -399,6 +399,9 @@ programs {
         pass("/pass/composite/ExposureGather.comp.glsl") {
             cond("defined(SETTING_DEBUG_AE)")
         }
-        pass("/pass/composite/OverlayComposite.comp.glsl")
+        // The final pass blends the overlays itself unless one of these debug views draws on top of them.
+        pass("/pass/composite/OverlayComposite.comp.glsl") {
+            cond("defined(SETTING_DOF_SHOW_FOCUS_PLANE) || defined(SETTING_DEBUG_TEXT_OUTPUT) || SETTING_DEBUG_OUTPUT == 4")
+        }
     }
 }
