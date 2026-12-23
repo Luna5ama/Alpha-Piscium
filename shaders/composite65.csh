@@ -1,8 +1,8 @@
 #version 460 compatibility
 #define COMP 1
+#define BLOOM_PASS 3
 /*const*/
-#define BLOOM_UP_SAMPLE 1
-#define BLOOM_PASS 7
+#define BLOOM_RENDER_SCALE 0.25
 /*const*/
 
 #include "/techniques/Bloom.comp.glsl"

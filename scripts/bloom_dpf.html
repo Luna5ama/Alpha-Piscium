@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloom DPF 核生成器</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#111;color:#eee}
+body{max-width:1040px;margin:32px auto;padding:0 20px}
+#recipe,#preview{min-width:0}
+#preset{width:100%;box-sizing:border-box}
+#presetName{display:block;margin:5px 0 12px;overflow-wrap:anywhere}
+button[aria-pressed=true]{color:#dcecfe;background:#20466e;border-color:#78b9ff}
+#costWarning{color:#ffd08d}
+h1{margin:0 0 16px} h2{font-size:1rem} small,#status{color:#bfc3c9}
+main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px}
+section{background:#1b1c1e;padding:16px;border:1px solid #35373b;border-radius:8px}
+select,button,input{font:inherit;accent-color:#78b9ff} button,select{padding:.35rem .6rem}
+label{display:block;margin:8px 0} input[type=range]{width:100%} output{float:right}
+.controls,.buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#kernel,#lights,#hdr{display:block;width:100%;image-rendering:pixelated;background:#000}
+#kernelView{position:relative;max-width:600px;margin:12px auto 6px}
+#kernel{aspect-ratio:1;margin:0}
+#profileLine{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#profilePlot{display:block;width:100%;height:200px;background:#121416;margin:8px 0}
+#profileInfo,#profileReadout{display:block;float:none;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#lights,#hdr{max-width:480px;margin:0 auto}
+#hdr[hidden]{display:none}
+#lobeEditor{margin:12px 0}
+#lobeEditor summary{cursor:pointer}
+#lobeCount{width:4em}
+#lobeFields label{display:grid;grid-template-columns:1fr 5em;gap:4px 8px;align-items:center}
+#lobeFields input[type=number]{width:100%;box-sizing:border-box}
+#lobeFields input[type=range]{grid-column:1/-1;margin:0}
+#selectedLobe{width:100%;margin-top:8px}
+@media(min-width:701px){#preview{position:sticky;top:12px;align-self:start;max-height:calc(100dvh - 24px);overflow:auto}}
+#status{min-height:3em;overflow-wrap:anywhere}
+@media(max-width:700px){main{grid-template-columns:1fr}#recipe{order:2}}
+</style>
+<h1>Bloom DPF 核生成器</h1>
+<main>
+<section id="recipe">
+<label for="preset">光斑预设</label>
+<select id="preset" aria-describedby="presetName"></select>
+<small id="presetName" lang="en"></small>
+<div id="parameters"></div>
+<details id="lobeEditor" hidden open>
+<summary>单向瓣</summary>
+<small>高斯长度以三倍纵向标准差表示。角度从画面向右起，顺时针增加。</small>
+<small>拉长或加宽时，强度保持光源原点的亮度。</small>
+<div class="controls">
+<input id="lobeCount" type="number" min="1" max="24" step="1" value="6" required aria-label="均布瓣数量">
+<button id="uniform">均匀生成</button><button id="addLobe">添加一瓣</button>
+</div>
+<select id="selectedLobe" aria-label="选择要编辑的瓣"></select>
+<div id="lobeFields"></div>
+<div id="lobeActions" class="buttons"></div>
+</details>
+<div class="buttons">
+<button id="fit">拟合</button><button id="cancel" disabled>取消</button>
+<button id="export" disabled>导出核</button>
+<button id="save">保存配方</button><button id="load">载入配方</button>
+<input id="file" type="file" accept="application/json,.json" hidden>
+</div>
+<p id="status" role="status">正在载入…</p>
+<p id="costWarning" role="status" hidden>这张图的密集笔画需要更多采样，导出后可能明显影响帧率。</p>
+<small>将导出包里的 shaders 目录合并到已解压的光影包，重新加载后在「泛光形状」中选「自定义」。</small>
+<details id="diagnostics" hidden><summary>计算详情</summary><small id="details"></small></details>
+</section>
+<section id="preview">
+<div class="controls">
+<button id="target" aria-pressed="true">目标</button><button id="fitted" aria-pressed="false" disabled>拟合结果</button>
+<select id="phase" aria-label="验证相位" disabled><option value="mean">留出相位平均</option></select>
+<select id="view" aria-label="查看范围"><option>160</option><option>320</option><option>768</option><option>1536</option></select>
+<select id="display" aria-label="显示曲线"><option value="log">对数显示</option><option value="linear">线性显示</option></select>
+</div>
+<label>显示曝光 <output id="evValue">0 EV</output><input id="ev" type="range" min="-4" max="4" step=".25" value="0"></label>
+<div id="kernelView"><img id="kernel" alt="Bloom 点扩散核"><canvas id="profileLine" aria-label="拖线测量核剖面"></canvas></div>
+<small>在核图上拖线，对照目标与拟合结果的亮度。</small>
+<canvas id="profilePlot" aria-label="目标和拟合结果的亮度剖面"></canvas>
+<small id="profileInfo">拖线后显示端点、相位和采样覆盖。</small>
+<output id="profileReadout"></output>
+<img id="lights" alt="白、暖、青三种点光响应">
+<small><span id="scale"></span> <span id="sync" role="status"></span> 两种预览使用同一坐标和显示曝光，外圈拟合图来自分块均值。光点从左到右为白、暖、青。</small>
+<figure id="hdrPreview" hidden>
+<img id="hdr" alt="同一曝光下的 1 倍、4 倍和 16 倍白色点光目标">
+<figcaption><small>固定曝光，白色点光从左到右为 1×、4×、16×。预览使用同一目标核，输入倍数指首级压缩后的有效强度。</small></figcaption>
+</figure>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const sliders=[
+ ['size','整体尺寸',.5,2,.01], ['core_gain','圆形高斯强度',0,4,.01],
+ ['core_sigma','高斯宽度（像素）',.75,16,.05], ['tail_gain','长尾强度',0,4,.01],
+ ['shape_gain','造型强度',0,4,.01], ['camera','相机色散',0,2,.01], ['prism','棱镜色散',0,2,.01]
+];
+const inputs={};
+let menu, presets, recipe, targetHash, mode='target', state={status:'empty'};
+let selectedLobe=0, sequence=0, timer, previewPending=true;
+let inFlight=false, queued=false, lastRequest=0;
+let profileEnds=null,profileData=null,profileEpoch=0,profileTimer,dragging=false;
+const maxLobes=24;
+const lobeFields=[
+ ['angle','角度（°）',0,360,.1], ['length','高斯长度（像素）',6,240,.1],
+ ['width','宽度（像素）',.75,24,.05], ['gain','强度',0,4,.01], ['profile','横截面硬度',2,6,.1]
+];
+const wrapAngle=angle=>((angle%360)+360)%360;
+const opposite=angle=>wrapAngle(angle+180);
+const fieldValue=(value,step)=>Number(value.toFixed(String(step).split('.')[1]?.length||0));
+const newLobe=(angle,pair=null)=>({angle,length:96,width:2,gain:.25,profile:2,pair});
+function pairedLobe(lobe){
+ return lobe.pair==null?undefined:recipe.lobes.find(x=>x!==lobe&&x.pair===lobe.pair);
+}
+function freePair(){
+ const used=new Set(recipe.lobes.map(x=>x.pair));
+ for(let i=0;i<maxLobes;i++)if(!used.has(i))return i;
+}
+function lobeButton(label,action,disabled=false){
+ const button=document.createElement('button');
+ Object.assign(button,{textContent:label,onclick:action,disabled});
+ return button;
+}
+function lobeLabel(lobe,index){
+ return '瓣 '+(index+1)+' · '+fieldValue(lobe.angle,.1)+'°';
+}
+function renderLobes(){
+ const editable=Array.isArray(recipe.lobes);
+ $('lobeEditor').hidden=!editable;
+ if(!editable){$('hdrPreview').hidden=true;return;}
+ const list=$('selectedLobe'), fields=$('lobeFields'), actions=$('lobeActions');
+ const lobes=recipe.lobes;
+ list.replaceChildren(...lobes.map((lobe,index)=>new Option(lobeLabel(lobe,index),String(index))));
+ list.hidden=lobes.length===0;
+ fields.replaceChildren();actions.replaceChildren();
+ $('addLobe').disabled=lobes.length>=maxLobes;
+ if(!lobes.length)return;
+ selectedLobe=Math.min(selectedLobe,lobes.length-1);
+ list.value=String(selectedLobe);
+ const lobe=lobes[selectedLobe], partner=pairedLobe(lobe);
+ for(const [key,label,min,max,step] of lobeFields){
+  const row=document.createElement('label');
+  const range=document.createElement('input'), number=document.createElement('input');
+  row.textContent=label;
+  const value=fieldValue(lobe[key],step);
+  Object.assign(range,{type:'range',min,max,step,value,ariaLabel:label});
+  Object.assign(number,{type:'number',min,max,step,value,required:true,ariaLabel:label+'数值'});
+  function edit(input){
+   lobe[key]=key==='angle'?wrapAngle(input.valueAsNumber):input.valueAsNumber;
+   if(partner)partner[key]=key==='angle'?opposite(lobe.angle):lobe[key];
+   if(key==='angle'){
+    list.options[selectedLobe].textContent=lobeLabel(lobe,selectedLobe);
+    if(partner){
+     const i=lobes.indexOf(partner);
+     list.options[i].textContent=lobeLabel(partner,i);
+    }
+   }
+   changed();
+  }
+  range.oninput=()=>{number.value=range.value;edit(range);};
+  number.oninput=()=>{
+   if(!number.checkValidity())return;
+   range.value=number.value;edit(number);
+  };
+  number.onchange=()=>{number.value=range.value=fieldValue(lobe[key],step);};
+  row.append(number,range);fields.append(row);
+ }
+ const existing=()=>lobes.find(x=>x!==lobe&&x.pair==null
+   && Math.abs(wrapAngle(x.angle-lobe.angle)-180)<.11);
+ actions.append(
+  lobeButton(partner?'解除联动（瓣 '+(lobes.indexOf(partner)+1)+'）':'联动对向瓣',()=>{
+   if(partner){
+    lobe.pair=partner.pair=null;
+    renderLobes();
+   }else{
+    const other=existing(), pair=freePair();
+    const copy={...lobe,angle:opposite(lobe.angle),pair};
+    lobe.pair=pair;
+    if(other)Object.assign(other,copy);else lobes.push(copy);
+    renderLobes();changed();
+   }
+  },!partner&&!existing()&&lobes.length>=maxLobes),
+  lobeButton('复制',()=>{
+   lobes.splice(++selectedLobe,0,{...lobe,pair:null});
+   renderLobes();changed();
+  },lobes.length>=maxLobes),
+  lobeButton('删除',()=>{
+   if(partner)partner.pair=null;
+   lobes.splice(selectedLobe,1);
+   renderLobes();changed();
+  })
+ );
+}
+$('selectedLobe').onchange=()=>{
+ selectedLobe=Number($('selectedLobe').value);
+ renderLobes();
+};
+$('uniform').onclick=()=>{
+ const count=$('lobeCount');
+ if(!count.reportValidity())return;
+ const n=count.valueAsNumber;
+ recipe.lobes=Array.from({length:n},(_,i)=>newLobe(i*360/n,n%2?null:i%(n/2)));
+ selectedLobe=0;
+ renderLobes();changed();
+};
+$('addLobe').onclick=()=>{
+ selectedLobe=recipe.lobes.length;
+ recipe.lobes.push(newLobe(0));
+ renderLobes();changed();
+};
+for(const [key,label,min,max,step] of sliders){
+ const row=document.createElement('label');
+ row.textContent=label;
+ const value=document.createElement('output');
+ const input=document.createElement('input');
+ Object.assign(input,{type:'range',min,max,step});
+ row.append(value,input); $('parameters').append(row); inputs[key]={input,value};
+ input.addEventListener('input',()=>{recipe[key]=Number(input.value);value.textContent=input.value;changed();});
+}
+async function api(path,data){
+ const r=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(!r.ok){const err=await r.json();throw new Error(err.error);}
+ return r;
+}
+async function data(path,body){return (await api(path,body)).json();}
+function loadRecipe(x){
+ if(!presets[x.preset])throw new Error('未知的预设');
+ const candidate=structuredClone({...presets[x.preset],...x});
+ for(const [key,label,min,max] of sliders){
+  if(!Number.isFinite(candidate[key])||candidate[key]<min||candidate[key]>max)
+   throw new Error(label+'超出当前界面的范围');
+ }
+ if(Array.isArray(presets[candidate.preset].lobes)){
+  if(!Array.isArray(candidate.lobes)||candidate.lobes.length>maxLobes)throw new Error('瓣数量超出范围');
+  for(const lobe of candidate.lobes){
+   for(const [key,label,min,max] of lobeFields){
+    if(!Number.isFinite(lobe[key])||lobe[key]<min||lobe[key]>max)throw new Error(label+'超出范围');
+   }
+   if(lobe.pair==null)continue;
+   const group=candidate.lobes.filter(x=>x.pair===lobe.pair);
+   if(!Number.isInteger(lobe.pair)||lobe.pair<0||lobe.pair>=maxLobes||group.length!==2)
+    throw new Error('联动标记必须对应两瓣');
+  }
+ }
+ recipe=candidate;
+ selectedLobe=0;
+ $('preset').value=recipe.preset;
+ $('presetName').textContent=menu[recipe.preset].en;
+ for(const [key,{input,value}] of Object.entries(inputs)){
+  input.value=recipe[key];value.textContent=recipe[key];
+ }
+ inputs.shape_gain.input.disabled=recipe.preset==='standard';
+ renderLobes();changed();
+}
+function changed(){
+ targetHash=null;previewPending=true;mode='target';profileData=null;++profileEpoch;
+ renderProfile();renderState();schedule();
+}
+function schedule(){++sequence;queued=true;$('sync').textContent='正在更新预览…';pump();}
+function pump(){
+ if(inFlight||timer||!queued)return;
+ timer=setTimeout(async()=>{
+  timer=null;queued=false;inFlight=true;lastRequest=performance.now();
+  try{await draw();}finally{inFlight=false;pump();}
+ },Math.max(0,75-(performance.now()-lastRequest)));
+}
+async function draw(){
+ const epoch=sequence;
+ const which=mode;
+ const ev=Number($('ev').value);
+ const radius=Number($('view').value), display=$('display').value;
+ $('evValue').textContent=ev+' EV';
+ try{
+  const phase=$('phase').value==='mean'?'mean':Number($('phase').value);
+  const x=await data(which==='target'?'/api/target':'/api/fitted',{recipe,ev,phase,radius,display});
+  if(epoch!==sequence)return;
+  $('kernel').src=x.image;$('lights').src=x.lights;
+  $('hdrPreview').hidden=!x.hdr;
+  if(x.hdr)$('hdr').src=x.hdr;
+  $('scale').textContent='查看范围 ±'+x.radius+' px。';
+  $('sync').textContent='';
+  if(which==='target'){targetHash=x.recipe_sha256;previewPending=false;}
+  renderState();
+  refreshProfile();
+ }catch(e){if(epoch===sequence)$('status').textContent=e.message;}
+}
+function renderState(){
+ const matched=!!targetHash && state.recipe_sha256===targetHash;
+ const ready=state.status==='finished' && matched;
+ $('target').setAttribute('aria-pressed',String(mode==='target'));
+ $('fitted').setAttribute('aria-pressed',String(mode==='fitted'));
+ $('costWarning').hidden=!(ready&&state.dense);
+ $('fit').disabled=state.status==='running'||previewPending;
+ $('cancel').disabled=state.status!=='running';
+ $('export').disabled=!ready;$('fitted').disabled=!ready;
+ $('phase').disabled=!ready;
+ $('diagnostics').hidden=!ready;
+ if(state.status==='running'){
+  const loss=state.loss===undefined?'':'，损失 '+state.loss.toFixed(4);
+  $('status').textContent='正在拟合，第 '+state.iteration+' 步'+loss+(matched?'':'（参数已改动）');
+ }else if(state.status==='finished'){
+  const a=state.holdout.map(x=>x.relative_l2).filter(Number.isFinite);
+  const b=state.holdout.map(x=>x.pooled_outer_relative_l2).filter(Number.isFinite);
+  const near=a.length?Math.min(...a).toFixed(3)+'–'+Math.max(...a).toFixed(3):'无目标能量';
+  const far=b.length?Math.max(...b).toFixed(3):'无目标能量';
+  $('details').textContent='留出相位相对 L2 '+near+'，远尾 '+far
+      +'，每全分辨率像素静态双线性采样 '+state.budget.toFixed(2)
+      +'。'+state.solver;
+  $('status').textContent=ready
+   ? state.converged?'拟合完成。':state.iteration>=state.iteration_limit?'已达到计算上限。可以查看当前结果。':'求解器提前停止。可以查看当前结果。'
+   : '已完成的拟合属于另一份配方。拟合当前参数后可导出。';
+ }else $('status').textContent=state.error||(state.status==='cancelled'?'拟合已取消。':'预览目标，准备好后开始拟合。');
+}
+function updateState(s){
+ const rebuild=s.status==='finished'&&(state.status!==s.status||state.recipe_sha256!==s.recipe_sha256);
+ const started=s.status==='running'&&state.status!=='running';
+ state=s;
+ if(started){
+  profileData=null;++profileEpoch;mode='target';renderProfile();schedule();
+ }
+ if(rebuild){
+  profileData=null;++profileEpoch;renderProfile();
+  const phase=$('phase');
+  phase.replaceChildren(new Option('留出相位平均','mean'),...s.phases.map(([x,y],i)=>new Option('相位 '+x+', '+y,String(i))));
+  schedule();
+ }
+ renderState();
+}
+async function poll(){
+ try{updateState(await data('/api/state'));}catch(e){$('status').textContent=e.message;}
+ if(state.status==='running')setTimeout(poll,700);
+}
+function download(blob,name){
+ const uri=URL.createObjectURL(blob), link=document.createElement('a');
+ link.href=uri;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(uri),1000);
+}
+function canvasContext(id){
+ const canvas=$(id), ratio=window.devicePixelRatio||1;
+ const {width,height}=canvas.getBoundingClientRect();
+ canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+ const context=canvas.getContext('2d');context.scale(ratio,ratio);
+ return {context,width,height};
+}
+function renderProfile(){
+ const line=canvasContext('profileLine');
+ if(profileEnds){
+  const radius=Number($('view').value), scale=line.width/321;
+  const p=profileEnds.map(([x,y])=>[(x/radius*160+160.5)*scale,(y/radius*160+160.5)*scale]);
+  const c=line.context;c.strokeStyle='#fff';c.lineWidth=1.5;c.shadowColor='#000';c.shadowBlur=3;
+  c.beginPath();c.moveTo(...p[0]);c.lineTo(...p[1]);c.stroke();
+  for(const [x,y] of p){c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.stroke();}
+ }
+ const {context:c,width,height}=canvasContext('profilePlot');
+ c.font='12px system-ui';c.fillStyle='#bfc3c9';
+ if(!profileData){
+  const text=profileEnds?'正在更新剖面…':'拖线查看亮度剖面';
+  c.fillText(text,16,28);$('profileInfo').textContent=text;$('profileReadout').textContent='';return;
+ }
+ const d=profileData,ev=Number($('ev').value),log=$('display').value==='log';
+ const transform=y=>{const v=Math.max(0,y)*2**ev;return log?Math.log1p(v/2e-6)/Math.log1p(.012/2e-6):v/.012;};
+ const curves=[['目标','#f4c66d',d.target],['拟合结果','#78b9ff',d.fitted]].filter(x=>x[2]);
+ const maximum=Math.max(1e-12,...curves.flatMap(x=>x[2].luminance.map(transform)));
+ const left=52,right=width-14,top=30,bottom=height-34,length=d.distance.at(-1);
+ c.strokeStyle='#44484f';c.beginPath();c.moveTo(left,top);c.lineTo(left,bottom);c.lineTo(right,bottom);c.stroke();
+ c.fillText(log?'亮度 · 对数':'亮度 · 线性',left,16);
+ c.fillText(maximum.toPrecision(3),2,top+5);c.fillText('0',36,bottom+3);
+ c.fillText('0',left,bottom+17);c.textAlign='right';c.fillText(length.toFixed(1)+' px',right,bottom+17);c.textAlign='left';
+ c.fillText('距第一端点的全分辨率像素距离',left,bottom+31);
+ curves.forEach(([label,color,values],j)=>{
+  c.fillStyle=color;c.fillText(label,right-130+j*72,16);c.strokeStyle=color;c.lineWidth=1.5;c.beginPath();
+  values.luminance.forEach((v,i)=>{const x=left+(length?d.distance[i]/length:0)*(right-left),y=bottom-transform(v)/maximum*(bottom-top);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+ });
+ const endpoints=d.endpoints.map(p=>'('+p.map(x=>x.toFixed(2)).join(', ')+')').join(' → ');
+ const phase=d.phase==='mean'?'留出相位平均':$('phase').selectedOptions[0].textContent;
+ const footprint=Math.max(...d.footprint);
+ $('profileInfo').textContent=endpoints+' px · '+phase+' · 点距 ≤ '+d.pixel_spacing.toFixed(2)+' px，方形覆盖边长 '+Math.min(...d.footprint).toFixed(2)+'–'+footprint.toFixed(2)+' px'+(d.pool&&d.footprint.includes(d.pool)?'，外圈为 '+d.pool+'×'+d.pool+' 像素均值的双线性插值。':'。')+' 亮度权重 RGB = 0.2126 / 0.7152 / 0.0722。';
+}
+function refreshProfile(){
+ clearTimeout(profileTimer);const epoch=++profileEpoch;
+ if(!profileEnds)return;
+ profileTimer=setTimeout(async()=>{
+  try{
+   const phase=$('phase').value==='mean'?'mean':Number($('phase').value);
+   const d=await data('/api/profile',{recipe,phase,radius:Number($('view').value),endpoints:profileEnds});
+   if(epoch!==profileEpoch)return;profileData=d;renderProfile();
+  }catch(e){if(epoch===profileEpoch)$('profileInfo').textContent=e.message;}
+ },60);
+}
+function linePoint(event){
+ const rect=$('profileLine').getBoundingClientRect(),radius=Number($('view').value);
+ return [event.clientX-rect.left,event.clientY-rect.top].map(v=>Math.max(-radius,Math.min(radius,(v/rect.width*321-160.5)*radius/160)));
+}
+$('profileLine').onpointerdown=event=>{
+ if(event.button!==0)return;dragging=true;profileEnds=[linePoint(event),linePoint(event)];profileData=null;
+ $('profileLine').setPointerCapture(event.pointerId);renderProfile();refreshProfile();
+};
+$('profileLine').onpointermove=event=>{if(dragging){profileEnds[1]=linePoint(event);profileData=null;renderProfile();refreshProfile();}};
+function finishLine(event){if(dragging){profileEnds[1]=linePoint(event);profileData=null;dragging=false;renderProfile();refreshProfile();}}
+$('profileLine').onpointerup=finishLine;$('profileLine').onpointercancel=()=>{dragging=false;};
+$('profilePlot').onpointermove=event=>{
+ if(!profileData)return;
+ const width=$('profilePlot').getBoundingClientRect().width,left=$('profilePlot').getBoundingClientRect().left;
+ const i=Math.round(Math.max(0,Math.min(1,(event.clientX-left-52)/(width-66)))*(profileData.distance.length-1));
+ const value=s=>s?' Y '+s.luminance[i].toExponential(5)+'，RGB '+s.rgb[i].map(x=>x.toExponential(4)).join(' / '):'';
+ $('profileReadout').textContent='距起点 '+profileData.distance[i].toFixed(3)+' px · 目标'+value(profileData.target)+(profileData.fitted?' · 拟合结果'+value(profileData.fitted):'');
+};
+new ResizeObserver(renderProfile).observe($('kernelView'));
+$('fit').onclick=async()=>{try{updateState(await data('/api/fit',{recipe}));poll();}catch(e){$('status').textContent=e.message;}};
+$('cancel').onclick=async()=>{try{updateState(await data('/api/cancel',{}));}catch(e){$('status').textContent=e.message;}};
+$('export').onclick=async()=>{try{download(await (await api('/api/export',{recipe})).blob(),'bloom-dpf.zip');}catch(e){$('status').textContent=e.message;}};
+$('target').onclick=()=>{mode='target';schedule();};
+$('fitted').onclick=()=>{mode='fitted';schedule();};
+$('phase').onchange=()=>{profileData=null;++profileEpoch;renderProfile();schedule();};$('ev').oninput=schedule;
+$('view').onchange=()=>{
+ const radius=Number($('view').value);
+ if(profileEnds)profileEnds=profileEnds.map(p=>p.map(x=>Math.max(-radius,Math.min(radius,x))));
+ profileData=null;++profileEpoch;renderProfile();schedule();
+};$('display').onchange=schedule;
+$('preset').onchange=()=>loadRecipe(presets[$('preset').value]);
+$('save').onclick=()=>download(new Blob([JSON.stringify(recipe,null,2)],{type:'application/json'}),'bloom-recipe.json');
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ try{if($('file').files[0])loadRecipe(JSON.parse(await $('file').files[0].text()));}
+ catch(e){$('status').textContent=e.message;}
+ $('file').value='';
+};
+(async()=>{
+ try{
+  presets=await data('/api/presets');
+  menu=await data('/api/menu');
+  const choices=document.createDocumentFragment();
+  const offline=document.createElement('optgroup');
+  offline.label='仅编辑器 · Editor only';
+  for(const [key,item] of Object.entries(menu)){
+   const option=new Option(item.zh,key);
+   option.title=item.en;
+   (item.editor_only?offline:choices).appendChild(option);
+  }
+  choices.appendChild(offline);
+  $('preset').replaceChildren(choices);
+  loadRecipe(presets.standard);
+  const s=await data('/api/state');updateState(s);if(s.status==='running')poll();
+ }catch(e){$('status').textContent=e.message;}
+})();
+</script>

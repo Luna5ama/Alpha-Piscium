@@ -64,11 +64,11 @@
         "transient_screenPixelSize": "R32F",
         "transient_caustics_input": "R32F",
         "transient_geomNormalMip": "RGB10_A2",
-        "transient_mainMipTemp": "RGBA32UI",
         "transient_gi_diffuseBlurExponent": "RGBA8",
         "transient_caustics_final": "R32F",
         "transient_gi_shadowHint": "R32F",
-        "transient_bloom": "RGBA16F",
+        "transient_bloomRaw": "RGBA16F",
+        "transient_bloomReconstruction": "RGBA16F",
         "history_taa": "RGBA16F",
         "transient_lumaDiff": "RGBA8",
         "transient_taaOutput": "RGBA16F",
@@ -82,6 +82,16 @@
         "history_avgViewZ": "R32F"
     },
     "fixed": {
+        "persistent_skibidiShell": {
+            "format": "R32F",
+            "width": 513,
+            "height": 257
+        },
+        "persistent_skibidiEnvelope": {
+            "format": "R32F",
+            "width": 79,
+            "height": 257
+        },
         "persistent_multiSctrLUT": {
             "format": "RGBA16F",
             "width": 32,

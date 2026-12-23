@@ -83,8 +83,9 @@ class ProgramScope internal constructor(private val ssboBindings: Map<String, In
                 defines.add(if (value != null) "#define $name $value" else "#define $name")
             }
 
-            fun constDefine(name: String, value: Any? = null) {
-                constDefines.add(if (value != null) "#define $name $value" else "#define $name")
+            // Shadesmith substitutes values here before Iris evaluates conditional directives.
+            fun constDefine(name: String, value: Any) {
+                constDefines.add("#define $name $value")
             }
 
             internal fun build() {
@@ -169,6 +170,12 @@ programs {
         pass("/pass/setup/ClearVoxelFaceTexcoords.comp.glsl")
         pass("/pass/begin/ClearVoxelData.comp.glsl") {
             constDefine("VOXEL_CLEAR_ALL", 1)
+        }
+        pass("/pass/setup/SkibidiShell.comp.glsl") {
+            cond("SETTING_DRT_TYPE == 0")
+        }
+        pass("/pass/setup/SkibidiEnvelope.comp.glsl") {
+            cond("SETTING_DRT_TYPE == 0")
         }
     }
 
@@ -371,26 +378,23 @@ programs {
         pass("/pass/composite/RCAS.comp.glsl") {
             cond("defined(SETTING_TAA)")
         }
-        for (i in 1..10) {
+        val bloomLevels = 8
+        for (i in 1..bloomLevels) {
             pass("/techniques/Bloom.comp.glsl") {
-                constDefine("BLOOM_DOWN_SAMPLE", 1)
-                constDefine("BLOOM_PASS", i)
-                var cond = "defined(SETTING_BLOOM)"
-                if (i > 1) {
-                    cond += " && SETTING_BLOOM_PASS > ${i - 1}"
-                }
-                cond(cond)
+                define("BLOOM_DOWNSAMPLE")
+                define("BLOOM_PASS", i)
+                constDefine("BLOOM_RENDER_SCALE", 1.0 / (1 shl i))
+                cond("defined(SETTING_BLOOM)")
             }
         }
-        for (i in 10 downTo 2) {
+        for (i in bloomLevels downTo 2) {
             pass("/techniques/Bloom.comp.glsl") {
-                constDefine("BLOOM_UP_SAMPLE", 1)
-                constDefine("BLOOM_PASS", i)
-                var cond = "defined(SETTING_BLOOM)"
-                if (i > 1) {
-                    cond += " && SETTING_BLOOM_PASS > ${i - 1}"
+                define("BLOOM_PASS", i)
+                if (i == bloomLevels) {
+                    define("BLOOM_FIRST_UPSAMPLE")
                 }
-                cond(cond)
+                constDefine("BLOOM_RENDER_SCALE", 1.0 / (1 shl (i - 1)))
+                cond("defined(SETTING_BLOOM)")
             }
         }
         pass(
@@ -399,11 +403,8 @@ programs {
         )
         pass(
             "/techniques/rtwsm/GetWarp.comp.glsl",
-            "/pass/composite/ExposureMip.comp.glsl"
+            "/pass/composite/ExposureGather.comp.glsl"
         )
-        pass("/pass/composite/ExposureGather.comp.glsl") {
-            cond("defined(SETTING_DEBUG_AE)")
-        }
         pass("/techniques/rtwsm/Write2DWarp.comp.glsl")
         pass("/pass/composite/OverlayComposite.comp.glsl")
     }

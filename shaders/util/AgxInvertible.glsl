@@ -1,9 +1,6 @@
 #ifndef INCLUDE_util_AgxInvertible_glsl
 #define INCLUDE_util_AgxInvertible_glsl a
 
-#include "Math.glsl"
-#include "Colors.glsl"
-
 const mat3 agx_mat = mat3(
 0.842479062253094, 0.0423282422610123, 0.0423756549057051,
 0.0784335999999992, 0.878468636469772, 0.0784336,
@@ -15,67 +12,20 @@ const mat3 agx_mat_inv = mat3(
 -0.0990297440797205, -0.0989611768448433, 1.15107367264116
 );
 
+// Fixed reconstruction scaling keeps near-black detail while mapping zero to zero.
 vec3 _agxInvertible_encodeLog2Space(vec3 x) {
-    const float EV_RANGE = 16.5;
-    const float EV_RANGE_HALF = EV_RANGE * 0.5;
-    x = max(log2(x), -EV_RANGE_HALF);
-    x = (x + EV_RANGE_HALF) / EV_RANGE;
-    return x;
+    return log2(1.0 + 4096.0 * x) / 16.5;
 }
 
 vec3 _agxInvertible_decodeLog2Space(vec3 x) {
-    const float EV_RANGE = 16.5;
-    const float EV_RANGE_HALF = EV_RANGE * 0.5;
-    x = x * EV_RANGE - EV_RANGE_HALF;
-    x = exp2(x);
-    return x;
+    return (exp2(min(16.5 * x, 28.0)) - 1.0) / 4096.0;
 }
-
-#if SETTING_BLOOM_HIGHLIGHT_COMPRESSION == 1
-float _agxInvertible_compressHighlights(float x) {
-    return mix(x, 1.0 + log(x), x > 1.0);
-}
-vec3 _agxInvertible_compressHighlights(vec3 x) {
-    return mix(x, 1.0 + log(x), greaterThan(x, vec3(1.0)));
-}
-#elif SETTING_BLOOM_HIGHLIGHT_COMPRESSION == 2
-float _agxInvertible_compressHighlights(float x) {
-    return mix(x, 2.0 - exp(-(x - 1.0)), x > 1.0);
-}
-vec3 _agxInvertible_compressHighlights(vec3 x) {
-    return mix(x, 2.0 - exp(-(x - 1.0)), greaterThan(x, vec3(1.0)));
-}
-#elif SETTING_BLOOM_HIGHLIGHT_COMPRESSION == 3
-float _agxInvertible_compressHighlights(float x) {
-    return mix(x, 2.0 - rcp(x), x > 1.0);
-}
-vec3 _agxInvertible_compressHighlights(vec3 x) {
-    return mix(x, 2.0 - rcp(x), greaterThan(x, vec3(1.0)));
-}
-#elif SETTING_BLOOM_HIGHLIGHT_COMPRESSION == 4
-float _agxInvertible_compressHighlights(float x) {
-    return saturate(x);
-}
-vec3 _agxInvertible_compressHighlights(vec3 x) {
-    return saturate(x);
-}
-#endif
 
 vec3 agxInvertible_forward(vec3 x) {
     vec3 y = max(x, 0.0);
     y = agx_mat * y;
     y = _agxInvertible_encodeLog2Space(y);
-    y = max(y, 0.0);
-    #if SETTING_BLOOM_HIGHLIGHT_COMPRESSION != 0
-    #if SETTING_BLOOM_HIGHLIGHT_COMPRESSION_MODE == 0
-    y = _agxInvertible_compressHighlights(y);
-    #elif SETTING_BLOOM_HIGHLIGHT_COMPRESSION_MODE == 1
-    float luma = colors_colorspaces_luma(COLORS_WORKING_COLORSPACE, y);
-    y *= _agxInvertible_compressHighlights(luma) / luma;
-    #endif
-    #endif
-
-    return y;
+    return max(y, 0.0);
 }
 
 vec3 agxInvertible_inverse(vec3 y) {

@@ -1,132 +1,86 @@
-/*
-    References:
-        [SOB22] Sobotka, Troy. "AgX". 2022.
-            https://sobotka.github.io/AgX
-        [WRE23] Wrensch, Benjamin. "Minimal AgX Implementation". IOLITE Development Blog. 2023.
-            MIT License. Copyright (c) 2024 Missing Deadlines (Benjamin Wrensch)
-            https://iolite-engine.com/blog_posts/minimal_agx_implementation
-        [LIN24] linlin, "AgX". 2024.
-            MIT License. Copyright (c) 2024 linlin
-            https://github.com/bWFuanVzYWth/AgX
-
-        You can find full license texts in /licenses
-
-    Other Credits:
-        - GeforceLegend - Optimized AgX curve function (https://github.com/GeForceLegend)
-*/
-
 #include "/util/Colors.glsl"
+#include "TargetGamut.glsl"
 #include "PrimaryColorCalibration.glsl"
 #include "HSLColorMixer.glsl"
 
-// All values used to derive this implementation are sourced from Troy’s initial AgX implementation/OCIO config file available here:
-//   https://github.com/sobotka/AgX
-vec3 agxDefaultContrastApprox(vec3 x) {
-    const float scale0 = 59.507875;
-    const float scale1 = 69.862789;
+#if defined(HDR_MOD_INSTALLED) && defined(HDR_ENABLED)
+#define AP_HDR_OUTPUT
+uniform float HdrGamePaperWhiteBrightness;
+uniform float HdrGamePeakBrightness;
+uniform float HdrUIBrightness;
 
-    x -= 20.0 / 33.0;
-    vec3 type = vec3(floatBitsToUint(x) >> 31);
+float hdrPeakRatio() {
+    return max(HdrGamePeakBrightness / max(HdrGamePaperWhiteBrightness, 1.0), 1.0);
+}
+#endif
 
-    vec3 scale = scale1 + (scale0 - scale1) * type;
-    vec3 power0 = 13.0 / 4.0 - 0.25 * type;
-    vec3 power1 = -4.0 / 13.0 + (4.0 / 13.0 - 1.0 / 3.0) * type;
+#include "DisplayLookParameters.glsl"
 
-    x = 2.0 * x * pow(1.0 + scale * pow(abs(x), power0), power1) + 0.5;
-    return x;
+#if SETTING_DRT_TYPE == 0
+#include "SkibidiV44.glsl"
+// Iris still loads the previously saved AgX value 4.
+#elif SETTING_DRT_TYPE == 1 || SETTING_DRT_TYPE == 4
+#include "AgX.glsl"
+#elif SETTING_DRT_TYPE == 2
+#include "OpenDRT.glsl"
+#else
+#include "Psychov30.glsl"
+#endif
+
+// Linear BT.709/D65. HDR RGB is signed and relative to game paper white.
+vec3 displayLinear(vec3 scene) {
+    vec3 ap0 = colors_colorspaces_convert(COLORS_WORKING_COLORSPACE, COLORS_COLORSPACES_ACES_AP0, scene);
+    #if SETTING_DRT_TYPE == 0
+    return drt_skibidi_ap0(ap0);
+    #elif SETTING_DRT_TYPE == 1 || SETTING_DRT_TYPE == 4
+    return drt_agx(scene);
+    #elif SETTING_DRT_TYPE == 2
+    return drt_openDRT(colors_colorspaces_convert(COLORS_COLORSPACES_ACES_AP0, COLORS_COLORSPACES_CIE_XYZ, ap0));
+    #elif defined(AP_HDR_OUTPUT)
+    return drt_psychov(ap0, hdrPeakRatio(), uint(!targetIsRec709()));
+    #else
+    return drt_psychov(ap0, 1.0, uint(samePrimaries(targetGamutToXYZ(), rec2020ToXYZ())));
+    #endif
 }
 
-vec3 agx(vec3 val) {
-    const mat3 agx_mat = mat3(
-        0.842479062253094, 0.0423282422610123, 0.0423756549057051,
-        0.0784335999999992, 0.878468636469772, 0.0784336,
-        0.0792237451477643, 0.0791661274605434, 0.879142973793104
-    );
-
-    // Input transform
-    val = agx_mat * val;
-
-    // Log2 space encoding
-    const float EV_RANGE = SETTING_TONE_MAPPING_DYNAMIC_RANGE;
-    const float EV_RANGE_HALF = EV_RANGE * 0.5;
-    val = clamp(log2(val), -EV_RANGE_HALF, EV_RANGE_HALF);
-    val = (val + EV_RANGE_HALF) / EV_RANGE;
-
-    // Apply sigmoid function approximation
-    val = agxDefaultContrastApprox(val);
-
+vec3 displayLook(vec3 val) {
+    #if SETTING_TONE_MAPPING_LOOK == 0
     return val;
-}
-
-vec3 agxEotf(vec3 val) {
-    const mat3 agx_mat_inv = mat3(
-        1.19687900512017, -0.0528968517574562, -0.0529716355144438,
-        -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
-        -0.0990297440797205, -0.0989611768448433, 1.15107367264116
-    );
-
-    // Inverse input transform (outset)
-    val = agx_mat_inv * val;
-
-    // sRGB IEC 61966-2-1 2.2 Exponent Reference EOTF Display
-    // NOTE: We're linearizing the output here. Comment/adjust when
-    // *not* using a sRGB render target
-    val = colors_eotf(COLORS_TF_SRGB, val);
-
-    return val;
-}
-
-vec3 agxLook(vec3 val) {
-    // Default
-    vec3 offset = vec3(0.0);
-    vec3 slope = vec3(1.0);
-    vec3 power = vec3(1.0);
-    float sat = 1.0;
-
-    #if SETTING_TONE_MAPPING_LOOK == 1
-    // Golden
-    slope = vec3(1.0, 0.9, 0.5);
-    power = vec3(0.8);
-    sat = 0.8;
-    #elif SETTING_TONE_MAPPING_LOOK == 2
-    // Punchy
-    slope = vec3(1.0);
-    power = vec3(1.35, 1.35, 1.35);
-    sat = 1.4;
-    #elif SETTING_TONE_MAPPING_LOOK == 3
-    // Custom
-    offset = vec3(SETTING_TONE_MAPPING_OFFSET_R, SETTING_TONE_MAPPING_OFFSET_G, SETTING_TONE_MAPPING_OFFSET_B);
-    slope = vec3(SETTING_TONE_MAPPING_SLOPE_R, SETTING_TONE_MAPPING_SLOPE_G, SETTING_TONE_MAPPING_SLOPE_B);
-    power = vec3(SETTING_TONE_MAPPING_POWER_R, SETTING_TONE_MAPPING_POWER_G, SETTING_TONE_MAPPING_POWER_B);
-    sat = SETTING_TONE_MAPPING_SATURATION;
+    #else
+    vec3 slope, offset, power;
+    float sat;
+    displayLookParameters(slope,offset,power,sat);
+    // ASC CDL
+    vec3 adjusted = val * slope + offset;
+    #ifdef AP_HDR_OUTPUT
+    val = sign(adjusted) * pow(abs(adjusted), power);
+    #else
+    val = pow(max(adjusted, 0.0), power);
     #endif
 
-    // ASC CDL
-    val = pow(max(val * slope + offset, 0.0), power);
-
-    float luma = colors_colorspaces_luma(COLORS_DRT_WORKING_COLORSPACE, val);
+    #ifdef AP_HDR_OUTPUT
+    float luma = colors_colorspaces_luma(COLORS_COLORSPACES_SRGB, val);
+    #else
+    float luma = colors_colorspaces_luma(COLORS_OUTPUT_COLORSPACE, val);
+    #endif
 
     return luma + sat * (val - luma);
+    #endif
 }
 
-
-vec3 _displaytransform_DRT_AgX(vec3 color) {
-    color = agx(color);
-    color = agxLook(color);
-    color = agxEotf(color);
-    return color;
-}
-
-void _displaytransform_DRT_apply(inout vec4 color) {
-    color.rgb = max(color.rgb, 0.0);
-
-    color.rgb = colors_colorspaces_convert(COLORS_WORKING_COLORSPACE, COLORS_DRT_WORKING_COLORSPACE, color.rgb);
-    color.rgb = max(color.rgb, 0.0);
-    color.rgb = _displaytransform_DRT_AgX(color.rgb);
-
+vec3 displayGraded(vec3 scene) {
+    vec4 color = vec4(displayLinear(scene), 1.0);
+    #ifdef AP_HDR_OUTPUT
+    #if SETTING_DRT_TYPE != 0 && SETTING_TONE_MAPPING_LOOK != 0
+    // One maps to the scene paper white. Retain signed wide-gamut channels and highlights above one.
+    vec3 encoded = sign(color.rgb) * colors_oetf(COLORS_TF_SRGB, abs(color.rgb));
+    encoded = displayLook(encoded);
+    color.rgb = sign(encoded) * colors_eotf(COLORS_TF_SRGB, abs(encoded));
+    #endif
+    #else
     #if defined(SETTING_PRIMARY_COLOR_CALIBRATION) || defined(SETTING_HCM_COLOR_MIXER)
     {
-        color.rgb = colors_colorspaces_convert(COLORS_DRT_WORKING_COLORSPACE, COLORS_GRADING_COLORSPACE, color.rgb);
+        color.rgb = colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_GRADING_COLORSPACE, color.rgb);
 
         #ifdef SETTING_PRIMARY_COLOR_CALIBRATION
         color.rgb = displaytransform_primarycolorcalibration_apply(color.rgb);
@@ -151,11 +105,29 @@ void _displaytransform_DRT_apply(inout vec4 color) {
     }
     #else
     {
-        color.rgb = colors_colorspaces_convert(COLORS_DRT_WORKING_COLORSPACE, COLORS_OUTPUT_COLORSPACE, color.rgb);
+        color.rgb = colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_OUTPUT_COLORSPACE, color.rgb);
         color.rgb = saturate(color.rgb);
         color.rgb = colors_oetf(COLORS_OUTPUT_TF, color.rgb);
     }
     #endif
 
-    color.rgb = saturate(color.rgb);
+    #if SETTING_DRT_TYPE != 0
+    color.rgb = saturate(displayLook(saturate(color.rgb)));
+    #endif
+    #endif
+    return color.rgb;
+}
+
+#ifdef AP_HDR_OUTPUT
+vec3 displayEncodeHDR(vec3 linearColor) {
+    vec3 scaled = linearColor * (HdrGamePaperWhiteBrightness / max(HdrUIBrightness, 1.0));
+    return sign(scaled) * colors_oetf(COLORS_TF_SRGB, abs(scaled));
+}
+#endif
+
+void _displaytransform_DRT_apply(inout vec4 color) {
+    color.rgb = displayGraded(color.rgb);
+    #ifdef AP_HDR_OUTPUT
+    color.rgb = displayEncodeHDR(color.rgb);
+    #endif
 }

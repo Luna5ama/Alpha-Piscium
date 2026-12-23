@@ -136,6 +136,15 @@ void main() {
         if (bool(clipFlag)) {
             vec2 prevTexelPos = prevScreenPos * uval_mainImageSize;
             vec4 prevResult = vec4(0.0);
+            #if defined(SETTING_SCREENSHOT_MODE) && !defined(SETTING_VIDEO_RENDER_MODE)
+            // Near the pixel center, the bilinear lookup can round away the
+            // subpixel shift while the signed outer filter weights remain.
+            // Fetch the center texel directly for these long histories.
+            vec2 historyOffset = prevTexelPos - texelCenter;
+            if (all(lessThanEqual(abs(historyOffset), vec2(1.0 / 512.0)))) {
+                prevResult = history_taa_fetch(texelPos);
+            } else
+            #endif
             {
                 #if SETTING_TAA_HISTORY_FILTER == 0
                 prevResult = history_taa_sample(prevScreenPos);
@@ -199,7 +208,7 @@ void main() {
                 );
                 #endif
             }
-            prevColor = max(prevResult.rgb, 0.0);
+            prevColor = agxInvertible_forward(max(prevResult.rgb, 0.0));
             lastFrameAccum = prevResult.a;
         }
         float newFrameAccum = lastFrameAccum + 1.0;
@@ -335,9 +344,7 @@ void main() {
     ivec2 texelPos = ivec2(gl_GlobalInvocationID.xy);
     if (all(lessThan(texelPos, uval_mainImageSizeI))) {
         vec3 color = max(texelFetch(usam_main, texelPos, 0).rgb, 0.0);
-        float ditherNoise = rand_stbnVec1(rand_newStbnPos(texelPos, 0u), frameCounter);
-        color = dither_fp16(color, ditherNoise);
-        color = min(agxInvertible_inverse(color), FP16_MAX);
+        color = min(color * exp2(global_aeData.cameraEV), FP16_MAX);
         imageStore(uimg_main, texelPos, vec4(color, 1.0));
     }
 }
