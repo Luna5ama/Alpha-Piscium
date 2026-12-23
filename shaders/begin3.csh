@@ -1,4 +1,4 @@
 #version 460 compatibility
 #define COMP 1
 
-#include "/techniques/atmospherics/clouds/amblut/Sample.comp.glsl"
+#include "/pass/begin/VoxelAllocator.comp.glsl"

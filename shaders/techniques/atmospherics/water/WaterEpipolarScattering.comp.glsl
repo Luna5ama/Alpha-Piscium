@@ -49,6 +49,8 @@ vec2 _processShadowSampleUV(vec2 sampleShadowUV, ivec2 randCoord) {
     result = rtwsm_warpTexCoord(result);
     return result;
 }
+// Largest table position any sample of the slice reads, plus one. Zero when none crosses water.
+shared uint shared_sliceShadowReach;
 shared vec4 shared_sliceShadowScreenStartEnd;
 shared vec3 shared_sliceShadowScreenStartLength;
 #define SHADOW_SAMPLE_COUNT (WORK_GROUP_SIZE * SETTING_WATER_SHADOW_SAMPLE_POOL_SIZE)
@@ -115,16 +117,30 @@ void screenViewRaymarch_init(vec2 screenPos) {
         shared_sliceShadowScreenStartLength = vec3(sliceShadowStartShadowScreen, distance(sliceShadowStartShadowScreen, sliceShadowEndShadowScreen));
     }
 
-    barrier();
-
-    for (uint i = 0u; i < SETTING_WATER_SHADOW_SAMPLE_POOL_SIZE; ++i) {
-        loadSharedShadowSample(gl_LocalInvocationIndex + WORK_GROUP_SIZE * i);
+    if (gl_LocalInvocationIndex == 0) {
+        shared_sliceShadowReach = 0u;
     }
     barrier();
 }
 
 float compT(vec3 startLength, vec3 shadowPos) {
     return saturate(distance(shadowPos.xy, startLength.xy) / startLength.z);
+}
+
+void screenViewRaymarch_reserve(vec3 startShadowPos, vec3 endShadowPos) {
+    vec3 startLength = shared_sliceShadowScreenStartLength;
+    float t = max(compT(startLength, startShadowPos), compT(startLength, endShadowPos));
+    atomicMax(shared_sliceShadowReach, uint(sqrt(t) * float(SHADOW_SAMPLE_COUNT - 1)) + 1u);
+}
+
+void screenViewRaymarch_fill() {
+    barrier();
+    // Two spare entries absorb rounding in the interpolated lookup.
+    uint count = shared_sliceShadowReach == 0u ? 0u : min(shared_sliceShadowReach + 2u, uint(SHADOW_SAMPLE_COUNT));
+    for (uint index = gl_LocalInvocationIndex; index < count; index += WORK_GROUP_SIZE) {
+        loadSharedShadowSample(index);
+    }
+    barrier();
 }
 
 vec2 atmosphere_sample_shadow(vec3 startShadowPos, vec3 endShadowPos, float jitter, float segmentLen, float lightRayLen1, float lightRayLen2) {
@@ -273,12 +289,19 @@ ScatteringResult raymarchWaterVolume(
     return result;
 }
 
+vec3 screenViewRaymarch_shadowPos(vec4 scenePos) {
+    vec4 shadowCS = global_shadowProj * global_shadowRotationMatrix * global_shadowView * scenePos;
+    return shadowCS.xyz / shadowCS.w * 0.5 + 0.5;
+}
+
+void screenViewRaymarch_sceneSegment(ivec2 texelPos, float startZ, float endZ, out vec4 originScene, out vec4 endScene) {
+    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
+    originScene = gbufferModelViewInverse * vec4(coords_toViewCoord(screenPos, startZ, global_camProjInverse), 1.0);
+    endScene = gbufferModelViewInverse * vec4(coords_toViewCoord(screenPos, max(endZ, -4096.0), global_camProjInverse), 1.0);
+}
+
 ScatteringResult raymarchScreenViewWater(ivec2 texelPos, float startZ, float endZ, uint steps, float noiseV) {
     ScatteringResult result = scatteringResult_init();
-
-    vec2 screenPos = (vec2(texelPos) + 0.5) * uval_mainImageSizeRcp;
-    vec3 startViewPos = coords_toViewCoord(screenPos, startZ, global_camProjInverse);
-    vec3 endViewPos = coords_toViewCoord(screenPos, max(endZ, -4096.0), global_camProjInverse);
 
     ivec2 texePos2x2 = texelPos >> 1;
     //    TODO: Fixed lightmap coordinate-based multi-scattering factor
@@ -286,20 +309,20 @@ ScatteringResult raymarchScreenViewWater(ivec2 texelPos, float startZ, float end
     float lmCoordSky = 1.0;
     float multiSctrFactor = max(lmCoordSky, linearStep(0.0, 240.0, float(eyeBrightnessSmooth.y)));
 
-    vec4 originScene = gbufferModelViewInverse * vec4(startViewPos, 1.0);
-    vec4 endScene = gbufferModelViewInverse * vec4(endViewPos, 1.0);
-
-    vec4 originShadowCS = global_shadowProj * global_shadowRotationMatrix * global_shadowView * originScene;
-    vec4 endShadowCS = global_shadowProj * global_shadowRotationMatrix * global_shadowView * endScene;
-
-    vec3 startShadow = originShadowCS.xyz / originShadowCS.w;
-    startShadow = startShadow * 0.5 + 0.5;
-    vec3 endShadow = endShadowCS.xyz / endShadowCS.w;
-    endShadow = endShadow * 0.5 + 0.5;
+    vec4 originScene, endScene;
+    screenViewRaymarch_sceneSegment(texelPos, startZ, endZ, originScene, endScene);
+    vec3 startShadow = screenViewRaymarch_shadowPos(originScene);
+    vec3 endShadow = screenViewRaymarch_shadowPos(endScene);
 
     result = raymarchWaterVolume(originScene.xyz, endScene.xyz, startShadow, endShadow, noiseV);
 
     return result;
+}
+
+ivec2 sliceSampleTexelPos(vec4 sliceEndPoints, uint sliceSampleIndex) {
+    float sliceSampleP = float(sliceSampleIndex) / float(SETTING_SLICE_SAMPLES - 1);
+    vec2 screenPos = mix(sliceEndPoints.xy, sliceEndPoints.zw, sliceSampleP) * 0.5 + 0.5;
+    return ivec2(clamp(screenPos * uval_mainImageSize, vec2(0.5), vec2(uval_mainImageSize - 0.5)));
 }
 
 void main() {
@@ -316,13 +339,18 @@ void main() {
             screenViewRaymarch_init(screenPos);
         }
         for (uint i = 0; i < LOOP_COUNT; i++) {
+            ivec2 texelPosI = sliceSampleTexelPos(sliceEndPoints, gl_LocalInvocationID.y + i * WORK_GROUP_SIZE);
+            vec2 layerViewZ = -abs(uintBitsToFloat(transient_translucentZLayer2_fetch(texelPosI).xy));
+            if (layerViewZ.x > -FLT_MAX) {
+                vec4 originScene, endScene;
+                screenViewRaymarch_sceneSegment(texelPosI, layerViewZ.x, layerViewZ.y, originScene, endScene);
+                screenViewRaymarch_reserve(screenViewRaymarch_shadowPos(originScene), screenViewRaymarch_shadowPos(endScene));
+            }
+        }
+        screenViewRaymarch_fill();
+        for (uint i = 0; i < LOOP_COUNT; i++) {
             uint sliceSampleIndex = gl_LocalInvocationID.y + i * WORK_GROUP_SIZE;
-            float sliceSampleP = float(sliceSampleIndex) / float(SETTING_SLICE_SAMPLES - 1);
-            vec2 screenPos = mix(sliceEndPoints.xy, sliceEndPoints.zw, sliceSampleP) * 0.5 + 0.5;
-
-            vec2 texelPos = screenPos * uval_mainImageSize;
-            texelPos = clamp(texelPos, vec2(0.5), vec2(uval_mainImageSize - 0.5));
-            ivec2 texelPosI = ivec2(texelPos);
+            ivec2 texelPosI = sliceSampleTexelPos(sliceEndPoints, sliceSampleIndex);
             float noiseV = rand_stbnVec1(ivec2(gl_GlobalInvocationID.x, sliceSampleIndex), frameCounter);
 
             vec2 layerViewZ = -abs(uintBitsToFloat(transient_translucentZLayer2_fetch(texelPosI).xy));

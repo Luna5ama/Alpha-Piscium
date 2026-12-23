@@ -1,4 +1,9 @@
 #version 460 compatibility
 #define COMP 1
+#define BLOOM_DOWNSAMPLE
+#define BLOOM_PASS 4
+/*const*/
+#define BLOOM_RENDER_SCALE 0.0625
+/*const*/
 
-#include "/pass/composite/EpipolarScatteringWater.comp.glsl"
+#include "/techniques/Bloom.comp.glsl"
