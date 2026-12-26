@@ -7,6 +7,9 @@ uniform sampler2D usam_blocksNormal;
 uniform sampler2D usam_materialDepthMip;
 
 float _parallax_materialDepthMaxAlpha(ivec2 atlasTexel, ivec4 mipData) {
+    if (mipData.z < 0) {
+        return texelFetch(usam_blocksNormal, atlasTexel, 0).a;
+    }
     return texelFetch(usam_materialDepthMip, mipData.zw + atlasTexel, 0).r;
 }
 
@@ -24,6 +27,9 @@ float _parallax_wrappedMaterialDepth(ivec2 cell, ivec2 cellMin, ivec2 cellMax, i
 
 #if SETTING_PARALLAX_MODE > 1
 vec4 _parallax_gatherMaterialDepthAlpha(ivec2 cell, ivec4 mipData, vec2 packedTexelRcp) {
+    if (mipData.z < 0) {
+        return textureGather(usam_blocksNormal, (vec2(cell) + 1.0) / vec2(mipData.xy), 3).wzxy;
+    }
     vec2 texCoord = (vec2(mipData.zw + cell) + 1.0) * packedTexelRcp;
     return textureGather(usam_materialDepthMip, texCoord).wzxy;
 }
