@@ -144,7 +144,8 @@ void processGeometryBasis() {
 // upload clamps the source texture, so both ends of that padding must match.
 bool parallax_clampedEdge(ivec2 edge, ivec2 stepDir, int grid) {
     vec4 inside = texelFetch(gtexture, edge, 0);
-    return inside == texelFetch(gtexture, edge + stepDir * grid, 0)
+    return (inside != vec4(0.0) || texelFetch(usam_blocksNormal, edge, 0) != vec4(0.0))
+        && inside == texelFetch(gtexture, edge + stepDir * grid, 0)
         && inside == texelFetch(gtexture, edge + stepDir, 0)
         && texelFetch(usam_blocksNormal, edge, 0) == texelFetch(usam_blocksNormal, edge + stepDir * grid, 0);
 }
@@ -155,34 +156,49 @@ bool parallax_axisFits(ivec2 axis, ivec2 probe, int start, int width, int grid) 
         && parallax_clampedEdge(base + axis * (width - 1), axis, grid);
 }
 
-// A shifted UV may start or end at the tile edge. If the projection fails,
-// use an edge-aligned placement only when exactly one of the two fits.
-int parallax_findOrigin(ivec2 axis, ivec2 probe, int guess, int lower, int upper, int width, int grid) {
-    if (lower == upper || parallax_axisFits(axis, probe, guess, width, grid)) {
-        return guess;
-    }
-    bool atLow = guess != lower && parallax_axisFits(axis, probe, lower, width, grid);
-    bool atHigh = guess != upper && parallax_axisFits(axis, probe, upper, width, grid);
-    return atLow == atHigh ? -1 : (atLow ? lower : upper);
-}
-
-// If a whole smaller sprite is mapped onto part of a block, the density
-// alone suggests a larger sprite. Prefer the smaller domain when ambiguous.
-bool parallax_wholeQuad(ivec2 lo, ivec2 hi, int grid) {
-    ivec2 span = hi - lo;
-    if (span.x != span.y || span.x < grid || bitCount(span.x) != 1 || any(notEqual(lo % grid, ivec2(0)))) {
-        return false;
-    }
-    // Include the corners. Repeating patterns can match at every eighth
-    // along an internal seam when only one texel of padding is available.
+// Check the entire proposed square. A short run in a periodic texture
+// can look padded when only the current subface is examined.
+bool parallax_squareFits(ivec2 lo, int width, int grid) {
+    int inset = min(grid / 2, width / 8);
     for (int i = 0; i < 4; i++) {
-        ivec2 probe = lo + (span - 1) * i / 3;
-        if (!parallax_axisFits(ivec2(1, 0), probe, lo.x, span.x, grid)
-            || !parallax_axisFits(ivec2(0, 1), probe, lo.y, span.y, grid)) {
+        ivec2 probe = lo + inset + (width - 2 * inset - 1) * i / 3;
+        if (!parallax_axisFits(ivec2(1, 0), probe, lo.x, width, grid)
+            || !parallax_axisFits(ivec2(0, 1), probe, lo.y, width, grid)) {
             return false;
         }
     }
     return true;
+}
+
+// Regular halves and quarters can be shifted within the block. Check
+// all admissible placements. Other mappings need a valid projection.
+ivec2 parallax_findOrigin(ivec2 guess, ivec2 span, ivec2 lower, ivec2 upper, ivec2 start, int width, int grid) {
+    ivec2 stride = max(span, ivec2(grid));
+    ivec2 count = width / stride;
+    bvec2 regular = equal(stride * min(count, ivec2(4)), ivec2(width));
+    ivec2 first = mix(guess, start, regular);
+    count = mix(ivec2(1), count, regular);
+    ivec2 found = ivec2(-1);
+    for (int y = 0; y < count.y; y++) {
+        for (int x = 0; x < count.x; x++) {
+            ivec2 lo = first - ivec2(x, y) * stride;
+            if (any(lessThan(lo, lower)) || any(greaterThan(lo, upper))) {
+                continue;
+            }
+            if (parallax_squareFits(lo, width, grid)) {
+                if (found.x >= 0) {
+                    return ivec2(-1);
+                }
+                found = lo;
+            }
+        }
+    }
+    // A centred strip can start between the regular subdivisions.
+    if (found.x < 0 && any(notEqual((first - guess) % stride, ivec2(0)))
+        && parallax_squareFits(guess, width, grid)) {
+        return guess;
+    }
+    return found;
 }
 
 vec4 parallax_spriteBounds(vec2 size, inout vec2 rayUV) {
@@ -219,10 +235,16 @@ vec4 parallax_spriteBounds(vec2 size, inout vec2 rayUV) {
             return frag_quadBounds;
         }
         ivec2 lo = clamp(ivec2(round(projected / grid)) * grid, lower, upper);
-        ivec2 probe = ivec2(mix(quad.xy, quad.zw, 0.375));
-        lo.x = parallax_findOrigin(ivec2(1, 0), probe, lo.x, lower.x, upper.x, int(width), grid);
-        lo.y = parallax_findOrigin(ivec2(0, 1), probe, lo.y, lower.y, upper.y, int(width), grid);
-        if (any(lessThan(lo, ivec2(0))) || parallax_wholeQuad(ivec2(quad.xy), ivec2(quad.zw), grid)) {
+        ivec2 span = ivec2(quad.zw - quad.xy);
+        // A whole smaller sprite scaled onto a subface can have the same
+        // texel density. Keep its original domain when both would fit.
+        if (span.x == span.y && span.x >= grid && bitCount(span.x) == 1
+            && all(equal(ivec2(quad.xy) % grid, ivec2(0)))
+            && parallax_squareFits(ivec2(quad.xy), span.x, grid)) {
+            return frag_quadBounds;
+        }
+        lo = parallax_findOrigin(lo, span, lower, upper, first * grid, int(width), grid);
+        if (lo.x < 0) {
             return frag_quadBounds;
         }
         first = lo >> lod;
