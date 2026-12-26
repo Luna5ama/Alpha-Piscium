@@ -267,7 +267,9 @@ bool parallax_traceParallax(
     startLevel = max(startLevel - 1, 0);
     #endif
     minLevel = clamp(minLevel, 0, startLevel);
-    int level = startLevel;
+    // Start within a 16-texel cell when possible. A long ray can still
+    // climb the full hierarchy as it crosses empty regions.
+    int level = min(startLevel, max(minLevel, 4));
     float t = 0.0;
     #if SETTING_PARALLAX_MODE == 1
     float entryT = 0.0;
@@ -607,7 +609,13 @@ bool parallax_traceParallax(
         }
         #endif
         t = nextT;
-        level = min(startLevel, level + 1);
+        // Crossing between siblings would immediately descend through
+        // the same parent again. Spend the step on the new cell instead.
+        bvec2 upperHalf = notEqual(cell & 1, ivec2(0));
+        bvec2 parentExit = equal(upperHalf, greaterThan(rayStep, vec2(0.0)));
+        bvec2 crossed = lessThanEqual(tExitXY, vec2(tExit + tEpsilon));
+        bool ascend = any(mix(bvec2(false), parentExit, crossed));
+        level = min(startLevel, level + int(ascend));
     }
 
     hitTexCoord = (spriteMin + spriteTexel) / atlasSize;
