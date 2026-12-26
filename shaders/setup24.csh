@@ -1,4 +1,4 @@
 #version 460 compatibility
 #define COMP 1
 
-#include "/pass/setup/SkibidiShell.comp.glsl"
+#include "/pass/setup/SkibidiEnvelope.comp.glsl"
