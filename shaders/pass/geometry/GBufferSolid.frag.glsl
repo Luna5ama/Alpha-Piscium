@@ -254,10 +254,13 @@ vec4 parallax_spriteBounds(vec2 size, out vec2 rayTexel) {
     // Undo the small inset on each quad only for tracing. Texture gradients
     // and the original coordinates on a miss retain the renderer's bias.
     vec2 origin = vec2(first << lod);
-    vec2 projected = origin + frag_blockUV * width;
+    // Preserve whole-texel model offsets without rounding through atlas UV.
+    vec2 projected = frag_blockUV * width;
+    vec2 relative = texel - origin;
+    projected += round(relative - projected);
     vec2 local = (texel - bounds.xy) / (bounds.zw - bounds.xy);
     vec2 adjusted = mix(quad.xy, quad.zw, local);
-    rayTexel = mix(adjusted - origin, frag_blockUV * width, lessThan(abs(projected - texel), vec2(1.0 / 32.0)));
+    rayTexel = mix(adjusted - origin, projected, lessThan(abs(projected - relative), vec2(1.0 / 32.0)));
     return vec4(origin, origin + width) / size.xyxy;
 }
 
