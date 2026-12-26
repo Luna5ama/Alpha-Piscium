@@ -224,7 +224,7 @@ float _parallax_bSplineLineDerivative(mat2x4 coefficients, float position) {
 #endif
 
 bool parallax_traceParallax(
-    vec2 atlasTexCoord,
+    vec2 spriteTexel,
     vec4 spriteBounds,
     vec2 rayDeltaTexels,
     int minLevel,
@@ -246,12 +246,16 @@ bool parallax_traceParallax(
     vec2 packedTexelRcp = 1.0 / vec2(textureSize(usam_materialDepthMip, 0));
     #endif
     #endif
-    vec2 rayStart = clamp(atlasTexCoord * atlasSize, spriteMin + texelEpsilon, spriteMax - texelEpsilon);
+    // Stay in sprite-local texels for traversal. Adding a 16K atlas
+    // origin to a float position can erase the bias at a cell boundary.
+    ivec2 baseTexel = ivec2(spriteMin);
+    vec2 inset = spriteMin - vec2(baseTexel);
+    vec2 rayStart = clamp(spriteTexel, vec2(texelEpsilon), spriteExtent - texelEpsilon);
     vec2 rayStep = sign(rayDeltaTexels);
     bvec2 activeAxis = notEqual(rayDeltaTexels, vec2(0.0));
     // A stationary axis on a texel boundary must choose the same cell on
     // both sides of a model seam despite interpolation roundoff.
-    rayStart = mix(min(rayStart + texelEpsilon, spriteMax - texelEpsilon), rayStart, activeAxis);
+    rayStart = mix(min(rayStart + texelEpsilon, spriteExtent - texelEpsilon), rayStart, activeAxis);
     vec2 rayBias = mix(vec2(0.0), rayStep * texelEpsilon, activeAxis);
     vec2 rayDeltaRcp = rayStep / max(abs(rayDeltaTexels), vec2(1e-20));
 
@@ -272,13 +276,14 @@ bool parallax_traceParallax(
 
     for (int iteration = 0; iteration < SETTING_PARALLAX_MAX_ITERATIONS && t <= rayMaxT; iteration++) {
         vec2 rawPosition = rayStart + rayDeltaTexels * t;
-        vec2 samplePosition = spriteMin + mod(rawPosition + rayBias - spriteMin, spriteExtent);
+        vec2 samplePosition = inset + mod(rawPosition + rayBias, spriteExtent);
         int cellScaleI = 1 << level;
         float cellScale = float(cellScaleI);
-        ivec2 cell = ivec2(samplePosition / cellScale);
+        ivec2 cell = (baseTexel + ivec2(samplePosition)) >> level;
         ivec4 mipData = global_parallaxMipPackedData[level];
-        vec2 cellMin = max(vec2(cell * cellScaleI), spriteMin);
-        vec2 cellMax = min(vec2((cell + 1) * cellScaleI), spriteMax);
+        vec2 relativeOrigin = vec2(cell * cellScaleI - baseTexel);
+        vec2 cellMin = max(relativeOrigin, inset);
+        vec2 cellMax = min(relativeOrigin + cellScale, spriteExtent + inset);
 
         vec2 cellExit = mix(cellMin, cellMax, greaterThan(rayStep, vec2(0.0)));
         vec2 tExitXY = mix(vec2(rayMaxT), t + (cellExit - samplePosition + rayStep * texelEpsilon) * rayDeltaRcp, activeAxis);
@@ -297,7 +302,7 @@ bool parallax_traceParallax(
             #else
             ivec2 leafCellMin = spriteTexelMin >> level;
             ivec2 leafCellMax = (spriteTexelMax + cellScaleI - 1) >> level;
-            vec2 localPosition = (samplePosition - rayBias) / cellScale - vec2(cell);
+            vec2 localPosition = (samplePosition - rayBias - relativeOrigin) / cellScale;
             float segmentLength = max(tExit - t, 0.0);
             vec2 segmentDelta = rayDeltaTexels * segmentLength / cellScale;
             #if SETTING_PARALLAX_MODE == 4
@@ -557,8 +562,8 @@ bool parallax_traceParallax(
             #endif
             #endif
             if (leafHit) {
-                vec2 hitTexel = spriteMin + mod(rayStart + rayDeltaTexels * hitT + rayStep * texelEpsilon - spriteMin, spriteExtent);
-                hitTexCoord = hitTexel / atlasSize;
+                vec2 hitTexel = spriteMin + mod(rayStart + rayDeltaTexels * hitT + rayStep * texelEpsilon, spriteExtent);
+                hitTexCoord = min(hitTexel, spriteMax - texelEpsilon) / atlasSize;
                 return true;
             }
         } else {
@@ -604,7 +609,7 @@ bool parallax_traceParallax(
         level = min(startLevel, level + 1);
     }
 
-    hitTexCoord = atlasTexCoord;
+    hitTexCoord = (spriteMin + spriteTexel) / atlasSize;
     hitT = 0.0;
     hitSurfaceNormal = vec3(0.0, 0.0, 1.0);
     return false;

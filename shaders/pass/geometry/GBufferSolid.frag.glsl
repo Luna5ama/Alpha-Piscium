@@ -201,9 +201,10 @@ ivec2 parallax_findOrigin(ivec2 guess, ivec2 span, ivec2 lower, ivec2 upper, ive
     return found;
 }
 
-vec4 parallax_spriteBounds(vec2 size, inout vec2 rayUV) {
+vec4 parallax_spriteBounds(vec2 size, out vec2 rayTexel) {
     // Both sets of differentials include the same perspective foreshortening.
     vec2 texel = frag_texCoord * size;
+    rayTexel = texel - max(frag_quadBounds.xy * size, vec2(0.0));
     vec4 uvGrad = vec4(dFdx(texel), dFdy(texel));
     vec4 blockGrad = vec4(dFdx(frag_blockUV), dFdy(frag_blockUV));
     float ratio = dot(uvGrad, uvGrad) / max(dot(blockGrad, blockGrad), 1e-20);
@@ -256,7 +257,7 @@ vec4 parallax_spriteBounds(vec2 size, inout vec2 rayUV) {
     vec2 projected = origin + frag_blockUV * width;
     vec2 local = (texel - bounds.xy) / (bounds.zw - bounds.xy);
     vec2 adjusted = mix(quad.xy, quad.zw, local);
-    rayUV = mix(adjusted, projected, lessThan(abs(projected - texel), vec2(1.0 / 32.0))) / size;
+    rayTexel = mix(adjusted - origin, frag_blockUV * width, lessThan(abs(projected - texel), vec2(1.0 / 32.0)));
     return vec4(origin, origin + width) / size.xyxy;
 }
 
@@ -271,8 +272,8 @@ void processParallax() {
 
     vec3 viewRayTS = transpose(mat3(geomViewTangent, geomViewBitangent, geomViewNormal)) * viewRay;
     vec2 atlasSize = vec2(textureSize(usam_blocksNormal, 0));
-    vec2 rayUV = materialTexCoord;
-    vec4 tileBounds = parallax_spriteBounds(atlasSize, rayUV);
+    vec2 rayTexel;
+    vec4 tileBounds = parallax_spriteBounds(atlasSize, rayTexel);
     if (viewRayTS.z <= 0.0 || viewRayTS.z * viewRayTS.z <= dot(viewRay, viewRay) * 1e-8) {
         return;
     }
@@ -282,7 +283,7 @@ void processParallax() {
     vec2 rayDeltaTexels = -viewRayTS.xy * parallaxScale * spriteExtentTexels;
     vec2 hitTexCoord;
     float hitT;
-    if (parallax_traceParallax(rayUV, tileBounds, rayDeltaTexels, parallaxLod, hitTexCoord, hitT, parallaxSurfaceNormal)) {
+    if (parallax_traceParallax(rayTexel, tileBounds, rayDeltaTexels, parallaxLod, hitTexCoord, hitT, parallaxSurfaceNormal)) {
         materialTexCoord = hitTexCoord;
         displacedViewZ = frag_viewZ - viewRay.z * parallaxScale * hitT;
     }
