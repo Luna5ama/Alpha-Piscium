@@ -10,9 +10,7 @@ in vec4 at_tangent;
 
 #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(SETTING_NORMAL_MAPPING) && SETTING_PARALLAX_MODE != 0
 in vec2 mc_midTexCoord;
-in vec4 at_midBlock;
-out vec2 frag_blockUV;
-flat out vec4 frag_spriteBounds;
+flat out vec4 frag_quadBounds;
 #endif
 
 #ifdef SETTING_TBN_PACKING
@@ -48,13 +46,7 @@ void main() {
     #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(SETTING_NORMAL_MAPPING) && SETTING_PARALLAX_MODE != 0
     vec2 quadCenter = (gl_TextureMatrix[0] * vec4(mc_midTexCoord, 0.0, 1.0)).xy;
     vec2 quadHalfSize = abs(frag_texCoord - quadCenter);
-    frag_spriteBounds = vec4(quadCenter - quadHalfSize, quadCenter + quadHalfSize);
-
-    // Iris stores the offset from this vertex to the block centre in 1/64 blocks.
-    vec3 localPos = -at_midBlock.xyz / 64.0;
-    vec3 tangent = round(at_tangent.xyz);
-    vec3 bitangent = cross(tangent, round(gl_Normal.xyz)) * sign(at_tangent.w);
-    frag_blockUV = vec2(dot(localPos, tangent), dot(localPos, bitangent)) + 0.5;
+    frag_quadBounds = vec4(quadCenter - quadHalfSize, quadCenter + quadHalfSize);
     #endif
     frag_lmCoord = (gl_TextureMatrix[1] * gl_MultiTexCoord1).xy;
     frag_lmCoord.x = linearStep(0.0625, 0.96875, frag_lmCoord.x);

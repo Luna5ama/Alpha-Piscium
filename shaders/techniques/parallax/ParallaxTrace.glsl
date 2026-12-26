@@ -6,11 +6,15 @@
 uniform sampler2D usam_blocksNormal;
 uniform sampler2D usam_materialDepthMip;
 
+float _parallax_packedMaxAlpha(ivec2 atlasTexel, ivec4 mipData) {
+    return texelFetch(usam_materialDepthMip, mipData.zw + atlasTexel, 0).r;
+}
+
 float _parallax_materialDepthMaxAlpha(ivec2 atlasTexel, ivec4 mipData) {
     if (mipData.z < 0) {
         return texelFetch(usam_blocksNormal, atlasTexel, 0).a;
     }
-    return texelFetch(usam_materialDepthMip, mipData.zw + atlasTexel, 0).r;
+    return _parallax_packedMaxAlpha(atlasTexel, mipData);
 }
 
 #if SETTING_PARALLAX_MODE != 0
@@ -245,6 +249,9 @@ bool parallax_traceParallax(
     vec2 rayStart = clamp(atlasTexCoord * atlasSize, spriteMin + texelEpsilon, spriteMax - texelEpsilon);
     vec2 rayStep = sign(rayDeltaTexels);
     bvec2 activeAxis = notEqual(rayDeltaTexels, vec2(0.0));
+    // A stationary axis on a texel boundary must choose the same cell on
+    // both sides of a model seam despite interpolation roundoff.
+    rayStart = mix(min(rayStart + texelEpsilon, spriteMax - texelEpsilon), rayStart, activeAxis);
     vec2 rayBias = mix(vec2(0.0), rayStep * texelEpsilon, activeAxis);
     vec2 rayDeltaRcp = rayStep / max(abs(rayDeltaTexels), vec2(1e-20));
 
@@ -556,18 +563,18 @@ bool parallax_traceParallax(
             }
         } else {
             #if SETTING_PARALLAX_MODE == 1
-            float surfaceDepth = 1.0 - _parallax_materialDepthMaxAlpha(cell, mipData);
+            float surfaceDepth = 1.0 - _parallax_packedMaxAlpha(cell, mipData);
             #else
             #if SETTING_PARALLAX_MODE == 4
             ivec2 mipCellMin = spriteTexelMin >> level;
             ivec2 mipCellMax = (spriteTexelMax + cellScaleI - 1) >> level;
             bool interiorCell = all(greaterThan(cell, mipCellMin))
                 && all(lessThan(cell + ivec2(1), mipCellMax));
-            float maxSurfaceAlpha = interiorCell ? _parallax_materialDepthMaxAlpha(cell, mipData) : 1.0;
+            float maxSurfaceAlpha = interiorCell ? _parallax_packedMaxAlpha(cell, mipData) : 1.0;
             #else
             ivec2 mipCellMax = (spriteTexelMax + cellScaleI - 1) >> level;
             bool interiorCell = all(lessThan(cell + ivec2(1), mipCellMax));
-            float maxSurfaceAlpha = interiorCell ? _parallax_materialDepthMaxAlpha(cell, mipData) : 1.0;
+            float maxSurfaceAlpha = interiorCell ? _parallax_packedMaxAlpha(cell, mipData) : 1.0;
             #endif
             float surfaceDepth = 1.0 - maxSurfaceAlpha;
             #endif

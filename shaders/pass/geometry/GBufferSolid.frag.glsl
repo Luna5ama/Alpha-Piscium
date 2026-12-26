@@ -29,8 +29,7 @@ flat in float frag_emissiveOverride;
 #endif
 
 #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(SETTING_NORMAL_MAPPING) && SETTING_PARALLAX_MODE != 0
-flat in vec4 frag_spriteBounds;
-in vec2 frag_blockUV;
+flat in vec4 frag_quadBounds;
 #endif
 
 #ifndef GBUFFER_PASS_ALPHA_TEST
@@ -140,33 +139,77 @@ void processGeometryBasis() {
 }
 
 #if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(SETTING_NORMAL_MAPPING) && SETTING_PARALLAX_MODE != 0
-vec4 parallax_spriteBounds(vec2 size) {
-    // A model can split a single tile across several quads. Recover its density
-    // from the same screen-space differentials, including on oblique surfaces.
-    vec2 texel = frag_texCoord * size;
-    vec4 uvGrad = vec4(dFdx(texel), dFdy(texel));
-    vec4 blockGrad = vec4(dFdx(frag_blockUV), dFdy(frag_blockUV));
-    float scale2 = dot(uvGrad, uvGrad) / max(dot(blockGrad, blockGrad), 1e-20);
-    float width = exp2(round(0.5 * log2(max(scale2, 1.0))));
-    vec4 error = uvGrad - width * blockGrad;
-    vec2 error2 = error.xy * error.xy + error.zw * error.zw;
-    vec2 uv2 = uvGrad.xy * uvGrad.xy + uvGrad.zw * uvGrad.zw;
-
-    // The stitcher aligns to the mip grid. A tile exactly one grid cell
-    // wide has a unique origin even when the model offsets the UVs.
-    float grid = exp2(float(textureQueryLevels(gtexture) - 1));
-    vec4 quad = round(frag_spriteBounds * size.xyxy);
-    vec2 origin = width == grid ? floor(quad.xy / grid) * grid : texel - frag_blockUV * width;
-    vec2 lo = round(origin / grid) * grid;
-    vec2 hi = lo + width;
-    if (width >= grid && all(lessThanEqual(error2, uv2 * 0.01))
-        && all(lessThan(abs(origin - lo), vec2(0.5)))
-        && all(greaterThanEqual(lo, vec2(0.0))) && all(lessThanEqual(hi, size))
-        && all(lessThanEqual(lo, quad.xy)) && all(greaterThanEqual(hi, quad.zw))) {
-        return vec4(lo, hi) / size.xyxy;
+// In 1.21.11 each sprite has clamped padding at least one mip cell wide.
+// Crossing such an edge cannot change either colour or normal/height.
+// Repeated interior details can be ambiguous, so require positive evidence.
+int parallax_extend(ivec2 cell, ivec2 direction, int remaining, int grid) {
+    ivec2 edge = cell * grid + (1 - abs(direction)) * (3 * grid / 8)
+        + max(direction, ivec2(0)) * (grid - 1);
+    int cells = 0;
+    for (; cells < remaining; ++cells) {
+        ivec2 beyond = edge + direction * max(1, 5 * grid / 8);
+        vec4 value = texelFetch(gtexture, edge, 0);
+        if (value == texelFetch(gtexture, beyond, 0)
+            && value == texelFetch(gtexture, edge + direction, 0)
+            && texelFetch(usam_blocksNormal, edge, 0) == texelFetch(usam_blocksNormal, beyond, 0)) {
+            break;
+        }
+        edge += direction * grid;
     }
-    return frag_spriteBounds;
+    return cells;
 }
+
+vec4 parallax_spriteBounds(vec2 size, vec3 viewPos, inout vec2 rayUV) {
+    // Block faces, slabs and stairs map one texture period per world unit.
+    // Both sets of differentials include the same perspective foreshortening.
+    vec2 texel = frag_texCoord * size;
+    vec2 dx = dFdx(texel);
+    vec2 dy = dFdy(texel);
+    vec3 px = dFdx(viewPos);
+    vec3 py = dFdy(viewPos);
+    vec2 texel2 = vec2(dot(dx, dx), dot(dy, dy));
+    vec2 world2 = vec2(dot(px, px), dot(py, py));
+    float ratio = (texel2.x + texel2.y) / max(world2.x + world2.y, 1e-20);
+    float width = exp2(round(0.5 * log2(max(ratio, 1.0))));
+
+    // Coordinates are aligned to the last mip, not the sprite width.
+    int lod = textureQueryLevels(gtexture) - 1;
+    int grid = 1 << lod;
+    vec4 bounds = frag_quadBounds * size.xyxy;
+    vec4 quad = round(bounds);
+    ivec2 first = ivec2(quad.xy) >> lod;
+    ivec2 last = (ivec2(quad.zw) - 1) >> lod;
+    ivec2 need = (int(width) >> lod) - (last - first + 1);
+    if (any(greaterThan(abs(texel2 - world2 * (width * width)), texel2 * 0.2))
+        || any(greaterThan(abs(bounds - quad), vec4(1.0 / 32.0)))
+        || any(lessThan(need, ivec2(0))) || any(lessThan(quad.xy, vec2(0.0)))
+        || any(greaterThan(quad.zw, size)) || any(lessThanEqual(quad.zw, quad.xy))) {
+        return frag_quadBounds;
+    }
+
+    if (any(greaterThan(need, ivec2(0)))) {
+        ivec2 top = (ivec2(size) >> lod) - 1;
+        ivec2 low = min(need, first);
+        ivec2 fromLow = ivec2(
+            parallax_extend(first, ivec2(-1, 0), low.x, grid),
+            parallax_extend(first, ivec2(0, -1), low.y, grid)
+        );
+        need -= fromLow;
+        first -= fromLow;
+        if (any(greaterThan(need, top - last))
+            || parallax_extend(last, ivec2(1, 0), need.x, grid) != need.x
+            || parallax_extend(last, ivec2(0, 1), need.y, grid) != need.y) {
+            return frag_quadBounds;
+        }
+    }
+    // Undo the small inset on each quad only for tracing. Texture gradients
+    // and the original coordinates on a miss retain the renderer's bias.
+    vec2 local = (texel - bounds.xy) / (bounds.zw - bounds.xy);
+    rayUV = mix(quad.xy, quad.zw, local) / size;
+    vec2 origin = vec2(first << lod);
+    return vec4(origin, origin + width) / size.xyxy;
+}
+
 
 void processParallax() {
     processGeometryBasis();
@@ -179,7 +222,8 @@ void processParallax() {
 
     vec3 viewRayTS = transpose(mat3(geomViewTangent, geomViewBitangent, geomViewNormal)) * viewRay;
     vec2 atlasSize = vec2(textureSize(usam_blocksNormal, 0));
-    vec4 spriteBounds = parallax_spriteBounds(atlasSize);
+    vec2 rayUV = materialTexCoord;
+    vec4 spriteBounds = parallax_spriteBounds(atlasSize, viewPos, rayUV);
     if (viewRayTS.z <= 0.0 || viewRayTS.z * viewRayTS.z <= dot(viewRay, viewRay) * 1e-8) {
         return;
     }
@@ -189,7 +233,7 @@ void processParallax() {
     vec2 rayDeltaTexels = -viewRayTS.xy * parallaxScale * spriteExtentTexels;
     vec2 hitTexCoord;
     float hitT;
-    if (parallax_traceParallax(materialTexCoord, spriteBounds, rayDeltaTexels, parallaxLod, hitTexCoord, hitT, parallaxSurfaceNormal)) {
+    if (parallax_traceParallax(rayUV, spriteBounds, rayDeltaTexels, parallaxLod, hitTexCoord, hitT, parallaxSurfaceNormal)) {
         materialTexCoord = hitTexCoord;
         displacedViewZ = frag_viewZ - viewRay.z * parallaxScale * hitT;
     }
