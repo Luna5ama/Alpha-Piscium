@@ -599,7 +599,8 @@ bool parallax_traceParallax(
         #if SETTING_PARALLAX_MODE == 1
         entryT = tExit;
         entryNormal = vec2(0.0);
-        if (activeAxis.x && tExitXY.x <= tExitXY.y) {
+        // Break corner ties consistently across separately interpolated quads.
+        if (activeAxis.x && tExitXY.x <= tExitXY.y + tEpsilon) {
             entryNormal.x = -rayStep.x;
         } else if (activeAxis.y) {
             entryNormal.y = -rayStep.y;
