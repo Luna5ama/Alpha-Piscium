@@ -173,8 +173,10 @@ bool parallax_wholeQuad(ivec2 lo, ivec2 hi, int grid) {
     if (span.x != span.y || span.x < grid || bitCount(span.x) != 1 || any(notEqual(lo % grid, ivec2(0)))) {
         return false;
     }
-    for (int i = 1; i < 8; i += 2) {
-        ivec2 probe = lo + span * i / 8;
+    // Include the corners. Repeating patterns can match at every eighth
+    // along an internal seam when only one texel of padding is available.
+    for (int i = 0; i < 4; i++) {
+        ivec2 probe = lo + (span - 1) * i / 3;
         if (!parallax_axisFits(ivec2(1, 0), probe, lo.x, span.x, grid)
             || !parallax_axisFits(ivec2(0, 1), probe, lo.y, span.y, grid)) {
             return false;
