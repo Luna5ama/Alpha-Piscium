@@ -3157,7 +3157,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                         lang {
                             name = "Display Look"
                             comment =
-                                "Pre-configured color grading styles. Choose Custom to manually adjust colors below."
+                                "Choose Custom to use the sliders below. Skibidi builds the Look into tone mapping. The other transforms apply it after primary calibration and HSL mixing."
                             0 value "Neutral"
                             1 value "Golden"
                             2 value "Punchy"
@@ -3165,7 +3165,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
                             name = "显示风格"
-                            comment = "预配置的调色风格。选择自定义以手动调整下面的颜色。"
+                            comment = "选择自定义可使用下方滑杆。Skibidi 在色调映射时应用风格，其他变换会在原色校准和 HSL 混合之后应用风格。"
                             0 value "中性"
                             1 value "金色"
                             2 value "鲜明"
@@ -3383,11 +3383,11 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                     toggle("SETTING_PRIMARY_COLOR_CALIBRATION", false) {
                         lang {
                             name = "Primary Color Calibration"
-                            comment = "Applies the primary color calibration controls below."
+                            comment = "Adjusts the red, green and blue primaries in linear light before HSL mixing. Works in SDR and HDR."
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
                             name = "原色校准"
-                            comment = "应用下方的原色校准控件。"
+                            comment = "在 HSL 混合前，在线性光下校准红、绿、蓝三原色。适用于 SDR 和 HDR。"
                         }
                     }
                     empty()
@@ -3457,21 +3457,21 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                 screen(3) {
                     lang {
                         name = "HSL Color Mixer"
-                        comment = "Adjusts saturation and lightness of 8 hue bands independently, like Lightroom's HSL/Color panel. Only pixels whose hue falls in (or near) a band are affected."
+                        comment = "Adjust hue, saturation and lightness in eight color ranges. Each adjustment fades into the two neighboring ranges."
                     }
                     lang(Locale.SIMPLIFIED_CHINESE) {
                         name = "HSL 颜色混合器"
-                        comment = "独立调整8个色相区间的饱和度和明度，类似 Lightroom 的 HSL/颜色面板。只影响色相落在（或接近）该区间的像素。"
+                        comment = "分八个颜色区间调节色相、饱和度和明度，效果向相邻两个区间逐渐减弱。"
                     }
                     row {
                         toggle("SETTING_HCM_COLOR_MIXER", false) {
                             lang {
                                 name = "HSL Color Mixer"
-                                comment = "Applies the HSL color mixer controls below."
+                                comment = "Enables HSL adjustments in SDR and HDR. In HDR you can also adjust wide-gamut colors and highlights above paper white."
                             }
                             lang(Locale.SIMPLIFIED_CHINESE) {
                                 name = "HSL 颜色混合器"
-                                comment = "应用下方的 HSL 颜色混合器控件。"
+                                comment = "对 SDR 和 HDR 启用 HSL 调节。HDR 下还可调整广色域颜色和比纸白更亮的高光。"
                             }
                         }
                     }
@@ -3823,7 +3823,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
             toggle("SETTING_COLOR_GRADING_COLOR_SPACE", 1, 1..8) {
                 lang {
                     name = "Color Grading Color Space"
-                    comment = "Color space used by Primary Color Calibration and HSL Color Mixer. Independent of Monitor Color Space."
+                    comment = "Sets the RGB primaries for calibration and HSL mixing in SDR and HDR. Output color space is set separately."
                     1 value "sRGB"
                     2 value "Rec. 709"
                     3 value "Rec. 2020"
@@ -3835,13 +3835,13 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                 }
                 lang(Locale.SIMPLIFIED_CHINESE) {
                     name = "调色色彩空间"
-                    comment = "原色校准和 HSL 颜色混合器使用的色彩空间，独立于显示器色彩空间。"
+                    comment = "选择 SDR 和 HDR 下原色校准与 HSL 混合使用的 RGB 原色。输出色彩空间单独设置。"
                 }
             }
             toggle("SETTING_COLOR_GRADING_TRANSFER_FUNC", 3, 0..7) {
                 lang {
                     name = "Color Grading Transfer Function"
-                    comment = "Transfer function used to encode colors for HSL Color Mixer. Linear preserves its previous behavior."
+                    comment = "Sets how the HSL mixer encodes colors in SDR and HDR. Primary calibration stays linear. Output encoding is set separately."
                     0 value "Linear"
                     1 value "Rec. 601"
                     2 value "Rec. 709"
@@ -3853,7 +3853,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                 }
                 lang(Locale.SIMPLIFIED_CHINESE) {
                     name = "调色传递函数"
-                    comment = "HSL 颜色混合器编码颜色时使用的传递函数。线性可保持原有行为。"
+                    comment = "选择 SDR 和 HDR 下 HSL 颜色混合器使用的传递函数。原色校准始终使用线性光。输出编码单独设置。"
                     0 value "线性"
                     4 value "指数 2.2"
                     5 value "指数 2.4"
