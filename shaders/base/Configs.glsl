@@ -19,7 +19,7 @@ const int colortex9Format = R32UI; // GBuffer Solid Data 8UN
 const int colortex10Format = R32F; // GBuffer Solid ViewZ
 const int colortex11Format = RGBA32UI; // GBuffer Translucent Data 32UI
 const int colortex12Format = R32UI; // GBuffer Translucent Data 8UN
-const int colortex13Format = R32F; // GBuffer Translucent ViewZ
+const int colortex13Format = R32F; // Terrain viewZ before parallax
 const int colortex14Format = RGB10_A2; // Translucent Color
 
 const int shadowcolor0Format = R16F; // Depth offset
