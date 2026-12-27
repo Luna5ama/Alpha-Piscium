@@ -1,5 +1,4 @@
 #include "/util/Colors.glsl"
-#include "TargetGamut.glsl"
 #include "PrimaryColorCalibration.glsl"
 #include "HSLColorMixer.glsl"
 
@@ -14,6 +13,7 @@ float hdrPeakRatio() {
 }
 #endif
 
+#include "TargetGamut.glsl"
 #include "DisplayLookParameters.glsl"
 
 #if SETTING_DRT_TYPE == 0
@@ -39,7 +39,7 @@ vec3 displayLinear(vec3 scene) {
     #elif defined(AP_HDR_OUTPUT)
     return drt_psychov(ap0, hdrPeakRatio(), uint(!targetIsRec709()));
     #else
-    return drt_psychov(ap0, 1.0, uint(samePrimaries(targetGamutToXYZ(), rec2020ToXYZ())));
+    return drt_psychov(ap0, 1.0, 0u);
     #endif
 }
 
@@ -71,11 +71,15 @@ vec3 displayLook(vec3 val) {
 vec3 displayGraded(vec3 scene) {
     vec4 color = vec4(displayLinear(scene), 1.0);
     #ifdef AP_HDR_OUTPUT
-    #if SETTING_DRT_TYPE != 0 && SETTING_TONE_MAPPING_LOOK != 0
+    #if SETTING_DRT_TYPE != 0
+    #if SETTING_TONE_MAPPING_LOOK != 0
     // One maps to the scene paper white. Retain signed wide-gamut channels and highlights above one.
     vec3 encoded = sign(color.rgb) * colors_oetf(COLORS_TF_SRGB, abs(color.rgb));
     encoded = displayLook(encoded);
     color.rgb = sign(encoded) * colors_eotf(COLORS_TF_SRGB, abs(encoded));
+    #endif
+    // Skibidi already allocates its Look-adjusted anchor to the target gamut.
+    color.rgb = limitHDRGamut(color.rgb, hdrPeakRatio());
     #endif
     #else
     #if defined(SETTING_PRIMARY_COLOR_CALIBRATION) || defined(SETTING_HCM_COLOR_MIXER)

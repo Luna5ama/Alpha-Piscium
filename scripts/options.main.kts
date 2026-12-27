@@ -3105,25 +3105,27 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                     }
                     toggle("SETTING_TARGET_GAMUT", 1, 0..3) {
                         lang {
-                            name = "DRT Target Gamut"
+                            name = "Target Gamut (HDR only)"
+                            comment = "Limits colors in HDR only. Choose Display P3 to stay within a smaller gamut on a Rec. 2020 output. SDR always targets sRGB."
                             0 value "sRGB / Rec.709"
                             1 value "Display P3"
                             2 value "Rec.2020"
                             3 value "Custom D65"
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
-                            name = "DRT 目标色域"
+                            name = "目标色域（仅 HDR）"
+                            comment = "仅限制 HDR 输出的颜色范围。使用 Rec. 2020 输出时，可选 Display P3 以适应色域较窄的显示器。SDR 始终以 sRGB 为目标。"
                             3 value "自定义 D65"
                         }
                     }
                     screen(2) {
                         lang {
-                            name = "Custom D65 Primaries"
-                            comment = "Enter CIE 1931 xy coordinates in thousandths. For example, enter 680 for x = 0.680. Invalid primaries fall back to Display P3."
+                            name = "Custom D65 (HDR only)"
+                            comment = "For the custom HDR gamut, enter CIE 1931 xy coordinates in thousandths. Enter 680 for x = 0.680. Invalid primaries fall back to Display P3."
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
-                            name = "自定义 D65 原色"
-                            comment = "按千分数填写 CIE 1931 xy 坐标。例如 x = 0.680 时填 680。原色无效时使用 Display P3。"
+                            name = "自定义 D65（仅 HDR）"
+                            comment = "用于自定义 HDR 色域。按千分数填写 CIE 1931 xy 坐标，例如 x = 0.680 时填 680。原色无效时使用 Display P3。"
                         }
                         slider("SETTING_TARGET_RX", 680, 1..999) {
                             lang { name = "R x (× 0.001)" }
@@ -3860,9 +3862,9 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
             empty()
             toggle("SETTING_OUTPUT_COLOR_SPACE", 1, 0..8) {
                 lang {
-                    name = "Monitor Color Space"
+                    name = "SDR Output Color Space"
                     comment =
-                        "Color space of your monitor. sRGB for standard monitors, Rec. 2020 or DCI-P3 for wide-gamut displays."
+                        "Sets the output primaries after SDR rendering. Use sRGB for most displays. HDR Mod handles the output color space when HDR is active."
                     0 value "CIE XYZ"
                     1 value "sRGB"
                     2 value "Rec. 709"
@@ -3874,15 +3876,15 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                     8 value "Color McSpaceFace"
                 }
                 lang(Locale.SIMPLIFIED_CHINESE) {
-                    name = "显示器色彩空间"
-                    comment = "显示器的色彩空间。标准显示器使用sRGB，广色域显示器使用Rec. 2020或DCI-P3。"
+                    name = "SDR 输出色彩空间"
+                    comment = "选择 SDR 成像后的输出原色。多数显示器使用 sRGB。启用 HDR 时，输出色彩空间由 HDR Mod 管理。"
                 }
             }
             toggle("SETTING_OUTPUT_TRANSFER_FUNC", 3, 0..7) {
                 lang {
-                    name = "Monitor Gamma Curve"
+                    name = "SDR Output Transfer"
                     comment =
-                        "Gamma/transfer function of your monitor. sRGB for most monitors, ST 2084 (PQ) for HDR displays."
+                        "Sets the SDR output transfer function. Use sRGB for most displays. HDR Mod handles the transfer function when HDR is active."
                     0 value "Linear"
                     1 value "Rec. 601"
                     2 value "Rec. 709"
@@ -3893,8 +3895,8 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                     7 value "HLG"
                 }
                 lang(Locale.SIMPLIFIED_CHINESE) {
-                    name = "显示器伽马曲线"
-                    comment = "显示器的伽马/传递函数。大多数显示器使用sRGB，HDR显示器使用ST 2084 (PQ)。"
+                    name = "SDR 输出传递函数"
+                    comment = "选择 SDR 输出的传递函数。多数显示器使用 sRGB。启用 HDR 时，传递函数由 HDR Mod 管理。"
                     0 value "线性"
                     4 value "指数 2.2"
                     5 value "指数 2.4"
