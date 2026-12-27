@@ -69,12 +69,13 @@ vec3 skHDRFromAnchor(vec3 raw, vec3 anchor709, float white, float saturation) {
     if (y >= 1. || saturation == 0.)
         return vec3(min(y, 1.));
 
-    vec3 positive = max(raw, 0.);
-    float ceiling = skHDRRadius(positive, dot(positive, skHDRUvDen));
+    // Keep the chosen Look's SDR chromaticity as the upper bound at any peak.
+    vec3 anchor = (skHDR709To2020 * anchor709) * (y / s);
+    float ceiling = skHDRRadius(anchor, dot(anchor, skHDRUvDen));
     if (ceiling <= 1e-12)
         return vec3(y);
 
-    vec3 anchor = (skHDR709To2020 * anchor709) * (y / s);
+    vec3 positive = max(raw, 0.);
     float positiveY = dot(positive, skHDR2020Y);
     float outside = max(-skMin(skHDR2020To709 * positive), 0.);
     float deficit = skHDRDiv(outside, positiveY + outside);
@@ -84,7 +85,7 @@ vec3 skHDRFromAnchor(vec3 raw, vec3 anchor709, float white, float saturation) {
     vec3 target = mix(anchor, skHDRSourceChroma(raw, positive, positiveY, y), amount);
 
     float den = dot(target, skHDRUvDen);
-    float fraction = skHDRShoulder(skHDRRadius(target, den) / ceiling, .95);
+    float fraction = ceiling / max(ceiling, skHDRRadius(target, den));
     // Convert a projective chromaticity change to a constant-Y RGB ray scale.
     float neutralDen = y * dot(vec3(1.), skHDRUvDen);
     float scale = skHDRDiv(fraction * neutralDen, mix(den, neutralDen, fraction));
