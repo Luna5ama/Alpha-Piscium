@@ -59,10 +59,6 @@ float skCurveRow(float degrees) {
 // larger, so the V44 setup tables remain conservative. h is the source u'v'
 // angle in degrees. t is Jz relative to D65 at 100 nit.
 float skV45Rank(float h, float t, float q, float sat) {
-    #ifdef AP_HDR_OUTPUT
-    // Keep the separately limited HDR anchor on its reviewed response.
-    return q;
-    #else
     // Half strength at Neutral, full at the package Look. Fade back out
     // toward the slider maximum so deliberately vivid Looks retain range.
     float strength = .20 * smoothstep(.8, 1.2, sat) * (1. - smoothstep(1.3, 2., sat));
@@ -72,7 +68,6 @@ float skV45Rank(float h, float t, float q, float sat) {
     // d(q * (1 - strength * interior)) / dq is at least 1 - .20 * 27/16.
     float interior = smoothstep(0., .60, q) * (1. - smoothstep(.60, .90, q));
     return q * (1. - strength * yellow * light * interior);
-    #endif
 }
 
 vec3 skV45Anchor(vec3 ap0, vec3 raw, vec3 gain, vec3 bias, vec3 power, float sat) {
