@@ -43,7 +43,13 @@ layout(location = 0) out vec4 rt_color;
 /* RENDERTARGETS:4 */
 layout(location = 0) out vec4 rt_glintColor;
 #else
+#if defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(PARALLAX_VIEWZ)
+/* RENDERTARGETS:8,9,10,13 */
+#define GBUFFER_WRITE_PARALLAX_VIEWZ
+layout(location = 3) out float rt_gbufferParallaxBaseViewZ;
+#else
 /* RENDERTARGETS:8,9,10 */
+#endif
 layout(location = 0) out uvec4 rt_gbufferSolidData1;
 layout(location = 1) out uvec4 rt_gbufferSolidData2;
 layout(location = 2) out float rt_gbufferSolidViewZ;
@@ -113,12 +119,10 @@ void processAlbedo() {
 void processViewZ() {
     #if defined(GBUFFER_PASS_VIEWZ_OVERRIDE)
     viewZ = GBUFFER_PASS_VIEWZ_OVERRIDE;
-    #elif defined(GBUFFER_PASS_STEEP_PARALLAX) && defined(SETTING_NORMAL_MAPPING) && SETTING_PARALLAX_MODE != 0
-    #ifdef SETTING_PARALLAX_WRITE_VIEWZ
+    #elif defined(GBUFFER_WRITE_PARALLAX_VIEWZ)
     viewZ = displacedViewZ;
-    #else
-    viewZ = frag_viewZ;
-    #endif
+    gData.parallaxDisplaced = displacedViewZ < frag_viewZ;
+    rt_gbufferParallaxBaseViewZ = frag_viewZ;
     #else
     viewZ = frag_viewZ;
     #endif
