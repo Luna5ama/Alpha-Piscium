@@ -40,7 +40,7 @@ bool samePrimaries(mat3 a, mat3 b) {
 }
 bool targetIsRec709() { return samePrimaries(targetGamutToXYZ(),rec709ToXYZ()); }
 
-#if defined(AP_HDR_OUTPUT) && SETTING_DRT_TYPE != 0
+#ifdef AP_HDR_OUTPUT
 // Limit the Look and the native 709/2020 operators on a constant-luminance ray.
 // Keep signed BT.709 coordinates for HDR Mod, including valid wide colors.
 vec3 limitHDRGamut(vec3 rgb, float peak) {

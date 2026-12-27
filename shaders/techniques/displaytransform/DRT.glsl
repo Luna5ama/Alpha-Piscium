@@ -68,58 +68,78 @@ vec3 displayLook(vec3 val) {
     #endif
 }
 
-vec3 displayGraded(vec3 scene) {
-    vec4 color = vec4(displayLinear(scene), 1.0);
+// Return SDR output codes or signed, paper-relative linear BT.709 for HDR Mod.
+vec3 displayGrade(vec3 rgb) {
+    // Both switches and all sliders are compile-time settings. A neutral panel must
+    // not send the image through a different color space or clip wide highlights.
+    if (!PCC_ACTIVE && !HSL_ACTIVE) {
+        #ifdef AP_HDR_OUTPUT
+        return rgb;
+        #else
+        vec3 linear = colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_OUTPUT_COLORSPACE, rgb);
+        return colors_oetf(COLORS_OUTPUT_TF, saturate(linear));
+        #endif
+    }
+
+    vec3 source = colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_GRADING_COLORSPACE, rgb);
+    // The generated matrices use rounded primaries. Keep the neutral axis at equal RGB.
+    source /= colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_GRADING_COLORSPACE, vec3(1.0));
+    vec3 graded = displaytransform_primarycolorcalibration_apply(source);
+    #ifndef AP_HDR_OUTPUT
+    graded = saturate(graded);
+    #endif
+
+    if (HSL_ACTIVE) {
+        #ifdef AP_HDR_OUTPUT
+        // Fit black, paper white and all three channels into [0,1] for HSL.
+        // The mapping is the identity in range. Undo it after the edit.
+        float low = min(0.0, min(graded.r, min(graded.g, graded.b)));
+        float span = max(1.0, max(graded.r, max(graded.g, graded.b))) - low;
+        #else
+        const float low = 0.0, span = 1.0;
+        #endif
+        vec3 unit = (graded - low) / span;
+        vec3 encoded = colors_oetf(COLORS_GRADING_TF, unit);
+        vec3 mixed = displaytransform_hslcolormixer_apply(encoded, unit);
+        #if !defined(AP_HDR_OUTPUT) && COLORS_GRADING_TF == COLORS_OUTPUT_TF
+        // Skip the transfer round trip for identical primaries, including sRGB and Rec.709.
+        const mat3 toOutput = colors_colorspaces_convert(COLORS_GRADING_COLORSPACE, COLORS_OUTPUT_COLORSPACE, mat3(1.0));
+        if (toOutput == mat3(1.0)) return mixed;
+        #endif
+        if (any(notEqual(mixed, encoded))) {
+            graded = low + span * colors_eotf(COLORS_GRADING_TF, saturate(mixed));
+        }
+    }
+
     #ifdef AP_HDR_OUTPUT
-    #if SETTING_DRT_TYPE != 0
+    // Convert only the edit. Untouched wide colors avoid a lossy round trip.
+    return rgb + colors_colorspaces_convert(COLORS_GRADING_COLORSPACE, COLORS_COLORSPACES_SRGB, (graded - source));
+    #else
+    vec3 outputRGB = colors_colorspaces_convert(COLORS_GRADING_COLORSPACE, COLORS_OUTPUT_COLORSPACE, graded);
+    return colors_oetf(COLORS_OUTPUT_TF, saturate(outputRGB));
+    #endif
+}
+
+vec3 displayGraded(vec3 scene) {
+    vec3 base = displayLinear(scene);
+    vec3 rgb = displayGrade(base);
+
+    #if SETTING_DRT_TYPE == 0
+    #ifdef AP_HDR_OUTPUT
+    // Skibidi applies the Look and gamut mapping inside the transform. Limit only new edits.
+    if ((PCC_ACTIVE || HSL_ACTIVE) && any(notEqual(rgb, base))) rgb = limitHDRGamut(rgb, hdrPeakRatio());
+    #endif
+    #elif defined(AP_HDR_OUTPUT)
     #if SETTING_TONE_MAPPING_LOOK != 0
-    // One maps to the scene paper white. Retain signed wide-gamut channels and highlights above one.
-    vec3 encoded = sign(color.rgb) * colors_oetf(COLORS_TF_SRGB, abs(color.rgb));
+    vec3 encoded = sign(rgb) * colors_oetf(COLORS_TF_SRGB, abs(rgb));
     encoded = displayLook(encoded);
-    color.rgb = sign(encoded) * colors_eotf(COLORS_TF_SRGB, abs(encoded));
+    rgb = sign(encoded) * colors_eotf(COLORS_TF_SRGB, abs(encoded));
     #endif
-    // Skibidi already allocates its Look-adjusted anchor to the target gamut.
-    color.rgb = limitHDRGamut(color.rgb, hdrPeakRatio());
-    #endif
+    rgb = limitHDRGamut(rgb, hdrPeakRatio());
     #else
-    #if defined(SETTING_PRIMARY_COLOR_CALIBRATION) || defined(SETTING_HCM_COLOR_MIXER)
-    {
-        color.rgb = colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_GRADING_COLORSPACE, color.rgb);
-
-        #ifdef SETTING_PRIMARY_COLOR_CALIBRATION
-        color.rgb = displaytransform_primarycolorcalibration_apply(color.rgb);
-        #endif
-
-        color.rgb = saturate(color.rgb);
-        color.rgb = colors_oetf(COLORS_GRADING_TF, color.rgb);
-
-        #ifdef SETTING_HCM_COLOR_MIXER
-        color.rgb = displaytransform_hslcolormixer_apply(color.rgb);
-        #endif
-
-        #if COLORS_GRADING_TF != COLORS_OUTPUT_TF || COLORS_GRADING_COLORSPACE != COLORS_OUTPUT_COLORSPACE
-        color.rgb = saturate(color.rgb);
-        color.rgb = colors_eotf(COLORS_GRADING_TF, color.rgb);
-        #if COLORS_GRADING_COLORSPACE != COLORS_OUTPUT_COLORSPACE
-        color.rgb = colors_colorspaces_convert(COLORS_GRADING_COLORSPACE, COLORS_OUTPUT_COLORSPACE, color.rgb);
-        #endif
-        color.rgb = saturate(color.rgb);
-        color.rgb = colors_oetf(COLORS_OUTPUT_TF, color.rgb);
-        #endif
-    }
-    #else
-    {
-        color.rgb = colors_colorspaces_convert(COLORS_COLORSPACES_SRGB, COLORS_OUTPUT_COLORSPACE, color.rgb);
-        color.rgb = saturate(color.rgb);
-        color.rgb = colors_oetf(COLORS_OUTPUT_TF, color.rgb);
-    }
+    rgb = saturate(displayLook(saturate(rgb)));
     #endif
-
-    #if SETTING_DRT_TYPE != 0
-    color.rgb = saturate(displayLook(saturate(color.rgb)));
-    #endif
-    #endif
-    return color.rgb;
+    return rgb;
 }
 
 #ifdef AP_HDR_OUTPUT
