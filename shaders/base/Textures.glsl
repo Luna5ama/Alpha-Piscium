@@ -36,8 +36,10 @@
 #define usam_gbufferTranslucentData2 colortex12
 #define uimg_gbufferTranslucentData2 colorimg12
 
-#define usam_gbufferTranslucentViewZ colortex13
-#define uimg_gbufferTranslucentViewZ colorimg13
+#if defined(SETTING_NORMAL_MAPPING) && SETTING_PARALLAX_MODE != 0 && defined(SETTING_PARALLAX_WRITE_VIEWZ)
+#define PARALLAX_VIEWZ a
+#define usam_gbufferParallaxBaseViewZ colortex13
+#endif
 
 #define usam_translucentColor colortex14
 #define uimg_translucentColor colorimg14
@@ -77,6 +79,9 @@ uniform sampler2D usam_overlays;
 uniform usampler2D usam_gbufferSolidData1;
 uniform usampler2D usam_gbufferSolidData2;
 uniform sampler2D usam_gbufferSolidViewZ;
+#ifdef PARALLAX_VIEWZ
+uniform sampler2D usam_gbufferParallaxBaseViewZ;
+#endif
 uniform usampler2D usam_gbufferTranslucentData1;
 uniform usampler2D usam_gbufferTranslucentData2;
 uniform sampler2D usam_translucentColor;
