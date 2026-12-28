@@ -57,7 +57,8 @@ void restir_temporalSplat(ivec2 texelPos) {
     }
 
     vec2 centerScreen = coords_texelToUV(outputTexelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
-    vec3 centerViewPos = coords_toViewCoord(centerScreen, currViewZ, global_camProjInverse);
+    float surfaceZ = gbuffer_surfaceViewZ(outputTexelPos, currViewZ);
+    vec3 centerViewPos = coords_toViewCoord(centerScreen, surfaceZ, global_camProjInverse);
     vec3 previousGeomNormal = history_geomViewNormal_fetch(texelPos).xyz * 2.0 - 1.0;
     vec3 prevGeomNormal = normalize(previousGeomNormal);
     vec3 transformedPrevGeomNormal = restir_prevViewToCurrView * prevGeomNormal;
