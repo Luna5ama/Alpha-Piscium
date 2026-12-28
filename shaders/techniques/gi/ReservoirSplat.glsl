@@ -4,6 +4,7 @@
 #include "/techniques/gi/Common.glsl"
 #include "/util/Coords.glsl"
 #include "/util/Math.glsl"
+#include "/util/SurfaceDepth.glsl"
 
 #define RESTIR_SPLAT_NULL 0u
 #define RESTIR_SPLAT_MAX_CHAIN_LENGTH 64u
@@ -28,8 +29,8 @@ uint restir_splatPackPrimary(ivec2 texelPos, vec3 viewPos, mat4 projection) {
     vec2 screenPixel = coords_viewToScreen(viewPos, projection).xy * uval_mainImageSize;
     vec2 relativePixel = clamp(screenPixel - vec2(texelPos) + 0.5, vec2(0.0), vec2(1.999999));
     uvec2 packedSubpixel = uvec2(relativePixel * RESTIR_SPLAT_PRIMARY_SUBPIXEL_SCALE);
-    // The center depth already survives the frame at full precision. Quantize
-    // the subpixel displacement from it, so a distant plane stays continuous.
+    // Current and history depth both retain the shading depth. The offset
+    // includes any difference between that depth and the mesh primary.
     float centerZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).x;
     uint deltaBits = floatBitsToUint(viewPos.z - centerZ);
     uint rounded = deltaBits + 0x3ffu + ((deltaBits >> 11u) & 1u);
@@ -54,6 +55,16 @@ vec3 restir_splatUnpackPrimaryAtDepth(ivec2 texelPos, uint packedPrimary, mat4 p
 vec3 restir_splatUnpackPrimary(ivec2 texelPos, uint packedPrimary, mat4 projectionInverse) {
     return restir_splatUnpackPrimaryAtDepth(texelPos, packedPrimary, projectionInverse,
                                             texelFetch(usam_gbufferSolidViewZ, texelPos, 0).x);
+}
+
+// A pixel with an empty reservoir can still receive a neighbor's sample.
+// Reconstruct its mesh position only when no subpixel primary was stored.
+vec3 restir_spatialPrimary(ivec2 texelPos, uint packedPrimary, float viewZ) {
+    if (packedPrimary != 0u) {
+        return restir_splatUnpackPrimaryAtDepth(texelPos, packedPrimary, global_camProjInverse, viewZ);
+    }
+    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
+    return coords_toViewCoord(screenPos, gbuffer_surfaceViewZ(texelPos, viewZ), global_camProjInverse);
 }
 
 vec3 restir_splatUnpackPreviousPrimary(ivec2 texelPos, uint packedPrimary, mat4 projectionInverse) {

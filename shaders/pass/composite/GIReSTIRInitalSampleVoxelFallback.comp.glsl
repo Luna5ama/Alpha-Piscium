@@ -151,7 +151,10 @@ void main() {
     }
 
     vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
-    vec3 rayOriginView = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
+    // All screen and voxel intervals, including the stored hit distance,
+    // start at the same surface as the primary used for reconnection.
+    float surfaceZ = gbuffer_surfaceViewZ(texelPos, viewZ);
+    vec3 rayOriginView = coords_toViewCoord(screenPos, surfaceZ, global_camProjInverse);
     vec3 rayOriginWorld = coords_pos_viewToWorld(rayOriginView, gbufferModelViewInverse) + cameraPosition;
     vec3 rayWorldDir = coords_dir_viewToWorld(candidate.rayDirView);
 

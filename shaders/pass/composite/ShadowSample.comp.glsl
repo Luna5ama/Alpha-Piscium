@@ -19,7 +19,7 @@
 #include "/util/Hash.glsl"
 #include "/util/Mat2.glsl"
 #include "/util/Rand.glsl"
-#include "/util/GBufferData.glsl"
+#include "/util/SurfaceDepth.glsl"
 #include "/util/ThreadGroupTiling.glsl"
 
 layout(local_size_x = 16, local_size_y = 16) in;
@@ -258,13 +258,7 @@ void main() {
             GBufferData gData = gbufferData_init();
             gbufferData1_unpack(texelFetch(usam_gbufferSolidData1, texelPos, 0), gData);
             gbufferData2_unpack(texelFetch(usam_gbufferSolidData2, texelPos, 0), gData);
-            #ifdef PARALLAX_VIEWZ
-            // Only displaced terrain owns a base depth. Match the geometry in
-            // the shadow map for both the importance map and the receiver.
-            if (gData.parallaxDisplaced) {
-                viewZ = texelFetch(usam_gbufferParallaxBaseViewZ, texelPos, 0).r;
-            }
-            #endif
+            viewZ = gbuffer_surfaceViewZ(texelPos, viewZ, gData.parallaxDisplaced);
             #ifdef SETTING_RTWSM_B
             rtwsm_backward(texelPos, viewZ, gData);
             #endif

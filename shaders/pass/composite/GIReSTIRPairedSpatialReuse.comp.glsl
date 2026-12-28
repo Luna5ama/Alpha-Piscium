@@ -373,21 +373,7 @@ void main() {
     if (bool(validMe)) {
         uint packedPrimaryMe = restir_splatFetchCurrentPrimary(texelMe);
         uvec4 spatialSamplePackedDataMe = transient_restir_spatialInput_fetch(texelMe);
-        if (packedPrimaryMe != 0u) {
-            primaryViewPosMe = restir_splatUnpackPrimary(
-                texelMe,
-                packedPrimaryMe,
-                global_camProjInverse
-            );
-        } else {
-            vec2 screenPos = coords_texelToUV(texelMe, uval_mainImageSizeRcp)
-                - uval_taaJitterUV;
-            primaryViewPosMe = coords_toViewCoord(
-                screenPos,
-                viewZMe,
-                global_camProjInverse
-            );
-        }
+        primaryViewPosMe = restir_spatialPrimary(texelMe, packedPrimaryMe, viewZMe);
         geomNormalMe = nzpacking_unpackNormalOct32(spatialSamplePackedDataMe.x);
         hitNormalMe = nzpacking_unpackNormalOct32(spatialSamplePackedDataMe.y);
         normalMe = normalize(transient_viewNormal_fetch(texelMe).xyz * 2.0 - 1.0);

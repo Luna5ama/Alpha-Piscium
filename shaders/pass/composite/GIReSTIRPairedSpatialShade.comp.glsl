@@ -67,9 +67,7 @@ uint spatialShade(ivec2 texelPos, uvec2 swizzledWGPos, inout uvec2 trainRecord) 
 
         vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
         vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
-        vec3 primaryViewPos = packedPrimary != 0u
-            ? restir_splatUnpackPrimary(texelPos, packedPrimary, global_camProjInverse)
-            : viewPos;
+        vec3 primaryViewPos = restir_spatialPrimary(texelPos, packedPrimary, viewZ);
         vec3 V = normalize(-primaryViewPos);
         ResampleMaterial centerMaterial = resampleMaterial_unpack(packedResampleMaterial);
 
@@ -115,12 +113,8 @@ uint spatialShade(ivec2 texelPos, uvec2 swizzledWGPos, inout uvec2 trainRecord) 
         if (selectedNeighbor) {
             vec4 winSampleValue = unpackHalf4x16(transient_restir_spatialInput_fetch(winTexel).zw);
             float winViewZ = texelFetch(usam_gbufferSolidViewZ, winTexel, 0).x;
-            vec2 winScreenPos = coords_texelToUV(winTexel, uval_mainImageSizeRcp) - uval_taaJitterUV;
-            vec3 winViewPos = coords_toViewCoord(winScreenPos, winViewZ, global_camProjInverse);
             uint packedWinPrimary = restir_splatFetchCurrentPrimary(winTexel);
-            vec3 winPrimaryViewPos = packedWinPrimary != 0u
-                ? restir_splatUnpackPrimary(winTexel, packedWinPrimary, global_camProjInverse)
-                : winViewPos;
+            vec3 winPrimaryViewPos = restir_spatialPrimary(winTexel, packedWinPrimary, winViewZ);
 
             ReSTIRReservoir winRes = readTemporalReservoir(winTexel);
 

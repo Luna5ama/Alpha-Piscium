@@ -634,15 +634,21 @@ float evaluateSplatProposalTerm(
         return 0.0;
     }
 
-    vec2 prevCenterScreen = coords_texelToUV(prevTexelPos, uval_mainImageSizeRcp) - uval_prevTaaJitterUV;
-    vec3 prevCenter = coords_toViewCoord(prevCenterScreen, prevViewZ, global_prevCamProjInverse);
-    vec3 prevGeomNormal = normalize(coords_dir_worldToViewPrev(coords_dir_viewToWorld(geomNormal)));
-    vec3 prevCenterGeomNormal = normalize(history_geomViewNormal_fetch(prevTexelPos).xyz * 2.0 - 1.0);
-    if (restir_splatSurfaceConfidence(prevPrimary, prevGeomNormal, prevCenter, prevCenterGeomNormal) <= 0.0) {
+    uint previousPacked = readPreviousPrimary(prevTexelPos);
+    if (previousPacked == 0u) {
         return 0.0;
     }
-
-    if (readPreviousPrimary(prevTexelPos) == 0u) {
+    #ifdef PARALLAX_VIEWZ
+    // History has the displaced depth but no previous base texture.
+    // The stored subpixel primary is a point on the previous mesh plane.
+    vec3 prevSurface = restir_splatUnpackPrimaryAtDepth(prevTexelPos, previousPacked, global_prevCamProjInverse, prevViewZ);
+    #else
+    vec2 prevCenterScreen = coords_texelToUV(prevTexelPos, uval_mainImageSizeRcp) - uval_prevTaaJitterUV;
+    vec3 prevSurface = coords_toViewCoord(prevCenterScreen, prevViewZ, global_prevCamProjInverse);
+    #endif
+    vec3 prevGeomNormal = normalize(coords_dir_worldToViewPrev(coords_dir_viewToWorld(geomNormal)));
+    vec3 prevCenterGeomNormal = normalize(history_geomViewNormal_fetch(prevTexelPos).xyz * 2.0 - 1.0);
+    if (restir_splatSurfaceConfidence(prevPrimary, prevGeomNormal, prevSurface, prevCenterGeomNormal) <= 0.0) {
         return 0.0;
     }
     ReSTIRReservoir reverseReservoir = readPreviousReservoir(prevTexelPos);
@@ -719,6 +725,13 @@ void main() {
 
             vec3 V = normalize(-viewPos);
 
+            // Keep shading and denoiser reprojection at the displaced pixel.
+            // Distances and Jacobians use the surface that launched the ray.
+            GBufferData gData = gbufferData_init();
+            gbufferData2_unpack(texelFetch(usam_gbufferSolidData2, texelPos, 0), gData);
+            float surfaceZ = gbuffer_surfaceViewZ(texelPos, viewZ, gData.parallaxDisplaced);
+            vec3 centerPrimary = coords_toViewCoord(screenPos, surfaceZ, global_camProjInverse);
+
             vec3 targetGeomNormal = normalize(transient_geomViewNormal_fetch(texelPos).xyz * 2.0 - 1.0);
             vec3 targetNormal = normalize(transient_viewNormal_fetch(texelPos).xyz * 2.0 - 1.0);
             vec4 initialRadianceAndDistance = transient_restir_initialCandidate_fetch(texelPos);
@@ -737,7 +750,7 @@ void main() {
 
             vec4 finalSample = vec4(0.0);
             uint finalPackedHitNormal = 0u;
-            vec3 finalPrimaryViewPos = viewPos;
+            vec3 finalPrimaryViewPos = centerPrimary;
 
             float wSum = 0.0;
             bool initialValid = samplePdf > 0.0;
@@ -768,11 +781,10 @@ void main() {
             vec2 temporalPreviousScreenPos = reprojInfo.curr2PrevScreenPos;
             float ageResetRand = rand_stbnVec1(rand_newStbnPos(texelPos, RANDOM_FRAME / 64u + 1u), RANDOM_FRAME);
             float pSpec = 1.0;
-            uint packedGBufferData2 = texelFetch(usam_gbufferSolidData2, texelPos, 0).r;
             if (storedMaterial.dielectric > 0.0) {
                 float NdotV = saturate(dot(targetNormal, V));
                 float fresnelV = saturate(resampleMaterial_fresnel(storedMaterial, NdotV));
-                vec3 albedo = colors_material_toWorkSpace(unpackUnorm4x8(packedGBufferData2).rgb);
+                vec3 albedo = colors_material_toWorkSpace(gData.albedo);
                 float albedoLuma = colors_colorspaces_luma(COLORS_WORKING_COLORSPACE, albedo);
                 pSpec = fresnelV * safeRcp(albedoLuma * (1.0 - fresnelV) + fresnelV);
                 pSpec = sqrt(clamp(pSpec, 0.01, 0.99));
@@ -781,7 +793,7 @@ void main() {
             transient_gi_diffuseBlurExponent_store(texelPos, vec4(diffuseBlurExponent));
 
             float historyRetention = global_historyResetFactor * reprojInfo.historyResetFactor;
-            bool isHand = bool(bitfieldExtract(packedGBufferData2, 24, 1));
+            bool isHand = gData.isHand;
             bool historyReusable = !isHand && historyRetention > ageResetRand;
             ivec2 temporalGatherTexelPos = ivec2(0);
             vec2 temporalBilinearFraction = vec2(0.0);
@@ -810,7 +822,7 @@ void main() {
             backupShift.Y = vec4(0.0, 0.0, 0.0, -1.0);
             backupShift.hitNormal = vec3(0.0);
             backupShift.jacobian = 0.0;
-            vec3 backupTargetPrimary = viewPos;
+            vec3 backupTargetPrimary = centerPrimary;
             bool backupProposalValid = false;
             bool backupCandidateValid = false;
             float backupPHat = 0.0;
@@ -855,8 +867,8 @@ void main() {
                             texelPos,
                             backupSource.packedPrimary,
                             backupSubpixelDelta,
-                            viewZ,
-                            viewPos,
+                            surfaceZ,
+                            centerPrimary,
                             targetGeomNormal,
                             backupTargetPrimary
                         )
@@ -894,7 +906,7 @@ void main() {
             bool screenOnly = (initialPackedHitNormal & 1u) != 0u;
             if (canonicalTerm > 0.0 && historyReusable && !screenOnly) {
                 canonicalDenominator += evaluateSplatProposalTerm(
-                    viewPos,
+                    centerPrimary,
                     targetGeomNormal,
                     sampleDirView,
                     hitRadiance,
@@ -907,7 +919,7 @@ void main() {
                         backupSource,
                         backupPrimaryGeometry,
                         backupSubpixelDelta,
-                        viewPos,
+                        centerPrimary,
                         vec4(sampleDirView, hitDistance),
                         hitDistance > 0.0
                             ? nzpacking_unpackNormalOct32(initialPackedHitNormal & ~1u)
@@ -1022,7 +1034,7 @@ void main() {
                 temporalReservoir = restir_initReservoir();
                 finalSample = vec4(hitRadiance, canonicalPHat);
                 finalPackedHitNormal = initialPackedHitNormal;
-                finalPrimaryViewPos = viewPos;
+                finalPrimaryViewPos = centerPrimary;
                 wSum = canonicalBaseWeight;
                 temporalConfidence = canonicalConfidence;
                 if (canonicalBaseWeight > 0.0) {

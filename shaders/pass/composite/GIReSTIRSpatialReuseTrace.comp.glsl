@@ -60,12 +60,8 @@ void main() {
     vec4 specularRatio = unpackHalf4x16(provisional.zw);
 
     float viewZ = texelFetch(usam_gbufferSolidViewZ, texelPos, 0).x;
-    vec2 screenPos = coords_texelToUV(texelPos, uval_mainImageSizeRcp) - uval_taaJitterUV;
-    vec3 viewPos = coords_toViewCoord(screenPos, viewZ, global_camProjInverse);
     uint packedPrimary = restir_splatFetchCurrentPrimary(texelPos);
-    vec3 primaryViewPos = packedPrimary != 0u
-        ? restir_splatUnpackPrimary(texelPos, packedPrimary, global_camProjInverse)
-        : viewPos;
+    vec3 primaryViewPos = restir_spatialPrimary(texelPos, packedPrimary, viewZ);
     SpatialSampleData centerSample = spatialSampleData_unpack(transient_restir_spatialInput_fetch(texelPos));
     vec3 geomNormal = centerSample.geomNormal;
 
