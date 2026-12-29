@@ -3,5 +3,5 @@
 	url = https://github.com/Luna5ama/iris-docs.git
 [submodule "docs"]
 	path = docs
-	url = https://github.com/Luna5ama/Alpha-Piscium-Docs.git
+	url = https://github.com/Echonolix/Alpha-Piscium-Docs.git
 	update = none
