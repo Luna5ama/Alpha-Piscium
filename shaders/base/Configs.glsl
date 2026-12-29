@@ -46,12 +46,29 @@ const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const bool colortex6Clear = true;
 const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 
+// Iris on 26.4 OpenGL drops compute writes to colortex (see Final.frag.glsl), and integer targets cannot
+// have mips generated, so Iris clears the G-buffer there.
+// Older Iris cannot clear integer targets, so ClearScreen1 does it.
+#if MC_VERSION >= 260400
+const bool colortex8Clear = true;
+const vec4 colortex8ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex9Clear = true;
+const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex10Clear = true;
+const vec4 colortex10ClearColor = vec4(-65536.0, 0.0, 0.0, 0.0);
+
+const bool colortex11Clear = true;
+const vec4 colortex11ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const bool colortex12Clear = true;
+const vec4 colortex12ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+#else
 const bool colortex8Clear = false;
 const bool colortex9Clear = false;
 const bool colortex10Clear = false;
 
 const bool colortex11Clear = false;
 const bool colortex12Clear = false;
+#endif
 const bool colortex13Clear = false;
 
 const bool colortex14Clear = true;

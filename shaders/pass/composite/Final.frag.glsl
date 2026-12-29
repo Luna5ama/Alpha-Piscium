@@ -3,6 +3,15 @@
 #include "/util/Dither.glsl"
 #include "/util/Rand.glsl"
 
+#if MC_VERSION >= 260400 && !defined(IRIS_VULKAN)
+// Iris on 26.4 OpenGL allocates colortex with a zero-sized last mip level at most resolutions, and
+// OpenGL drops image writes to such incomplete textures. Generating the mip chain completes it.
+const bool colortex0MipmapEnabled = true;
+#ifdef SETTING_CONSTELLATIONS
+const bool colortex6MipmapEnabled = true;
+#endif
+#endif
+
 layout(location = 0) out vec4 rt_out;
 
 void main() {
