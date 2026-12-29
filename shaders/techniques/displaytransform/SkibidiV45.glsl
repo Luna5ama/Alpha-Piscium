@@ -55,7 +55,22 @@ float skCurveRow(float degrees) {
     }
     return (row + (degrees - start) / (end - start) + .5) / 79.;
 }
-vec3 skV44Anchor(vec3 ap0, vec3 raw, vec3 gain, vec3 bias, vec3 power, float sat) {
+// Apply after V44's highlight taper and envelope limit. The target is never
+// larger, so the V44 setup tables remain conservative. h is the source u'v'
+// angle in degrees. t is Jz relative to D65 at 100 nit.
+float skV45Rank(float h, float t, float q, float sat) {
+    // Half strength at Neutral, full at the package Look. Fade back out
+    // toward the slider maximum so deliberately vivid Looks retain range.
+    float strength = .20 * smoothstep(.8, 1.2, sat) * (1. - smoothstep(1.3, 2., sat));
+    float yellow = smoothstep(38., 58., h) * (1. - smoothstep(80., 106., h));
+    float light = smoothstep(.40, .86, t);
+    // Protect near-gray and the highly saturated edge. Even at full strength
+    // d(q * (1 - strength * interior)) / dq is at least 1 - .20 * 27/16.
+    float interior = smoothstep(0., .60, q) * (1. - smoothstep(.60, .90, q));
+    return q * (1. - strength * yellow * light * interior);
+}
+
+vec3 skV45Anchor(vec3 ap0, vec3 raw, vec3 gain, vec3 bias, vec3 power, float sat) {
     vec3 encoded = skAnchor(raw);
     vec3 graded = pow(max(encoded * gain + bias, 0.), power);
     float luma = dot(graded, vec3(.2126, .7152, .0722));
@@ -96,7 +111,7 @@ vec3 skV44Anchor(vec3 ap0, vec3 raw, vec3 gain, vec3 bias, vec3 power, float sat
         float limited = min(outer, start) + band * excess / max(length(vec2(band, excess)), 1e-20);
         outer = mix(outer, limited, guard);
     }
-    float target = rank * outer;
+    float target = skV45Rank(h, jab.x, rank, sat) * outer;
     float scale = skMax(abs(inverse(rec709ToXYZ()) * xyz));
     float confidence =
         skRamp((den / max(whiteDen * scale, 1e-30) - .025) / .075) * skRamp(xyz.y / max(scale * .035, 1e-30));
@@ -130,7 +145,7 @@ vec3 drt_skibidi_ap0(vec3 ap0) {
     vec3 gain, bias, power;
     float sat;
     displayLookParameters(gain, bias, power, sat);
-    vec3 anchor = skV44Anchor(ap0, raw, gain, bias, power, sat);
+    vec3 anchor = skV45Anchor(ap0, raw, gain, bias, power, sat);
     #ifdef AP_HDR_OUTPUT
     float peak = hdrPeakRatio();
     vec3 rec2020 = skHDRFromAnchor(raw, anchor, 1. / peak, sat);
