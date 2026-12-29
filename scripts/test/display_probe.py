@@ -116,10 +116,18 @@ class Renderer:
         self.pack, self.ctx = pack, ctx
         self.textures = {}
         self.atlases = {}
+        self.setup_sources = [pack.expand(f"pass/setup/Skibidi{stage}.comp.glsl") for stage in ("Shell", "Envelope")]
+        # The setup and display programs share declarations. Derive the union so
+        # comparisons against older packs check the bindings of their own revision.
+        expected = set(re.findall(r"^uniform sampler[23]D (usam_skibidi\w+);",
+                                  "\n".join([pack.dispatch, *self.setup_sources]), re.M))
         for line in pack.read("shaders.properties").splitlines():
             if not line.startswith("customTexture.usam_skibidi"):
                 continue
             key, declaration = line.split("=")
+            name = key.split(".")[1]
+            if name in self.textures:
+                raise ValueError("Duplicate Skibidi texture " + name)
             path, kind, fmt, *dims, channels, scalar = declaration.split()
             size = tuple(map(int, dims))
             raw = pack.binary(path)
@@ -133,9 +141,10 @@ class Renderer:
                 if kind != "TEXTURE_2D" or scalar != "FLOAT" or fmt != channels + "32F":
                     raise ValueError(declaration)
                 tex = ctx.texture(size, len(channels), raw, dtype="f4")
-            self.textures[key.split(".")[1]] = self.filtered(tex)
-        if len(self.textures) != 6:
-            raise ValueError("Expected the six Skibidi lookup textures")
+            self.textures[name] = self.filtered(tex)
+        mismatch = expected ^ self.textures.keys()
+        if mismatch:
+            raise ValueError(f"Skibidi samplers disagree with shaders.properties: {sorted(mismatch)}")
 
     @staticmethod
     def filtered(tex):
@@ -161,8 +170,7 @@ class Renderer:
             size = re.search(r"_shadesmith_FR32F_ATLAS_SIZE_I ivec2\((\d+), (\d+)\)", self.pack.preamble)
             atlas = self.filtered(self.ctx.texture(tuple(map(int, size.groups())), 1, dtype="f4"))
             atlas.bind_to_image(0, read=False, write=True)
-            for stage in ["Shell", "Envelope"]:
-                code = self.pack.expand(f"pass/setup/Skibidi{stage}.comp.glsl")
+            for code in self.setup_sources:
                 groups = re.search(r"const ivec3 workGroups = ivec3\((\d+), (\d+), (\d+)\)", code)
                 prog = self.ctx.compute_shader(self.pack.defines(look, False) + code)
                 self.bind(prog)

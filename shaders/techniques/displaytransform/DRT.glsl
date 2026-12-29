@@ -17,7 +17,7 @@ float hdrPeakRatio() {
 #include "DisplayLookParameters.glsl"
 
 #if SETTING_DRT_TYPE == 0
-#include "SkibidiV45.glsl"
+#include "SkibidiV46.glsl"
 // Iris still loads the previously saved AgX value 4.
 #elif SETTING_DRT_TYPE == 1 || SETTING_DRT_TYPE == 4
 #include "AgX.glsl"

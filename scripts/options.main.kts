@@ -3091,7 +3091,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                     toggle("SETTING_DRT_TYPE", 0, 0..3) {
                         lang {
                             name = "Display Rendering Transform"
-                            0 value "Skibidi"
+                            0 value "Skibidi V46"
                             1 value "AgX"
                             2 value "OpenDRT"
                             3 value "PsychoV30"
@@ -3100,6 +3100,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
                             name = "显示渲染变换"
+                            0 value "Skibidi V46"
                             4 value "AgX"
                         }
                     }
@@ -3157,7 +3158,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                         lang {
                             name = "Display Look"
                             comment =
-                                "Choose Custom to use the sliders below. Skibidi builds the Look into tone mapping. The other transforms apply it after primary calibration and HSL mixing."
+                                "Choose Custom to use the sliders below. Skibidi V46 builds the Look into tone mapping. The other transforms apply it after primary calibration and HSL mixing."
                             0 value "Neutral"
                             1 value "Golden"
                             2 value "Punchy"
@@ -3165,7 +3166,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
                             name = "显示风格"
-                            comment = "选择自定义可使用下方滑杆。Skibidi 在色调映射时应用风格，其他变换会在原色校准和 HSL 混合之后应用风格。"
+                            comment = "选择自定义可使用下方滑杆。Skibidi V46 在色调映射时应用风格，其他变换会在原色校准和 HSL 混合之后应用风格。"
                             0 value "中性"
                             1 value "金色"
                             2 value "鲜明"

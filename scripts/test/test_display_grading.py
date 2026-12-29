@@ -127,6 +127,41 @@ class DisplayGrading(unittest.TestCase):
     def assertMoved(self, a, b):
         self.assertGreater(np.max(np.abs(a - b)), 1.e-4)
 
+    def test_skibidi_0081_boundary(self):
+        # SVR-026, reviewed S4 at 0 EV. AP0 from 0081 (top-left coordinates):
+        # (4085,1055), the wall across x=4012..4020 at y=1404, then the actual
+        # sphere/ground edge at x=3844 and y=1512..1513. Keep that last step.
+        ap0 = np.array([
+            [0.37353515625, 0.036529541015625, 1.5966796875],
+            [1.4619140625, 0.57958984375, 5.234375],
+            [1.455078125, 0.55712890625, 5.25390625],
+            [1.46484375, 0.52880859375, 5.359375],
+            [1.435546875, 0.50048828125, 5.296875],
+            [1.404296875, 0.4755859375, 5.21875],
+            [1.4013671875, 0.447998046875, 5.26953125],
+            [1.3671875, 0.426513671875, 5.16796875],
+            [1.3408203125, 0.403564453125, 5.1015625],
+            [1.3623046875, 0.38623046875, 5.2421875],
+            [0.2467041015625, 0.0198516845703125, 1.0458984375],
+            [0.87890625, 0.027740478515625, 3.884765625],
+        ], dtype="f4")
+        neutral = [
+            [104, 89, 244], [180, 188, 255], [179, 187, 255], [180, 187, 255], [179, 185, 255], [178, 184, 255],
+            [178, 184, 255], [177, 182, 255], [176, 181, 255], [177, 182, 255], [82, 59, 228], [156, 153, 255],
+        ]
+        custom = [
+            [95, 84, 253], [176, 181, 255], [175, 180, 255], [176, 180, 255], [174, 178, 255], [173, 177, 255],
+            [173, 177, 255], [172, 175, 255], [171, 174, 255], [172, 175, 255], [78, 68, 245], [148, 145, 255],
+        ]
+        # Allow one code of variation from floating-point shader compilation.
+        # The old purple wall deviated by up to 27 codes on this short line.
+        for look, expected in [(0, neutral), (3, custom)]:
+            with self.subTest(look=look):
+                settings = dict(DRT_TYPE=0, WORKING_COLOR_SPACE=6, TONE_MAPPING_LOOK=look,
+                                OUTPUT_COLOR_SPACE=1, OUTPUT_TRANSFER_FUNC=3)
+                rgb = self.results(settings, rgb=ap0, stage="displayGraded")
+                np.testing.assert_allclose(np.rint(rgb * 255.), expected, atol=1, rtol=0)
+
     def test_each_control(self):
         for drt in range(4):
             for peak in [0, PEAK]:

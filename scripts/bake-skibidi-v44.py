@@ -77,7 +77,7 @@ try:
         for family in rgb:
             write_slice(stream, probe.render((family @ to_ap0)[:, None, :] * exposure))
     # Local anchor around the Rec.2020 blue cusp. Keep these bounds in
-    # sync with skAnchor in SkibidiV45.glsl.
+    # sync with skAnchor in SkibidiV46.glsl.
     blue_hue = np.linspace(.651, .699, 81)[:, None]
     blue_angle = np.pi/4 * (1 - 3*np.linspace(.292, .384, 81)[:, None])
     blue_lo, blue_hi = np.sin(blue_angle), np.cos(blue_angle)
