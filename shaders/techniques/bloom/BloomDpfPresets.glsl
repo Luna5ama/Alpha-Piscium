@@ -94,10 +94,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.270000000, -0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
-    value += bloom_sample(center + vec2(0.270000000, 0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
-    value += bloom_sample(center + vec2(-0.270000000, -0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
-    value += bloom_sample(center + vec2(-0.270000000, 0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
+    value += bloom_sample(center + vec2(0.270000000, -0.378000000), tile) * vec3(0.030272449, 0.030272448, 0.030272449);
+    value += bloom_sample(center + vec2(0.270000000, 0.378000000), tile) * vec3(0.030272449, 0.030272448, 0.030272449);
+    value += bloom_sample(center + vec2(-0.270000000, -0.378000000), tile) * vec3(0.030272449, 0.030272448, 0.030272449);
+    value += bloom_sample(center + vec2(-0.270000000, 0.378000000), tile) * vec3(0.030272449, 0.030272448, 0.030272449);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
@@ -252,21 +252,21 @@ vec3 bloom_injection(vec2 center, vec4 tile) {
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 6
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.060625121, 0.059939922, 0.060466911);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.361583260, 0.360898063, 0.361425051);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 7
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.067127333, 0.067652475, 0.067772264);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.360912100, 0.361437244, 0.361557032);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 8
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.107211477, 0.107121144, 0.107224881);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.505848617, 0.505758286, 0.505862022);
 }
 #endif
 #ifdef BLOOM_FIRST_UPSAMPLE
-const vec3 bloom_deepestWeight = vec3(0.135036019, 0.134992029, 0.135047079);
+const vec3 bloom_deepestWeight = vec3(0.578094375, 0.578050388, 0.578105437);
 #endif
 
 #elif SETTING_BLOOM_SHAPE == 4 // camera-six, near-field trial
@@ -426,10 +426,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.300000000, -0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
-    value += bloom_sample(center + vec2(0.300000000, 0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
-    value += bloom_sample(center + vec2(-0.300000000, -0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
-    value += bloom_sample(center + vec2(-0.300000000, 0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
+    value += bloom_sample(center + vec2(0.300000000, -0.301000000), tile) * vec3(0.040783518, 0.040783519, 0.040783519);
+    value += bloom_sample(center + vec2(0.300000000, 0.301000000), tile) * vec3(0.040783518, 0.040783519, 0.040783519);
+    value += bloom_sample(center + vec2(-0.300000000, -0.301000000), tile) * vec3(0.040783518, 0.040783519, 0.040783519);
+    value += bloom_sample(center + vec2(-0.300000000, 0.301000000), tile) * vec3(0.040783518, 0.040783519, 0.040783519);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
@@ -636,21 +636,21 @@ vec3 bloom_injection(vec2 center, vec4 tile) {
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 6
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.060300116, 0.061412476, 0.061402798);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.267445969, 0.268558328, 0.268548649);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 7
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.068129749, 0.068386482, 0.068900923);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.267841681, 0.268098412, 0.268612853);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 8
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.107761257, 0.107923680, 0.107889947);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.375361005, 0.375523426, 0.375489693);
 }
 #endif
 #ifdef BLOOM_FIRST_UPSAMPLE
-const vec3 bloom_deepestWeight = vec3(0.134766859, 0.134735241, 0.134792938);
+const vec3 bloom_deepestWeight = vec3(0.429096752, 0.429065132, 0.429122829);
 #endif
 
 #elif SETTING_BLOOM_SHAPE == 11 // user-8, near-field trial
@@ -885,10 +885,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.302400000, -0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
-    value += bloom_sample(center + vec2(0.302400000, 0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
-    value += bloom_sample(center + vec2(-0.302400000, -0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
-    value += bloom_sample(center + vec2(-0.302400000, 0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
+    value += bloom_sample(center + vec2(0.302400000, -0.345600000), tile) * vec3(0.032978566, 0.032978566, 0.032978565);
+    value += bloom_sample(center + vec2(0.302400000, 0.345600000), tile) * vec3(0.032978566, 0.032978566, 0.032978565);
+    value += bloom_sample(center + vec2(-0.302400000, -0.345600000), tile) * vec3(0.032978566, 0.032978566, 0.032978565);
+    value += bloom_sample(center + vec2(-0.302400000, 0.345600000), tile) * vec3(0.032978566, 0.032978566, 0.032978565);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
@@ -1205,21 +1205,21 @@ vec3 bloom_injection(vec2 center, vec4 tile) {
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 6
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.055569235, 0.056040227, 0.057025641);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.331012348, 0.331483339, 0.332468754);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 7
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.058883247, 0.059191443, 0.059439220);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.331366757, 0.331674953, 0.331922731);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 8
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.098085107, 0.097742838, 0.097725130);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.464550821, 0.464208552, 0.464190845);
 }
 #endif
 #ifdef BLOOM_FIRST_UPSAMPLE
-const vec3 bloom_deepestWeight = vec3(0.120830975, 0.120801376, 0.121034839);
+const vec3 bloom_deepestWeight = vec3(0.530589613, 0.530560014, 0.530793479);
 #endif
 
 #elif SETTING_BLOOM_SHAPE == 8 // digits-67, near-field trial
@@ -1282,10 +1282,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.287500000, -0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
-    value += bloom_sample(center + vec2(0.287500000, 0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
-    value += bloom_sample(center + vec2(-0.287500000, -0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
-    value += bloom_sample(center + vec2(-0.287500000, 0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
+    value += bloom_sample(center + vec2(0.287500000, -0.287500000), tile) * vec3(0.028998722, 0.028998722, 0.028998722);
+    value += bloom_sample(center + vec2(0.287500000, 0.287500000), tile) * vec3(0.028998722, 0.028998722, 0.028998722);
+    value += bloom_sample(center + vec2(-0.287500000, -0.287500000), tile) * vec3(0.028998722, 0.028998722, 0.028998722);
+    value += bloom_sample(center + vec2(-0.287500000, 0.287500000), tile) * vec3(0.028998722, 0.028998722, 0.028998722);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
@@ -1691,10 +1691,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.300000000, -0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
-    value += bloom_sample(center + vec2(0.300000000, 0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
-    value += bloom_sample(center + vec2(-0.300000000, -0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
-    value += bloom_sample(center + vec2(-0.300000000, 0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
+    value += bloom_sample(center + vec2(0.300000000, -0.300000000), tile) * vec3(0.035431409, 0.035431409, 0.035431409);
+    value += bloom_sample(center + vec2(0.300000000, 0.300000000), tile) * vec3(0.035431409, 0.035431409, 0.035431409);
+    value += bloom_sample(center + vec2(-0.300000000, -0.300000000), tile) * vec3(0.035431409, 0.035431409, 0.035431409);
+    value += bloom_sample(center + vec2(-0.300000000, 0.300000000), tile) * vec3(0.035431409, 0.035431409, 0.035431409);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);

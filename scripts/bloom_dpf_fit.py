@@ -484,6 +484,31 @@ def normalize_preset(fit):
     up[0]["rgb_weights"] = (stage_arrays(up[0])[1] / response).tolist()
 
 
+# B calibration in stops, relative to unit DC. Keep directional detail at this gain.
+PRESET_EV = {"horizontal-streak": -0.687, "camera-six": -0.244, "user-8": -1.062,
+             "digits-67": -1.182, "trollface": -0.497}
+
+
+def balance_preset(name, fit, standard):
+    normalize_preset(fit)
+    final = fit["upsample"][0]
+    weights = stage_arrays(final)[1] * np.exp2(PRESET_EV[name])
+    final["rgb_weights"] = weights.tolist()
+    if name not in ("horizontal-streak", "camera-six", "user-8"):
+        return
+
+    # Match the broad D5–D8 pedestal after the final gain. Add neutral light
+    # without changing the RGB differences, taps or D1–D4 reconstruction.
+    gain = weights.sum(axis=0)
+    for layer, reference in zip(fit["injection"][4:], standard["injection"][4:], strict=True):
+        if layer["offsets"] != [[0, 0]] or len(reference) != 1 or reference[0][:2] != [0, 0]:
+            raise ValueError("The Bloom tail requires one centered injection per level")
+        rgb = stage_arrays(layer)[1]
+        target = 0.56 * np.mean(reference[0][2:])
+        extra = max(0.0, target - np.mean(rgb * gain))
+        layer["rgb_weights"] = (rgb + extra / gain).tolist()
+
+
 def write_shader_kernels(output, kernels):
     """Generate the runtime tables from the explicit coefficient selection."""
 
@@ -517,7 +542,7 @@ def write_shader_kernels(output, kernels):
                 for branch in entry["features"]
             ]
         if index != 0:  # Soft Glow is the unit reference and the empty Custom fallback.
-            normalize_preset(fit)
+            balance_preset(name, fit, presets["standard"])
         glsl = shader_coefficients(Recipe(name), fit)
         if index == 0:
             standard = glsl

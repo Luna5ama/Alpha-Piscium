@@ -17,7 +17,7 @@ SHADERS = SCRIPTS.parent / "shaders"
 sys.path.insert(0, str(SCRIPTS))
 
 import bloom_dpf_geometry as solver
-from bloom_dpf_fit import HELD_PHASES, KERNEL_INPUTS, normalize_preset, relative_l2, write_shader_kernels
+from bloom_dpf_fit import HELD_PHASES, KERNEL_INPUTS, balance_preset, normalize_preset, relative_l2, write_shader_kernels
 from bloom_dpf_model import LEVELS
 from bloom_dpf_policy import fit_spatial_recipe, training_phases
 from bloom_dpf_repack import pack_stage
@@ -251,6 +251,26 @@ class KernelTests(unittest.TestCase):
         fit["downsample"][0] = stage(0)
         with self.assertRaises(ValueError):
             normalize_preset(fit)
+
+    def test_bloom_balance_preserves_detail_and_limits_tail_to_stars_and_streak(self):
+        def stage(value):
+            return {"offsets": [[0, 0]], "rgb_weights": [[value] * 3]}
+
+        reference = [[[0, 0, .125, .125, .125]] for _ in range(LEVELS)]
+        for name, ev in [("horizontal-streak", -.687), ("camera-six", -.244), ("user-8", -1.062),
+                         ("digits-67", -1.182), ("trollface", -.497)]:
+            with self.subTest(name=name):
+                fit = {key: [stage(1) for _ in range(LEVELS)] for key in ("downsample", "upsample")}
+                fit["injection"] = [stage(.2)] * 4 + [stage(.05) for _ in range(4)]
+                balance_preset(name, fit, {"injection": reference})
+                gain = np.array(fit["upsample"][0]["rgb_weights"])
+                np.testing.assert_allclose(gain, 2 ** ev)
+                self.assertEqual(fit["injection"][:4], [stage(.2)] * 4)
+                for layer in fit["injection"][4:]:
+                    if name in ("digits-67", "trollface"):
+                        self.assertEqual(layer, stage(.05))
+                    else:
+                        np.testing.assert_allclose(gain * layer["rgb_weights"], .56 * .125)
 
     def test_invalid_coefficients_cannot_overwrite_a_shader(self):
         with tempfile.TemporaryDirectory() as folder:
