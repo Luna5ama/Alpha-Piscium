@@ -88,37 +88,37 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #if !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 2
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.125000000, 0.125000000, 0.125000000);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.156250000, 0.156250000, 0.156250000);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 3
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.125000000, 0.125000000, 0.125000000);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.187500000, 0.187500000, 0.187500000);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 4
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.125000000, 0.125000000, 0.125000000);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.156250000, 0.156250000, 0.156250000);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 5
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.125000000, 0.125000000, 0.125000000);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.109375000, 0.109375000, 0.109375000);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 6
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.125000000, 0.125000000, 0.125000000);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.078125000, 0.078125000, 0.078125000);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 7
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.125000000, 0.125000000, 0.125000000);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.078125000, 0.078125000, 0.078125000);
 }
 #elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 8
 void bloom_prepareInjection() {}
 vec3 bloom_injection(vec2 center, vec4 tile) {
-    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.125000000, 0.125000000, 0.125000000);
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.109375000, 0.109375000, 0.109375000);
 }
 #endif
 #ifdef BLOOM_FIRST_UPSAMPLE
