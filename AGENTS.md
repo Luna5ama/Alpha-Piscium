@@ -2,6 +2,16 @@
 
 Start with the [project knowledge index](docs/README.md) for the question you are answering. Check which branch implements the behavior and where the decision was tested. Follow the [shader guide](shaders/AGENTS.md) for rendering and the [scripts guide](scripts/AGENTS.md) for registration, generation and packaging.
 
+## Visual feedback in project discussions
+
+Record a user-reported rendering failure or acceptance when it arrives, including
+quoted comments. Follow Vela's project-lessons guidance even during discussion.
+Update the owning regression case with the message locator, input, revision,
+viewing conditions and decision. Keep unverified causes separate. For Skibidi
+DRT use the skibidi-regression skill and the drt-bench visual checklist. Read
+back the stable case ID in the primary checkout before reporting it recorded.
+An experimental checkout or a handoff alone can leave the main checklist stale.
+
 ## Change the owner
 
 Trace the active path from its registration through the producer and consumers. Update the maintained source and its callers together. Extract a shared abstraction when two real uses need it. Remove replaced paths and unused options. Keep a compatibility path only for a required caller. Put derivable constraints in the existing code or generator and validate external inputs where they enter. Use the [topic record](docs/repository-structure.md) for the reason behind a choice, counterexamples and the conditions under which it holds.
