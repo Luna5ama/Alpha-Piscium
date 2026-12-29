@@ -460,6 +460,30 @@ def select_kernel_fit(kernels, fit):
     kernels["presets"][name] = entry
 
 
+def normalize_preset(fit):
+    """Fold the full constant-field response into the last upsample, after fitting."""
+    def mass(stage):
+        return stage_arrays(stage)[1].sum(axis=0)
+
+    down, up, injection = (fit[key] for key in ("downsample", "upsample", "injection"))
+    if not len(down) == len(up) == len(injection) == LEVELS:
+        raise ValueError("Incomplete downsample, upsample or injection chain")
+    weights = [mass(stage) for stage in injection]
+    for feature in fit.get("features", ()):
+        level = feature.get("level", 1)
+        if level not in (1, 2):
+            raise ValueError("Unsupported carrier level")
+        weights[level - 1] += mass(feature["short"]) * mass(feature["long"])
+
+    # Each injected path passes through all finer levels in both directions.
+    response = np.zeros(3)
+    for d, u, w in reversed(list(zip(down, up, weights, strict=True))):
+        response = (response + w) * mass(d) * mass(u)
+    if not np.isfinite(response).all() or np.any(response <= 0):
+        raise ValueError("Built-in Bloom kernels need positive finite RGB response")
+    up[0]["rgb_weights"] = (stage_arrays(up[0])[1] / response).tolist()
+
+
 def write_shader_kernels(output, kernels):
     """Generate the runtime tables from the explicit coefficient selection."""
 
@@ -492,6 +516,8 @@ def write_shader_kernels(output, kernels):
                 )
                 for branch in entry["features"]
             ]
+        if index != 0:  # Soft Glow is the unit reference and the empty Custom fallback.
+            normalize_preset(fit)
         glsl = shader_coefficients(Recipe(name), fit)
         if index == 0:
             standard = glsl

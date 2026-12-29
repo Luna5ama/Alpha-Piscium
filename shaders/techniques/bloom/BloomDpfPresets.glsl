@@ -94,10 +94,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.270000000, -0.378000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(0.270000000, 0.378000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.270000000, -0.378000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.270000000, 0.378000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
+    value += bloom_sample(center + vec2(0.270000000, -0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
+    value += bloom_sample(center + vec2(0.270000000, 0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
+    value += bloom_sample(center + vec2(-0.270000000, -0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
+    value += bloom_sample(center + vec2(-0.270000000, 0.378000000), tile) * vec3(0.048736592, 0.048736592, 0.048736592);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
@@ -426,10 +426,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.300000000, -0.301000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(0.300000000, 0.301000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.300000000, -0.301000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.300000000, 0.301000000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
+    value += bloom_sample(center + vec2(0.300000000, -0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
+    value += bloom_sample(center + vec2(0.300000000, 0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
+    value += bloom_sample(center + vec2(-0.300000000, -0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
+    value += bloom_sample(center + vec2(-0.300000000, 0.301000000), tile) * vec3(0.048298763, 0.048298763, 0.048298763);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
@@ -885,10 +885,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.302400000, -0.345600000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(0.302400000, 0.345600000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.302400000, -0.345600000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.302400000, 0.345600000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
+    value += bloom_sample(center + vec2(0.302400000, -0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
+    value += bloom_sample(center + vec2(0.302400000, 0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
+    value += bloom_sample(center + vec2(-0.302400000, -0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
+    value += bloom_sample(center + vec2(-0.302400000, 0.345600000), tile) * vec3(0.068853436, 0.068853436, 0.068853436);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
@@ -1282,10 +1282,10 @@ vec3 bloom_filter(vec2 center, vec4 tile) {
 #endif
 #else
 #if BLOOM_PASS == 1
-    value += bloom_sample(center + vec2(0.287500000, -0.287500000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(0.287500000, 0.287500000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.287500000, -0.287500000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
-    value += bloom_sample(center + vec2(-0.287500000, 0.287500000), tile) * vec3(0.250000000, 0.250000000, 0.250000000);
+    value += bloom_sample(center + vec2(0.287500000, -0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
+    value += bloom_sample(center + vec2(0.287500000, 0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
+    value += bloom_sample(center + vec2(-0.287500000, -0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
+    value += bloom_sample(center + vec2(-0.287500000, 0.287500000), tile) * vec3(0.065795519, 0.065795519, 0.065795519);
 #elif BLOOM_PASS == 2
     value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
     value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
