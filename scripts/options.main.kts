@@ -3062,11 +3062,11 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                         lang {
                             name = "Highlight Area %"
                             comment =
-                                "Fraction of weighted samples trimmed at the bright end before metering."
+                                "Brightest weighted area excluded from the average. Highlights still affect exposure through their coverage. Larger values reduce their influence."
                         }
                         lang(Locale.SIMPLIFIED_CHINESE) {
                             name = "高光区域占比"
-                            comment = "从测光直方图亮端剔除的累计权重百分比。"
+                            comment = "计算平均亮度时略过的最亮区域权重占比。高光仍按覆盖面积参与曝光调整，数值越大影响越小。"
                         }
                     }
                     slider("SETTING_EXPOSURE_S_PERCENT", 3.0, 0.5..10.0 step 0.5) {
