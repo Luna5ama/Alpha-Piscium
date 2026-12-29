@@ -30,7 +30,7 @@ void main() {
         outputColor = texelFetch(usam_main, texelPos, 0);
 
         #ifdef SETTING_BLOOM
-        // The eight levels are averaged. Keep the former default 8/128 blend.
+        // The slider is in stops relative to a 1/16 blend. +1 gives 1/8.
         float bloomIntensity = SETTING_BLOOM_INTENSITY - 4.0;
         if (isEyeInWater == 1) {
             bloomIntensity += SETTING_BLOOM_UNDERWATER_BOOST;

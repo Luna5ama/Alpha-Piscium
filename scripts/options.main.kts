@@ -2843,7 +2843,7 @@ Lanczos2：与Catmull-Rom一样清晰，但振铃或光晕较少。性能开销�
                             bloomShapes.forEach { (id, _, zh) -> id value zh }
                         }
                     }
-                    slider("SETTING_BLOOM_INTENSITY", 0.0, -8.0..8.0 step 0.25) {
+                    slider("SETTING_BLOOM_INTENSITY", 1.0, -8.0..8.0 step 0.25) {
                         lang {
                             name = "Bloom Intensity"
                             comment =
