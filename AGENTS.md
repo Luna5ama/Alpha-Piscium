@@ -18,6 +18,8 @@ Trace the active path from its registration through the producer and consumers. 
 
 For cross-version experiments and published work, use the shared topic and Vela publication links in the [knowledge index](docs/README.md). A candidate’s acceptance record identifies its tested revision and the remaining work for this branch.
 
+Use one shared `docs` branch, `main`, across all versions and worktrees. Immediately after committing in the `docs` directory of your worktree, run `git fetch origin`, `git merge origin/main` and `git push origin HEAD:main` there, repeating the sequence if the remote advances and never force-pushing.
+
 ## Verify the claim
 
 - Use the shared `1.21.11-Vibris` instance for routine visual regression, frame capture and GPU timing. Match the pack revision, scene, preset and affected options there. Record the Iris version actually loaded. Use a separate client for an explicit version comparison or when a specific compatibility or diagnostic difference requires it. For an Iris 1.10.4 compatibility check, reuse applicable evidence and test the affected allocation or output on that version with the relevant settings. Keep routine QA brief and leave final visual acceptance to the user.
