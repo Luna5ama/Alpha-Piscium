@@ -432,7 +432,7 @@ def write_kernel_inputs(path, kernels):
 
 def select_kernel_fit(kernels, fit):
     name = fit["recipe"]["preset"]
-    if name not in kernels["presets"]:
+    if name not in BUILTIN_PRESETS.values():
         raise ValueError("Only built-in preset fits can be selected")
     if fit.get("d0_injection"):
         raise ValueError("Built-in kernels use half-resolution reconstruction")

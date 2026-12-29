@@ -1631,6 +1631,723 @@ vec3 bloom_injection(vec2 center, vec4 tile) {
 const vec3 bloom_deepestWeight = vec3(0.122641859, 0.122641859, 0.122641859);
 #endif
 
+#elif SETTING_BLOOM_SHAPE == 9 // trollface, fitted candidate
+// Bloom DPF recipe b0748da7a413a6377ba74dab65aaf78833d51ff56bdf3d49907b8dea5ee7b1ed
+vec3 bloom_filter(vec2 center, vec4 tile) {
+    vec3 value = vec3(0.0);
+#ifdef BLOOM_DOWNSAMPLE
+#if BLOOM_PASS == 1
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.490000000, 0.490000000, 0.490000000);
+    value += bloom_sample(center + vec2(0.000000000, -1.583333333), tile) * vec3(0.105000000, 0.105000000, 0.105000000);
+    value += bloom_sample(center + vec2(0.000000000, 1.583333333), tile) * vec3(0.105000000, 0.105000000, 0.105000000);
+    value += bloom_sample(center + vec2(1.583333333, 0.000000000), tile) * vec3(0.105000000, 0.105000000, 0.105000000);
+    value += bloom_sample(center + vec2(1.583333333, -1.583333333), tile) * vec3(0.022500000, 0.022500000, 0.022500000);
+    value += bloom_sample(center + vec2(1.583333333, 1.583333333), tile) * vec3(0.022500000, 0.022500000, 0.022500000);
+    value += bloom_sample(center + vec2(-1.583333333, 0.000000000), tile) * vec3(0.105000000, 0.105000000, 0.105000000);
+    value += bloom_sample(center + vec2(-1.583333333, -1.583333333), tile) * vec3(0.022500000, 0.022500000, 0.022500000);
+    value += bloom_sample(center + vec2(-1.583333333, 1.583333333), tile) * vec3(0.022500000, 0.022500000, 0.022500000);
+#elif BLOOM_PASS == 2
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.215983973, 0.215983973, 0.215983973);
+    value += bloom_sample(center + vec2(-0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(-0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+#elif BLOOM_PASS == 3
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.215983973, 0.215983973, 0.215983973);
+    value += bloom_sample(center + vec2(-0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(-0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+#elif BLOOM_PASS == 4
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.215983973, 0.215983973, 0.215983973);
+    value += bloom_sample(center + vec2(-0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(-0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+#elif BLOOM_PASS == 5
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.215983973, 0.215983973, 0.215983973);
+    value += bloom_sample(center + vec2(-0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(-0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+#elif BLOOM_PASS == 6
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.215983973, 0.215983973, 0.215983973);
+    value += bloom_sample(center + vec2(-0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(-0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+#elif BLOOM_PASS == 7
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.215983973, 0.215983973, 0.215983973);
+    value += bloom_sample(center + vec2(-0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(-0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+#elif BLOOM_PASS == 8
+    value += bloom_sample(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.215983973, 0.215983973, 0.215983973);
+    value += bloom_sample(center + vec2(-0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(-0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, -0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+    value += bloom_sample(center + vec2(0.818871032, 0.818871032), tile) * vec3(0.196004007, 0.196004007, 0.196004007);
+#endif
+#else
+#if BLOOM_PASS == 1
+    value += bloom_sample(center + vec2(0.300000000, -0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
+    value += bloom_sample(center + vec2(0.300000000, 0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
+    value += bloom_sample(center + vec2(-0.300000000, -0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
+    value += bloom_sample(center + vec2(-0.300000000, 0.300000000), tile) * vec3(0.050003492, 0.050003492, 0.050003492);
+#elif BLOOM_PASS == 2
+    value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, -1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, 1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(-0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(-0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+#elif BLOOM_PASS == 3
+    value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, -1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, 1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(-0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(-0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+#elif BLOOM_PASS == 4
+    value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, -1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, 1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(-0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(-0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+#elif BLOOM_PASS == 5
+    value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, -1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, 1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(-0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(-0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+#elif BLOOM_PASS == 6
+    value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, -1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, 1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(-0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(-0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+#elif BLOOM_PASS == 7
+    value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, -1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, 1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(-0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(-0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+#elif BLOOM_PASS == 8
+    value += bloom_sample(center + vec2(-1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(1.250000000, 0.000000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, -1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(0.000000000, 1.250000000), tile) * vec3(0.067822946, 0.067822946, 0.067822946);
+    value += bloom_sample(center + vec2(-0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(-0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, -0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+    value += bloom_sample(center + vec2(0.457436126, 0.457436126), tile) * vec3(0.182177054, 0.182177054, 0.182177054);
+#endif
+#endif
+    return value;
+}
+
+#if !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 2
+void bloom_prepareInjection() {}
+vec3 bloom_injection(vec2 center, vec4 tile) {
+    vec3 value = vec3(0.0);
+    if (all(greaterThanEqual(center + vec2(-19.034669680, -24.000000000), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(17.835621185, 24.000000000), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.250302794, -0.285943345)))).rgb * vec3(0.090061598, 0.090056128, 0.090056128);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.107125669, 1.000004864)))).rgb * vec3(0.034245771, 0.034245000, 0.034245000);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(1.075990434, 0.224478858)))).rgb * vec3(0.035824582, 0.035824122, 0.035824122);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.009269529, 0.486713911)))).rgb * vec3(0.000000000, 0.000000000, 0.000000000);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-1.866995839, 0.966520983)))).rgb * vec3(0.016458001, 0.016460629, 0.016460629);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(4.000000001, 18.999999979)))).rgb * vec3(0.015551516, 0.015551595, 0.015551595);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(11.712629993, -11.442411245)))).rgb * vec3(0.025400588, 0.025400472, 0.025400472);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(1.371904985, 5.366263661)))).rgb * vec3(0.024919261, 0.024919113, 0.024919113);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(2.000046360, -3.928528579)))).rgb * vec3(0.014579226, 0.014579074, 0.014579074);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-7.199552896, 1.999999547)))).rgb * vec3(0.016176234, 0.016176326, 0.016176326);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(3.397300691, 0.073006000)))).rgb * vec3(0.022424821, 0.022424287, 0.022424287);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(1.934218250, 20.107546496)))).rgb * vec3(0.017041907, 0.017041995, 0.017041995);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.999480924, -2.045290023)))).rgb * vec3(0.010103398, 0.010102265, 0.010102265);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-13.077160105, 12.294207022)))).rgb * vec3(0.021082025, 0.021082134, 0.021082134);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(6.105044191, 17.795506157)))).rgb * vec3(0.018031872, 0.018031970, 0.018031970);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-4.409022379, 1.975469816)))).rgb * vec3(0.024287129, 0.024286987, 0.024286987);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(5.581893408, 4.051410104)))).rgb * vec3(0.020456291, 0.020456503, 0.020456503);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(2.027330560, 12.062744426)))).rgb * vec3(0.013761539, 0.013761623, 0.013761623);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(17.835621185, -1.000000000)))).rgb * vec3(0.015006309, 0.015006389, 0.015006389);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-12.568138645, -3.396144163)))).rgb * vec3(0.027595702, 0.027595699, 0.027595699);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-4.986969670, 22.000000000)))).rgb * vec3(0.014238758, 0.014238833, 0.014238833);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-3.000000016, 10.107844782)))).rgb * vec3(0.014375143, 0.014375224, 0.014375224);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(11.323391174, 2.262489595)))).rgb * vec3(0.021412221, 0.021412246, 0.021412246);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-6.180375083, 13.003509419)))).rgb * vec3(0.015432548, 0.015432626, 0.015432626);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-10.751516274, -11.357111322)))).rgb * vec3(0.021849116, 0.021849105, 0.021849105);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(7.968920036, -24.000000000)))).rgb * vec3(0.013904822, 0.013904887, 0.013904887);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-8.981517283, 23.000000000)))).rgb * vec3(0.014173846, 0.014173924, 0.014173924);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-19.034669680, -6.991563743)))).rgb * vec3(0.014006222, 0.014006315, 0.014006315);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-13.117251849, 24.000000000)))).rgb * vec3(0.014769628, 0.014769711, 0.014769711);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(6.560009059, -13.743704366)))).rgb * vec3(0.021740625, 0.021740778, 0.021740778);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(0.950632972, -12.999996365)))).rgb * vec3(0.014463284, 0.014463362, 0.014463362);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(12.279467721, -2.475548090)))).rgb * vec3(0.025233262, 0.025233064, 0.025233064);
+    } else {
+        value += bloom_sampleRaw(center + vec2(-0.250302794, -0.285943345), tile) * vec3(0.090061598, 0.090056128, 0.090056128);
+        value += bloom_sampleRaw(center + vec2(-0.107125669, 1.000004864), tile) * vec3(0.034245771, 0.034245000, 0.034245000);
+        value += bloom_sampleRaw(center + vec2(1.075990434, 0.224478858), tile) * vec3(0.035824582, 0.035824122, 0.035824122);
+        value += bloom_sampleRaw(center + vec2(-0.009269529, 0.486713911), tile) * vec3(0.000000000, 0.000000000, 0.000000000);
+        value += bloom_sampleRaw(center + vec2(-1.866995839, 0.966520983), tile) * vec3(0.016458001, 0.016460629, 0.016460629);
+        value += bloom_sampleRaw(center + vec2(4.000000001, 18.999999979), tile) * vec3(0.015551516, 0.015551595, 0.015551595);
+        value += bloom_sampleRaw(center + vec2(11.712629993, -11.442411245), tile) * vec3(0.025400588, 0.025400472, 0.025400472);
+        value += bloom_sampleRaw(center + vec2(1.371904985, 5.366263661), tile) * vec3(0.024919261, 0.024919113, 0.024919113);
+        value += bloom_sampleRaw(center + vec2(2.000046360, -3.928528579), tile) * vec3(0.014579226, 0.014579074, 0.014579074);
+        value += bloom_sampleRaw(center + vec2(-7.199552896, 1.999999547), tile) * vec3(0.016176234, 0.016176326, 0.016176326);
+        value += bloom_sampleRaw(center + vec2(3.397300691, 0.073006000), tile) * vec3(0.022424821, 0.022424287, 0.022424287);
+        value += bloom_sampleRaw(center + vec2(1.934218250, 20.107546496), tile) * vec3(0.017041907, 0.017041995, 0.017041995);
+        value += bloom_sampleRaw(center + vec2(-0.999480924, -2.045290023), tile) * vec3(0.010103398, 0.010102265, 0.010102265);
+        value += bloom_sampleRaw(center + vec2(-13.077160105, 12.294207022), tile) * vec3(0.021082025, 0.021082134, 0.021082134);
+        value += bloom_sampleRaw(center + vec2(6.105044191, 17.795506157), tile) * vec3(0.018031872, 0.018031970, 0.018031970);
+        value += bloom_sampleRaw(center + vec2(-4.409022379, 1.975469816), tile) * vec3(0.024287129, 0.024286987, 0.024286987);
+        value += bloom_sampleRaw(center + vec2(5.581893408, 4.051410104), tile) * vec3(0.020456291, 0.020456503, 0.020456503);
+        value += bloom_sampleRaw(center + vec2(2.027330560, 12.062744426), tile) * vec3(0.013761539, 0.013761623, 0.013761623);
+        value += bloom_sampleRaw(center + vec2(17.835621185, -1.000000000), tile) * vec3(0.015006309, 0.015006389, 0.015006389);
+        value += bloom_sampleRaw(center + vec2(-12.568138645, -3.396144163), tile) * vec3(0.027595702, 0.027595699, 0.027595699);
+        value += bloom_sampleRaw(center + vec2(-4.986969670, 22.000000000), tile) * vec3(0.014238758, 0.014238833, 0.014238833);
+        value += bloom_sampleRaw(center + vec2(-3.000000016, 10.107844782), tile) * vec3(0.014375143, 0.014375224, 0.014375224);
+        value += bloom_sampleRaw(center + vec2(11.323391174, 2.262489595), tile) * vec3(0.021412221, 0.021412246, 0.021412246);
+        value += bloom_sampleRaw(center + vec2(-6.180375083, 13.003509419), tile) * vec3(0.015432548, 0.015432626, 0.015432626);
+        value += bloom_sampleRaw(center + vec2(-10.751516274, -11.357111322), tile) * vec3(0.021849116, 0.021849105, 0.021849105);
+        value += bloom_sampleRaw(center + vec2(7.968920036, -24.000000000), tile) * vec3(0.013904822, 0.013904887, 0.013904887);
+        value += bloom_sampleRaw(center + vec2(-8.981517283, 23.000000000), tile) * vec3(0.014173846, 0.014173924, 0.014173924);
+        value += bloom_sampleRaw(center + vec2(-19.034669680, -6.991563743), tile) * vec3(0.014006222, 0.014006315, 0.014006315);
+        value += bloom_sampleRaw(center + vec2(-13.117251849, 24.000000000), tile) * vec3(0.014769628, 0.014769711, 0.014769711);
+        value += bloom_sampleRaw(center + vec2(6.560009059, -13.743704366), tile) * vec3(0.021740625, 0.021740778, 0.021740778);
+        value += bloom_sampleRaw(center + vec2(0.950632972, -12.999996365), tile) * vec3(0.014463284, 0.014463362, 0.014463362);
+        value += bloom_sampleRaw(center + vec2(12.279467721, -2.475548090), tile) * vec3(0.025233262, 0.025233064, 0.025233064);
+    }
+    if (all(greaterThanEqual(center + vec2(-24.781982170, -23.717663941), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(27.946277075, 21.999999937), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-17.276829397, -21.764440693)))).rgb * vec3(0.019503276, 0.019503370, 0.019503370);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-10.285895350, 5.549300612)))).rgb * vec3(0.024936748, 0.024936139, 0.024936139);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-3.432732957, 12.525411238)))).rgb * vec3(0.023520957, 0.023521075, 0.023521075);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-20.022684977, 10.889822828)))).rgb * vec3(0.015159927, 0.015160031, 0.015160031);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(7.000000001, -9.060809159)))).rgb * vec3(0.012972774, 0.012972837, 0.012972837);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-10.474050871, -1.478170352)))).rgb * vec3(0.022050320, 0.022050338, 0.022050338);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-20.158754196, -0.719244780)))).rgb * vec3(0.018280622, 0.018280767, 0.018280767);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-22.375307775, 0.650127499)))).rgb * vec3(0.028646702, 0.028646575, 0.028646575);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-12.770935990, -11.620765388)))).rgb * vec3(0.029824341, 0.029822694, 0.029822694);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-21.877809209, -1.756792211)))).rgb * vec3(0.019000269, 0.019000353, 0.019000353);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.000000000, -8.146129190)))).rgb * vec3(0.013231217, 0.013231293, 0.013231293);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-12.805648626, -22.970671253)))).rgb * vec3(0.013531144, 0.013531228, 0.013531228);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-23.434378521, -7.561255322)))).rgb * vec3(0.022046737, 0.022046886, 0.022046886);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-3.971132448, -1.909654110)))).rgb * vec3(0.012682573, 0.012682136, 0.012682136);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(25.000000000, 2.000000000)))).rgb * vec3(0.012762172, 0.012762266, 0.012762266);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-8.648710258, 12.480076693)))).rgb * vec3(0.024171359, 0.024171415, 0.024171415);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-22.408677715, 3.338009218)))).rgb * vec3(0.026844189, 0.026843786, 0.026843786);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-3.348722447, -23.717663941)))).rgb * vec3(0.019428003, 0.019428097, 0.019428097);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.767080643, 2.532644418)))).rgb * vec3(0.024167659, 0.024167119, 0.024167119);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-24.781982170, -17.225258381)))).rgb * vec3(0.017797614, 0.017797744, 0.017797744);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.578099594, 6.216315292)))).rgb * vec3(0.023732201, 0.023732223, 0.023732223);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(6.249045581, -11.682986344)))).rgb * vec3(0.021917855, 0.021917923, 0.021917923);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(8.000000000, -12.399412407)))).rgb * vec3(0.015329729, 0.015329309, 0.015329309);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-19.661377782, -21.260523255)))).rgb * vec3(0.018541657, 0.018541554, 0.018541554);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-24.000000101, 21.999999937)))).rgb * vec3(0.012735498, 0.012735582, 0.012735582);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(13.559267888, -7.703105321)))).rgb * vec3(0.022945489, 0.022945371, 0.022945371);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(27.946277075, -9.059520750)))).rgb * vec3(0.014994559, 0.014994673, 0.014994673);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(16.000000000, 13.000000000)))).rgb * vec3(0.011939907, 0.011939990, 0.011939990);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(27.805175230, -0.932560509)))).rgb * vec3(0.014945770, 0.014945861, 0.014945861);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(8.546967869, 9.477682393)))).rgb * vec3(0.021496880, 0.021496984, 0.021496984);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-10.402247002, -23.000000000)))).rgb * vec3(0.019222586, 0.019222556, 0.019222556);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.999999991, -7.000000000)))).rgb * vec3(0.011515596, 0.011515663, 0.011515663);
+    } else {
+        value += bloom_sampleRaw(center + vec2(-17.276829397, -21.764440693), tile) * vec3(0.019503276, 0.019503370, 0.019503370);
+        value += bloom_sampleRaw(center + vec2(-10.285895350, 5.549300612), tile) * vec3(0.024936748, 0.024936139, 0.024936139);
+        value += bloom_sampleRaw(center + vec2(-3.432732957, 12.525411238), tile) * vec3(0.023520957, 0.023521075, 0.023521075);
+        value += bloom_sampleRaw(center + vec2(-20.022684977, 10.889822828), tile) * vec3(0.015159927, 0.015160031, 0.015160031);
+        value += bloom_sampleRaw(center + vec2(7.000000001, -9.060809159), tile) * vec3(0.012972774, 0.012972837, 0.012972837);
+        value += bloom_sampleRaw(center + vec2(-10.474050871, -1.478170352), tile) * vec3(0.022050320, 0.022050338, 0.022050338);
+        value += bloom_sampleRaw(center + vec2(-20.158754196, -0.719244780), tile) * vec3(0.018280622, 0.018280767, 0.018280767);
+        value += bloom_sampleRaw(center + vec2(-22.375307775, 0.650127499), tile) * vec3(0.028646702, 0.028646575, 0.028646575);
+        value += bloom_sampleRaw(center + vec2(-12.770935990, -11.620765388), tile) * vec3(0.029824341, 0.029822694, 0.029822694);
+        value += bloom_sampleRaw(center + vec2(-21.877809209, -1.756792211), tile) * vec3(0.019000269, 0.019000353, 0.019000353);
+        value += bloom_sampleRaw(center + vec2(-9.000000000, -8.146129190), tile) * vec3(0.013231217, 0.013231293, 0.013231293);
+        value += bloom_sampleRaw(center + vec2(-12.805648626, -22.970671253), tile) * vec3(0.013531144, 0.013531228, 0.013531228);
+        value += bloom_sampleRaw(center + vec2(-23.434378521, -7.561255322), tile) * vec3(0.022046737, 0.022046886, 0.022046886);
+        value += bloom_sampleRaw(center + vec2(-3.971132448, -1.909654110), tile) * vec3(0.012682573, 0.012682136, 0.012682136);
+        value += bloom_sampleRaw(center + vec2(25.000000000, 2.000000000), tile) * vec3(0.012762172, 0.012762266, 0.012762266);
+        value += bloom_sampleRaw(center + vec2(-8.648710258, 12.480076693), tile) * vec3(0.024171359, 0.024171415, 0.024171415);
+        value += bloom_sampleRaw(center + vec2(-22.408677715, 3.338009218), tile) * vec3(0.026844189, 0.026843786, 0.026843786);
+        value += bloom_sampleRaw(center + vec2(-3.348722447, -23.717663941), tile) * vec3(0.019428003, 0.019428097, 0.019428097);
+        value += bloom_sampleRaw(center + vec2(-9.767080643, 2.532644418), tile) * vec3(0.024167659, 0.024167119, 0.024167119);
+        value += bloom_sampleRaw(center + vec2(-24.781982170, -17.225258381), tile) * vec3(0.017797614, 0.017797744, 0.017797744);
+        value += bloom_sampleRaw(center + vec2(-0.578099594, 6.216315292), tile) * vec3(0.023732201, 0.023732223, 0.023732223);
+        value += bloom_sampleRaw(center + vec2(6.249045581, -11.682986344), tile) * vec3(0.021917855, 0.021917923, 0.021917923);
+        value += bloom_sampleRaw(center + vec2(8.000000000, -12.399412407), tile) * vec3(0.015329729, 0.015329309, 0.015329309);
+        value += bloom_sampleRaw(center + vec2(-19.661377782, -21.260523255), tile) * vec3(0.018541657, 0.018541554, 0.018541554);
+        value += bloom_sampleRaw(center + vec2(-24.000000101, 21.999999937), tile) * vec3(0.012735498, 0.012735582, 0.012735582);
+        value += bloom_sampleRaw(center + vec2(13.559267888, -7.703105321), tile) * vec3(0.022945489, 0.022945371, 0.022945371);
+        value += bloom_sampleRaw(center + vec2(27.946277075, -9.059520750), tile) * vec3(0.014994559, 0.014994673, 0.014994673);
+        value += bloom_sampleRaw(center + vec2(16.000000000, 13.000000000), tile) * vec3(0.011939907, 0.011939990, 0.011939990);
+        value += bloom_sampleRaw(center + vec2(27.805175230, -0.932560509), tile) * vec3(0.014945770, 0.014945861, 0.014945861);
+        value += bloom_sampleRaw(center + vec2(8.546967869, 9.477682393), tile) * vec3(0.021496880, 0.021496984, 0.021496984);
+        value += bloom_sampleRaw(center + vec2(-10.402247002, -23.000000000), tile) * vec3(0.019222586, 0.019222556, 0.019222556);
+        value += bloom_sampleRaw(center + vec2(-15.999999991, -7.000000000), tile) * vec3(0.011515596, 0.011515663, 0.011515663);
+    }
+    if (all(greaterThanEqual(center + vec2(-27.976596465, -23.200046511), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(26.365290064, 13.637004428), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(16.570727030, -8.731931995)))).rgb * vec3(0.022692337, 0.022692256, 0.022692256);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-5.771782422, 7.547750775)))).rgb * vec3(0.022081005, 0.022080557, 0.022080557);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.303684945, 9.607459486)))).rgb * vec3(0.019115889, 0.019115942, 0.019115942);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(11.999991885, 0.356105216)))).rgb * vec3(0.018114818, 0.018114793, 0.018114793);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(12.572406974, 6.325220185)))).rgb * vec3(0.022940452, 0.022940600, 0.022940600);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(24.471242381, -12.267302939)))).rgb * vec3(0.024730080, 0.024730075, 0.024730075);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-27.976596465, -11.028025630)))).rgb * vec3(0.013803277, 0.013803371, 0.013803371);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(14.509124495, 4.517886708)))).rgb * vec3(0.020110676, 0.020110777, 0.020110777);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(1.465987734, -1.873489239)))).rgb * vec3(0.020830119, 0.020831071, 0.020831071);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-14.494705667, 8.294997209)))).rgb * vec3(0.021778904, 0.021778788, 0.021778788);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-17.464595569, -11.706070090)))).rgb * vec3(0.025019881, 0.025020020, 0.025020020);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-21.308813167, -3.711853662)))).rgb * vec3(0.022793901, 0.022793852, 0.022793852);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(19.897584399, -20.105579041)))).rgb * vec3(0.014542740, 0.014542858, 0.014542858);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(6.124875354, 10.447751817)))).rgb * vec3(0.021496710, 0.021496829, 0.021496829);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(3.508505505, 4.754247076)))).rgb * vec3(0.022376700, 0.022376664, 0.022376664);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-7.549201430, -23.200046511)))).rgb * vec3(0.017931691, 0.017931794, 0.017931794);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-4.479641119, 6.382453228)))).rgb * vec3(0.016999608, 0.016999719, 0.016999719);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.970128766, 13.637004428)))).rgb * vec3(0.018597893, 0.018597986, 0.018597986);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(20.988354849, 9.014327873)))).rgb * vec3(0.012707007, 0.012707099, 0.012707099);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(18.402383443, -21.597930763)))).rgb * vec3(0.019380200, 0.019380347, 0.019380347);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(4.033474348, 3.000000032)))).rgb * vec3(0.008254467, 0.008254193, 0.008254193);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-7.650168732, -10.354764513)))).rgb * vec3(0.016284304, 0.016284372, 0.016284372);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-14.637553201, 1.695496668)))).rgb * vec3(0.017209993, 0.017210089, 0.017210089);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-23.259233752, -18.741141550)))).rgb * vec3(0.016948186, 0.016948233, 0.016948233);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-20.686368202, -8.000000000)))).rgb * vec3(0.016733190, 0.016733278, 0.016733278);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.396543747, -12.483780874)))).rgb * vec3(0.021228805, 0.021228654, 0.021228654);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(14.904380722, 0.148554930)))).rgb * vec3(0.014964360, 0.014964254, 0.014964254);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-25.000047095, -14.569770610)))).rgb * vec3(0.018303537, 0.018303610, 0.018303610);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(24.192305380, -3.550062803)))).rgb * vec3(0.019331381, 0.019331478, 0.019331478);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-8.348356081, 5.896367640)))).rgb * vec3(0.014630063, 0.014630032, 0.014630032);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(8.623076184, -7.999934520)))).rgb * vec3(0.016835963, 0.016836056, 0.016836056);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(26.365290064, -10.573673974)))).rgb * vec3(0.021475590, 0.021475699, 0.021475699);
+    } else {
+        value += bloom_sampleRaw(center + vec2(16.570727030, -8.731931995), tile) * vec3(0.022692337, 0.022692256, 0.022692256);
+        value += bloom_sampleRaw(center + vec2(-5.771782422, 7.547750775), tile) * vec3(0.022081005, 0.022080557, 0.022080557);
+        value += bloom_sampleRaw(center + vec2(-9.303684945, 9.607459486), tile) * vec3(0.019115889, 0.019115942, 0.019115942);
+        value += bloom_sampleRaw(center + vec2(11.999991885, 0.356105216), tile) * vec3(0.018114818, 0.018114793, 0.018114793);
+        value += bloom_sampleRaw(center + vec2(12.572406974, 6.325220185), tile) * vec3(0.022940452, 0.022940600, 0.022940600);
+        value += bloom_sampleRaw(center + vec2(24.471242381, -12.267302939), tile) * vec3(0.024730080, 0.024730075, 0.024730075);
+        value += bloom_sampleRaw(center + vec2(-27.976596465, -11.028025630), tile) * vec3(0.013803277, 0.013803371, 0.013803371);
+        value += bloom_sampleRaw(center + vec2(14.509124495, 4.517886708), tile) * vec3(0.020110676, 0.020110777, 0.020110777);
+        value += bloom_sampleRaw(center + vec2(1.465987734, -1.873489239), tile) * vec3(0.020830119, 0.020831071, 0.020831071);
+        value += bloom_sampleRaw(center + vec2(-14.494705667, 8.294997209), tile) * vec3(0.021778904, 0.021778788, 0.021778788);
+        value += bloom_sampleRaw(center + vec2(-17.464595569, -11.706070090), tile) * vec3(0.025019881, 0.025020020, 0.025020020);
+        value += bloom_sampleRaw(center + vec2(-21.308813167, -3.711853662), tile) * vec3(0.022793901, 0.022793852, 0.022793852);
+        value += bloom_sampleRaw(center + vec2(19.897584399, -20.105579041), tile) * vec3(0.014542740, 0.014542858, 0.014542858);
+        value += bloom_sampleRaw(center + vec2(6.124875354, 10.447751817), tile) * vec3(0.021496710, 0.021496829, 0.021496829);
+        value += bloom_sampleRaw(center + vec2(3.508505505, 4.754247076), tile) * vec3(0.022376700, 0.022376664, 0.022376664);
+        value += bloom_sampleRaw(center + vec2(-7.549201430, -23.200046511), tile) * vec3(0.017931691, 0.017931794, 0.017931794);
+        value += bloom_sampleRaw(center + vec2(-4.479641119, 6.382453228), tile) * vec3(0.016999608, 0.016999719, 0.016999719);
+        value += bloom_sampleRaw(center + vec2(-26.970128766, 13.637004428), tile) * vec3(0.018597893, 0.018597986, 0.018597986);
+        value += bloom_sampleRaw(center + vec2(20.988354849, 9.014327873), tile) * vec3(0.012707007, 0.012707099, 0.012707099);
+        value += bloom_sampleRaw(center + vec2(18.402383443, -21.597930763), tile) * vec3(0.019380200, 0.019380347, 0.019380347);
+        value += bloom_sampleRaw(center + vec2(4.033474348, 3.000000032), tile) * vec3(0.008254467, 0.008254193, 0.008254193);
+        value += bloom_sampleRaw(center + vec2(-7.650168732, -10.354764513), tile) * vec3(0.016284304, 0.016284372, 0.016284372);
+        value += bloom_sampleRaw(center + vec2(-14.637553201, 1.695496668), tile) * vec3(0.017209993, 0.017210089, 0.017210089);
+        value += bloom_sampleRaw(center + vec2(-23.259233752, -18.741141550), tile) * vec3(0.016948186, 0.016948233, 0.016948233);
+        value += bloom_sampleRaw(center + vec2(-20.686368202, -8.000000000), tile) * vec3(0.016733190, 0.016733278, 0.016733278);
+        value += bloom_sampleRaw(center + vec2(-26.396543747, -12.483780874), tile) * vec3(0.021228805, 0.021228654, 0.021228654);
+        value += bloom_sampleRaw(center + vec2(14.904380722, 0.148554930), tile) * vec3(0.014964360, 0.014964254, 0.014964254);
+        value += bloom_sampleRaw(center + vec2(-25.000047095, -14.569770610), tile) * vec3(0.018303537, 0.018303610, 0.018303610);
+        value += bloom_sampleRaw(center + vec2(24.192305380, -3.550062803), tile) * vec3(0.019331381, 0.019331478, 0.019331478);
+        value += bloom_sampleRaw(center + vec2(-8.348356081, 5.896367640), tile) * vec3(0.014630063, 0.014630032, 0.014630032);
+        value += bloom_sampleRaw(center + vec2(8.623076184, -7.999934520), tile) * vec3(0.016835963, 0.016836056, 0.016836056);
+        value += bloom_sampleRaw(center + vec2(26.365290064, -10.573673974), tile) * vec3(0.021475590, 0.021475699, 0.021475699);
+    }
+    if (all(greaterThanEqual(center + vec2(-29.092067117, -18.364681509), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(29.135229398, 24.000000000), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(22.337056849, -8.618666180)))).rgb * vec3(0.022837171, 0.022837068, 0.022837068);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-10.792830469, 13.091676055)))).rgb * vec3(0.015749146, 0.015749217, 0.015749217);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(4.600755524, -13.626010667)))).rgb * vec3(0.018823909, 0.018823974, 0.018823974);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-27.000000000, 16.344087555)))).rgb * vec3(0.015964316, 0.015964450, 0.015964450);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-11.034206792, -5.017804180)))).rgb * vec3(0.013779801, 0.013779846, 0.013779846);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(19.527782123, -4.256559640)))).rgb * vec3(0.018392192, 0.018392331, 0.018392331);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-2.851964864, 7.702243446)))).rgb * vec3(0.018303758, 0.018303754, 0.018303754);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.456002535, 6.220716238)))).rgb * vec3(0.028824824, 0.028823243, 0.028823243);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(22.000000006, -16.392110588)))).rgb * vec3(0.017645911, 0.017646010, 0.017646010);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(29.135229398, -7.259017244)))).rgb * vec3(0.018656940, 0.018656941, 0.018656941);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(19.508347258, 10.492339009)))).rgb * vec3(0.019211060, 0.019211184, 0.019211184);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(16.999999999, 0.494413141)))).rgb * vec3(0.020308772, 0.020308685, 0.020308685);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.448628408, 21.000000245)))).rgb * vec3(0.020418423, 0.020418375, 0.020418375);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-17.000000001, 9.571238453)))).rgb * vec3(0.016273744, 0.016273876, 0.016273876);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(7.535015094, 3.365589526)))).rgb * vec3(0.023597379, 0.023597473, 0.023597473);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.527570928, -9.999993847)))).rgb * vec3(0.016950450, 0.016950549, 0.016950549);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.609103839, 24.000000000)))).rgb * vec3(0.018443249, 0.018443342, 0.018443342);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-18.272603795, 4.967670111)))).rgb * vec3(0.020574648, 0.020574719, 0.020574719);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-6.565697139, 5.680306283)))).rgb * vec3(0.017580528, 0.017580635, 0.017580635);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-29.092067117, -3.642051136)))).rgb * vec3(0.020482389, 0.020482362, 0.020482362);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(4.996498687, 8.460149480)))).rgb * vec3(0.015978371, 0.015978434, 0.015978434);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(8.263683439, 16.970029016)))).rgb * vec3(0.017533488, 0.017533516, 0.017533516);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(21.000000003, -18.364681509)))).rgb * vec3(0.016260244, 0.016260332, 0.016260332);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-21.772969417, 5.501754857)))).rgb * vec3(0.022972489, 0.022971901, 0.022971901);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(9.604254240, -2.101010860)))).rgb * vec3(0.019992699, 0.019992942, 0.019992942);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-8.476961528, 0.038028277)))).rgb * vec3(0.016416462, 0.016416529, 0.016416529);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(24.000000000, 3.645926729)))).rgb * vec3(0.015583348, 0.015583437, 0.015583437);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-18.351675264, 23.992493306)))).rgb * vec3(0.017762551, 0.017762458, 0.017762458);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-4.357461308, 4.488866439)))).rgb * vec3(0.017414472, 0.017414598, 0.017414598);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.691595335, 11.368597266)))).rgb * vec3(0.016006542, 0.016006629, 0.016006629);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(14.379486521, 14.000000000)))).rgb * vec3(0.016279741, 0.016279834, 0.016279834);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(0.269635943, 12.191754720)))).rgb * vec3(0.012735424, 0.012735488, 0.012735488);
+    } else {
+        value += bloom_sampleRaw(center + vec2(22.337056849, -8.618666180), tile) * vec3(0.022837171, 0.022837068, 0.022837068);
+        value += bloom_sampleRaw(center + vec2(-10.792830469, 13.091676055), tile) * vec3(0.015749146, 0.015749217, 0.015749217);
+        value += bloom_sampleRaw(center + vec2(4.600755524, -13.626010667), tile) * vec3(0.018823909, 0.018823974, 0.018823974);
+        value += bloom_sampleRaw(center + vec2(-27.000000000, 16.344087555), tile) * vec3(0.015964316, 0.015964450, 0.015964450);
+        value += bloom_sampleRaw(center + vec2(-11.034206792, -5.017804180), tile) * vec3(0.013779801, 0.013779846, 0.013779846);
+        value += bloom_sampleRaw(center + vec2(19.527782123, -4.256559640), tile) * vec3(0.018392192, 0.018392331, 0.018392331);
+        value += bloom_sampleRaw(center + vec2(-2.851964864, 7.702243446), tile) * vec3(0.018303758, 0.018303754, 0.018303754);
+        value += bloom_sampleRaw(center + vec2(-15.456002535, 6.220716238), tile) * vec3(0.028824824, 0.028823243, 0.028823243);
+        value += bloom_sampleRaw(center + vec2(22.000000006, -16.392110588), tile) * vec3(0.017645911, 0.017646010, 0.017646010);
+        value += bloom_sampleRaw(center + vec2(29.135229398, -7.259017244), tile) * vec3(0.018656940, 0.018656941, 0.018656941);
+        value += bloom_sampleRaw(center + vec2(19.508347258, 10.492339009), tile) * vec3(0.019211060, 0.019211184, 0.019211184);
+        value += bloom_sampleRaw(center + vec2(16.999999999, 0.494413141), tile) * vec3(0.020308772, 0.020308685, 0.020308685);
+        value += bloom_sampleRaw(center + vec2(-0.448628408, 21.000000245), tile) * vec3(0.020418423, 0.020418375, 0.020418375);
+        value += bloom_sampleRaw(center + vec2(-17.000000001, 9.571238453), tile) * vec3(0.016273744, 0.016273876, 0.016273876);
+        value += bloom_sampleRaw(center + vec2(7.535015094, 3.365589526), tile) * vec3(0.023597379, 0.023597473, 0.023597473);
+        value += bloom_sampleRaw(center + vec2(-9.527570928, -9.999993847), tile) * vec3(0.016950450, 0.016950549, 0.016950549);
+        value += bloom_sampleRaw(center + vec2(-15.609103839, 24.000000000), tile) * vec3(0.018443249, 0.018443342, 0.018443342);
+        value += bloom_sampleRaw(center + vec2(-18.272603795, 4.967670111), tile) * vec3(0.020574648, 0.020574719, 0.020574719);
+        value += bloom_sampleRaw(center + vec2(-6.565697139, 5.680306283), tile) * vec3(0.017580528, 0.017580635, 0.017580635);
+        value += bloom_sampleRaw(center + vec2(-29.092067117, -3.642051136), tile) * vec3(0.020482389, 0.020482362, 0.020482362);
+        value += bloom_sampleRaw(center + vec2(4.996498687, 8.460149480), tile) * vec3(0.015978371, 0.015978434, 0.015978434);
+        value += bloom_sampleRaw(center + vec2(8.263683439, 16.970029016), tile) * vec3(0.017533488, 0.017533516, 0.017533516);
+        value += bloom_sampleRaw(center + vec2(21.000000003, -18.364681509), tile) * vec3(0.016260244, 0.016260332, 0.016260332);
+        value += bloom_sampleRaw(center + vec2(-21.772969417, 5.501754857), tile) * vec3(0.022972489, 0.022971901, 0.022971901);
+        value += bloom_sampleRaw(center + vec2(9.604254240, -2.101010860), tile) * vec3(0.019992699, 0.019992942, 0.019992942);
+        value += bloom_sampleRaw(center + vec2(-8.476961528, 0.038028277), tile) * vec3(0.016416462, 0.016416529, 0.016416529);
+        value += bloom_sampleRaw(center + vec2(24.000000000, 3.645926729), tile) * vec3(0.015583348, 0.015583437, 0.015583437);
+        value += bloom_sampleRaw(center + vec2(-18.351675264, 23.992493306), tile) * vec3(0.017762551, 0.017762458, 0.017762458);
+        value += bloom_sampleRaw(center + vec2(-4.357461308, 4.488866439), tile) * vec3(0.017414472, 0.017414598, 0.017414598);
+        value += bloom_sampleRaw(center + vec2(-26.691595335, 11.368597266), tile) * vec3(0.016006542, 0.016006629, 0.016006629);
+        value += bloom_sampleRaw(center + vec2(14.379486521, 14.000000000), tile) * vec3(0.016279741, 0.016279834, 0.016279834);
+        value += bloom_sampleRaw(center + vec2(0.269635943, 12.191754720), tile) * vec3(0.012735424, 0.012735488, 0.012735488);
+    }
+    if (all(greaterThanEqual(center + vec2(-29.173610111, -23.999964447), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(23.031935773, 21.394068212), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(23.031935773, -14.306999375)))).rgb * vec3(0.017606198, 0.017606297, 0.017606297);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.453423471, -23.936706132)))).rgb * vec3(0.020261696, 0.020261800, 0.020261800);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(18.559279679, -6.314017992)))).rgb * vec3(0.021148266, 0.021148394, 0.021148394);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-2.984013636, 21.394068212)))).rgb * vec3(0.016437042, 0.016437106, 0.016437106);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(1.623502468, -9.981213719)))).rgb * vec3(0.016881175, 0.016881171, 0.016881171);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-19.690644384, 6.518336036)))).rgb * vec3(0.020858973, 0.020859006, 0.020859006);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(10.414869063, -23.999964447)))).rgb * vec3(0.017323937, 0.017324021, 0.017324021);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-27.000000002, 18.627024556)))).rgb * vec3(0.016930410, 0.016930376, 0.016930376);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-18.453347295, 0.000000000)))).rgb * vec3(0.017641092, 0.017641196, 0.017641196);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-19.251860221, 2.200475406)))).rgb * vec3(0.015112364, 0.015112445, 0.015112445);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(23.000000000, 5.556593891)))).rgb * vec3(0.017269113, 0.017269217, 0.017269217);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-11.269430958, 7.761123634)))).rgb * vec3(0.023748123, 0.023748208, 0.023748208);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(10.453228415, 15.999999996)))).rgb * vec3(0.018082885, 0.018082974, 0.018082974);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-29.173610111, -6.517096321)))).rgb * vec3(0.022243766, 0.022243878, 0.022243878);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(2.851953216, 2.134404955)))).rgb * vec3(0.013050211, 0.013050354, 0.013050354);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-21.489001802, 9.508489444)))).rgb * vec3(0.019114258, 0.019114357, 0.019114357);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(14.455686546, -3.956889696)))).rgb * vec3(0.018773708, 0.018773794, 0.018773794);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.422403029, -5.000004789)))).rgb * vec3(0.015285973, 0.015286106, 0.015286106);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.475076328, -9.506402686)))).rgb * vec3(0.015856626, 0.015856621, 0.015856621);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(5.437752884, -23.742481246)))).rgb * vec3(0.021494498, 0.021494359, 0.021494359);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-22.206908923, 7.391527925)))).rgb * vec3(0.017552087, 0.017552138, 0.017552138);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-8.509803752, 7.636771037)))).rgb * vec3(0.023619753, 0.023619916, 0.023619916);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-17.553039050, -6.000000000)))).rgb * vec3(0.016373119, 0.016373198, 0.016373198);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-27.992755783, -1.495218229)))).rgb * vec3(0.018578160, 0.018578231, 0.018578231);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-12.307482908, 1.999985022)))).rgb * vec3(0.017540778, 0.017540866, 0.017540866);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-12.738480558, 5.869559550)))).rgb * vec3(0.021717985, 0.021717695, 0.021717695);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(16.544485981, -23.000000000)))).rgb * vec3(0.016683394, 0.016683513, 0.016683513);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-16.444891855, 11.840594907)))).rgb * vec3(0.021332728, 0.021332869, 0.021332869);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(19.000000000, -2.305572344)))).rgb * vec3(0.015025872, 0.015025961, 0.015025961);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(19.522820691, -9.581114807)))).rgb * vec3(0.020470915, 0.020470982, 0.020470982);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(4.311248507, 6.627574936)))).rgb * vec3(0.014847091, 0.014847151, 0.014847151);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-29.112339091, -9.355123402)))).rgb * vec3(0.019101112, 0.019101126, 0.019101126);
+    } else {
+        value += bloom_sampleRaw(center + vec2(23.031935773, -14.306999375), tile) * vec3(0.017606198, 0.017606297, 0.017606297);
+        value += bloom_sampleRaw(center + vec2(-0.453423471, -23.936706132), tile) * vec3(0.020261696, 0.020261800, 0.020261800);
+        value += bloom_sampleRaw(center + vec2(18.559279679, -6.314017992), tile) * vec3(0.021148266, 0.021148394, 0.021148394);
+        value += bloom_sampleRaw(center + vec2(-2.984013636, 21.394068212), tile) * vec3(0.016437042, 0.016437106, 0.016437106);
+        value += bloom_sampleRaw(center + vec2(1.623502468, -9.981213719), tile) * vec3(0.016881175, 0.016881171, 0.016881171);
+        value += bloom_sampleRaw(center + vec2(-19.690644384, 6.518336036), tile) * vec3(0.020858973, 0.020859006, 0.020859006);
+        value += bloom_sampleRaw(center + vec2(10.414869063, -23.999964447), tile) * vec3(0.017323937, 0.017324021, 0.017324021);
+        value += bloom_sampleRaw(center + vec2(-27.000000002, 18.627024556), tile) * vec3(0.016930410, 0.016930376, 0.016930376);
+        value += bloom_sampleRaw(center + vec2(-18.453347295, 0.000000000), tile) * vec3(0.017641092, 0.017641196, 0.017641196);
+        value += bloom_sampleRaw(center + vec2(-19.251860221, 2.200475406), tile) * vec3(0.015112364, 0.015112445, 0.015112445);
+        value += bloom_sampleRaw(center + vec2(23.000000000, 5.556593891), tile) * vec3(0.017269113, 0.017269217, 0.017269217);
+        value += bloom_sampleRaw(center + vec2(-11.269430958, 7.761123634), tile) * vec3(0.023748123, 0.023748208, 0.023748208);
+        value += bloom_sampleRaw(center + vec2(10.453228415, 15.999999996), tile) * vec3(0.018082885, 0.018082974, 0.018082974);
+        value += bloom_sampleRaw(center + vec2(-29.173610111, -6.517096321), tile) * vec3(0.022243766, 0.022243878, 0.022243878);
+        value += bloom_sampleRaw(center + vec2(2.851953216, 2.134404955), tile) * vec3(0.013050211, 0.013050354, 0.013050354);
+        value += bloom_sampleRaw(center + vec2(-21.489001802, 9.508489444), tile) * vec3(0.019114258, 0.019114357, 0.019114357);
+        value += bloom_sampleRaw(center + vec2(14.455686546, -3.956889696), tile) * vec3(0.018773708, 0.018773794, 0.018773794);
+        value += bloom_sampleRaw(center + vec2(-0.422403029, -5.000004789), tile) * vec3(0.015285973, 0.015286106, 0.015286106);
+        value += bloom_sampleRaw(center + vec2(-0.475076328, -9.506402686), tile) * vec3(0.015856626, 0.015856621, 0.015856621);
+        value += bloom_sampleRaw(center + vec2(5.437752884, -23.742481246), tile) * vec3(0.021494498, 0.021494359, 0.021494359);
+        value += bloom_sampleRaw(center + vec2(-22.206908923, 7.391527925), tile) * vec3(0.017552087, 0.017552138, 0.017552138);
+        value += bloom_sampleRaw(center + vec2(-8.509803752, 7.636771037), tile) * vec3(0.023619753, 0.023619916, 0.023619916);
+        value += bloom_sampleRaw(center + vec2(-17.553039050, -6.000000000), tile) * vec3(0.016373119, 0.016373198, 0.016373198);
+        value += bloom_sampleRaw(center + vec2(-27.992755783, -1.495218229), tile) * vec3(0.018578160, 0.018578231, 0.018578231);
+        value += bloom_sampleRaw(center + vec2(-12.307482908, 1.999985022), tile) * vec3(0.017540778, 0.017540866, 0.017540866);
+        value += bloom_sampleRaw(center + vec2(-12.738480558, 5.869559550), tile) * vec3(0.021717985, 0.021717695, 0.021717695);
+        value += bloom_sampleRaw(center + vec2(16.544485981, -23.000000000), tile) * vec3(0.016683394, 0.016683513, 0.016683513);
+        value += bloom_sampleRaw(center + vec2(-16.444891855, 11.840594907), tile) * vec3(0.021332728, 0.021332869, 0.021332869);
+        value += bloom_sampleRaw(center + vec2(19.000000000, -2.305572344), tile) * vec3(0.015025872, 0.015025961, 0.015025961);
+        value += bloom_sampleRaw(center + vec2(19.522820691, -9.581114807), tile) * vec3(0.020470915, 0.020470982, 0.020470982);
+        value += bloom_sampleRaw(center + vec2(4.311248507, 6.627574936), tile) * vec3(0.014847091, 0.014847151, 0.014847151);
+        value += bloom_sampleRaw(center + vec2(-29.112339091, -9.355123402), tile) * vec3(0.019101112, 0.019101126, 0.019101126);
+    }
+    if (all(greaterThanEqual(center + vec2(-26.995064949, -23.822573671), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(26.538313104, 23.699500188), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(2.502696479, -23.822573671)))).rgb * vec3(0.021412812, 0.021412894, 0.021412894);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(9.544593010, -13.313139579)))).rgb * vec3(0.024624174, 0.024624183, 0.024624183);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.000000009, 12.999999999)))).rgb * vec3(0.008294911, 0.008294980, 0.008294980);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(10.569522755, 7.999994374)))).rgb * vec3(0.018214111, 0.018214216, 0.018214216);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(9.489495158, -11.051157483)))).rgb * vec3(0.014194807, 0.014194852, 0.014194852);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(12.632083485, -23.544306581)))).rgb * vec3(0.014936942, 0.014937020, 0.014937020);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(7.473642935, -0.999999993)))).rgb * vec3(0.015033739, 0.015033708, 0.015033708);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(9.312117580, 2.672909342)))).rgb * vec3(0.020662633, 0.020662677, 0.020662677);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(24.057812589, -6.490476818)))).rgb * vec3(0.020677165, 0.020677147, 0.020677147);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-16.471304925, 1.108079346)))).rgb * vec3(0.016394119, 0.016394220, 0.016394220);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(17.590237296, 12.000000178)))).rgb * vec3(0.017576400, 0.017576494, 0.017576494);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-11.005002640, 23.413211253)))).rgb * vec3(0.015294531, 0.015294605, 0.015294605);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(16.000000016, 2.673921188)))).rgb * vec3(0.015975691, 0.015975766, 0.015975766);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-22.472852132, 23.017972173)))).rgb * vec3(0.015395930, 0.015396000, 0.015396000);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-21.528223245, -19.999999863)))).rgb * vec3(0.016671108, 0.016671184, 0.016671184);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-2.468614272, -3.000007512)))).rgb * vec3(0.015994911, 0.015995029, 0.015995029);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-20.599979247, 23.699500188)))).rgb * vec3(0.014431818, 0.014431905, 0.014431905);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.995064949, 0.733102900)))).rgb * vec3(0.019633076, 0.019633021, 0.019633021);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.887063111, -11.488566518)))).rgb * vec3(0.020782756, 0.020782781, 0.020782781);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(3.660543207, -10.999999171)))).rgb * vec3(0.017756192, 0.017756072, 0.017756072);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(4.005496466, 11.443368372)))).rgb * vec3(0.015173018, 0.015173103, 0.015173103);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(26.538313104, 0.744555633)))).rgb * vec3(0.019696238, 0.019696382, 0.019696382);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-6.999936856, -1.000000123)))).rgb * vec3(0.007739537, 0.007739559, 0.007739559);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(12.494435698, 14.999999986)))).rgb * vec3(0.016814571, 0.016814673, 0.016814673);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(5.491455773, -0.916672618)))).rgb * vec3(0.016669121, 0.016669132, 0.016669132);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(16.528667330, -4.999999853)))).rgb * vec3(0.016503317, 0.016503415, 0.016503415);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(0.999874201, -4.988502479)))).rgb * vec3(0.007143560, 0.007143527, 0.007143527);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(13.499021965, 1.470623539)))).rgb * vec3(0.013371208, 0.013371271, 0.013371271);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-17.528523139, 7.426460581)))).rgb * vec3(0.027455713, 0.027455379, 0.027455379);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.561718645, 4.066358311)))).rgb * vec3(0.016803884, 0.016803851, 0.016803851);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-25.701513961, 20.588204688)))).rgb * vec3(0.020256065, 0.020256126, 0.020256126);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(14.671537858, -23.710808755)))).rgb * vec3(0.013988061, 0.013988145, 0.013988145);
+    } else {
+        value += bloom_sampleRaw(center + vec2(2.502696479, -23.822573671), tile) * vec3(0.021412812, 0.021412894, 0.021412894);
+        value += bloom_sampleRaw(center + vec2(9.544593010, -13.313139579), tile) * vec3(0.024624174, 0.024624183, 0.024624183);
+        value += bloom_sampleRaw(center + vec2(-15.000000009, 12.999999999), tile) * vec3(0.008294911, 0.008294980, 0.008294980);
+        value += bloom_sampleRaw(center + vec2(10.569522755, 7.999994374), tile) * vec3(0.018214111, 0.018214216, 0.018214216);
+        value += bloom_sampleRaw(center + vec2(9.489495158, -11.051157483), tile) * vec3(0.014194807, 0.014194852, 0.014194852);
+        value += bloom_sampleRaw(center + vec2(12.632083485, -23.544306581), tile) * vec3(0.014936942, 0.014937020, 0.014937020);
+        value += bloom_sampleRaw(center + vec2(7.473642935, -0.999999993), tile) * vec3(0.015033739, 0.015033708, 0.015033708);
+        value += bloom_sampleRaw(center + vec2(9.312117580, 2.672909342), tile) * vec3(0.020662633, 0.020662677, 0.020662677);
+        value += bloom_sampleRaw(center + vec2(24.057812589, -6.490476818), tile) * vec3(0.020677165, 0.020677147, 0.020677147);
+        value += bloom_sampleRaw(center + vec2(-16.471304925, 1.108079346), tile) * vec3(0.016394119, 0.016394220, 0.016394220);
+        value += bloom_sampleRaw(center + vec2(17.590237296, 12.000000178), tile) * vec3(0.017576400, 0.017576494, 0.017576494);
+        value += bloom_sampleRaw(center + vec2(-11.005002640, 23.413211253), tile) * vec3(0.015294531, 0.015294605, 0.015294605);
+        value += bloom_sampleRaw(center + vec2(16.000000016, 2.673921188), tile) * vec3(0.015975691, 0.015975766, 0.015975766);
+        value += bloom_sampleRaw(center + vec2(-22.472852132, 23.017972173), tile) * vec3(0.015395930, 0.015396000, 0.015396000);
+        value += bloom_sampleRaw(center + vec2(-21.528223245, -19.999999863), tile) * vec3(0.016671108, 0.016671184, 0.016671184);
+        value += bloom_sampleRaw(center + vec2(-2.468614272, -3.000007512), tile) * vec3(0.015994911, 0.015995029, 0.015995029);
+        value += bloom_sampleRaw(center + vec2(-20.599979247, 23.699500188), tile) * vec3(0.014431818, 0.014431905, 0.014431905);
+        value += bloom_sampleRaw(center + vec2(-26.995064949, 0.733102900), tile) * vec3(0.019633076, 0.019633021, 0.019633021);
+        value += bloom_sampleRaw(center + vec2(-0.887063111, -11.488566518), tile) * vec3(0.020782756, 0.020782781, 0.020782781);
+        value += bloom_sampleRaw(center + vec2(3.660543207, -10.999999171), tile) * vec3(0.017756192, 0.017756072, 0.017756072);
+        value += bloom_sampleRaw(center + vec2(4.005496466, 11.443368372), tile) * vec3(0.015173018, 0.015173103, 0.015173103);
+        value += bloom_sampleRaw(center + vec2(26.538313104, 0.744555633), tile) * vec3(0.019696238, 0.019696382, 0.019696382);
+        value += bloom_sampleRaw(center + vec2(-6.999936856, -1.000000123), tile) * vec3(0.007739537, 0.007739559, 0.007739559);
+        value += bloom_sampleRaw(center + vec2(12.494435698, 14.999999986), tile) * vec3(0.016814571, 0.016814673, 0.016814673);
+        value += bloom_sampleRaw(center + vec2(5.491455773, -0.916672618), tile) * vec3(0.016669121, 0.016669132, 0.016669132);
+        value += bloom_sampleRaw(center + vec2(16.528667330, -4.999999853), tile) * vec3(0.016503317, 0.016503415, 0.016503415);
+        value += bloom_sampleRaw(center + vec2(0.999874201, -4.988502479), tile) * vec3(0.007143560, 0.007143527, 0.007143527);
+        value += bloom_sampleRaw(center + vec2(13.499021965, 1.470623539), tile) * vec3(0.013371208, 0.013371271, 0.013371271);
+        value += bloom_sampleRaw(center + vec2(-17.528523139, 7.426460581), tile) * vec3(0.027455713, 0.027455379, 0.027455379);
+        value += bloom_sampleRaw(center + vec2(-26.561718645, 4.066358311), tile) * vec3(0.016803884, 0.016803851, 0.016803851);
+        value += bloom_sampleRaw(center + vec2(-25.701513961, 20.588204688), tile) * vec3(0.020256065, 0.020256126, 0.020256126);
+        value += bloom_sampleRaw(center + vec2(14.671537858, -23.710808755), tile) * vec3(0.013988061, 0.013988145, 0.013988145);
+    }
+    if (all(greaterThanEqual(center + vec2(-26.591563021, -23.784834252), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(29.130305895, 22.461071332), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(10.675153432, -7.092623080)))).rgb * vec3(0.016523188, 0.016523272, 0.016523272);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.267060670, -11.196696112)))).rgb * vec3(0.018012854, 0.018012943, 0.018012943);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(22.000000000, 7.484798979)))).rgb * vec3(0.015662316, 0.015662414, 0.015662414);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.580907403, 8.967409053)))).rgb * vec3(0.014681412, 0.014681491, 0.014681491);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-6.992183553, 22.461071332)))).rgb * vec3(0.015203759, 0.015203825, 0.015203825);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-20.000000001, 8.419604082)))).rgb * vec3(0.013732478, 0.013732541, 0.013732541);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(15.000000000, -10.911191267)))).rgb * vec3(0.008079592, 0.008079661, 0.008079661);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(11.999999998, 4.273471230)))).rgb * vec3(0.013485972, 0.013486039, 0.013486039);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(28.999999978, -2.531970385)))).rgb * vec3(0.015935671, 0.015935755, 0.015935755);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(0.000000003, -18.000000008)))).rgb * vec3(0.007502114, 0.007502171, 0.007502171);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.879712262, 3.733193490)))).rgb * vec3(0.019437695, 0.019437791, 0.019437791);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-18.526230784, 12.000000122)))).rgb * vec3(0.013690440, 0.013690526, 0.013690526);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(21.469607182, -3.999947375)))).rgb * vec3(0.014857456, 0.014857552, 0.014857552);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-2.490024424, 5.768412716)))).rgb * vec3(0.017216206, 0.017216332, 0.017216332);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-20.152065101, 4.197525554)))).rgb * vec3(0.017202634, 0.017202565, 0.017202565);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(29.130305895, -4.653726234)))).rgb * vec3(0.015898291, 0.015898381, 0.015898381);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-14.583031172, -22.287019815)))).rgb * vec3(0.019540136, 0.019540221, 0.019540221);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-13.133383549, 7.665312369)))).rgb * vec3(0.012268097, 0.012268033, 0.012268033);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(2.640250144, -14.000141502)))).rgb * vec3(0.014456573, 0.014456656, 0.014456656);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-1.380823029, 12.863337747)))).rgb * vec3(0.011885662, 0.011885736, 0.011885736);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-5.551667842, -23.784834252)))).rgb * vec3(0.013656691, 0.013656775, 0.013656775);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.354945907, -6.063707315)))).rgb * vec3(0.015434237, 0.015434366, 0.015434366);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.348476834, -12.999999860)))).rgb * vec3(0.012815010, 0.012815087, 0.012815087);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-2.872607989, 17.036945751)))).rgb * vec3(0.006999217, 0.006999276, 0.006999276);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(2.324195246, 15.860360381)))).rgb * vec3(0.007619077, 0.007619144, 0.007619144);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.000000000, -8.626597747)))).rgb * vec3(0.007977047, 0.007977085, 0.007977085);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(8.916756248, -18.000000000)))).rgb * vec3(0.006484037, 0.006484093, 0.006484093);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-26.591563021, 6.512115997)))).rgb * vec3(0.019055404, 0.019055487, 0.019055487);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-13.556264330, 10.280013548)))).rgb * vec3(0.012645991, 0.012646091, 0.012646091);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(23.479387265, -1.701477260)))).rgb * vec3(0.011161479, 0.011161566, 0.011161566);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(14.362578629, -16.205894286)))).rgb * vec3(0.007411047, 0.007411068, 0.007411068);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.465770952, 16.499733341)))).rgb * vec3(0.009770485, 0.009770536, 0.009770536);
+    } else {
+        value += bloom_sampleRaw(center + vec2(10.675153432, -7.092623080), tile) * vec3(0.016523188, 0.016523272, 0.016523272);
+        value += bloom_sampleRaw(center + vec2(-15.267060670, -11.196696112), tile) * vec3(0.018012854, 0.018012943, 0.018012943);
+        value += bloom_sampleRaw(center + vec2(22.000000000, 7.484798979), tile) * vec3(0.015662316, 0.015662414, 0.015662414);
+        value += bloom_sampleRaw(center + vec2(-26.580907403, 8.967409053), tile) * vec3(0.014681412, 0.014681491, 0.014681491);
+        value += bloom_sampleRaw(center + vec2(-6.992183553, 22.461071332), tile) * vec3(0.015203759, 0.015203825, 0.015203825);
+        value += bloom_sampleRaw(center + vec2(-20.000000001, 8.419604082), tile) * vec3(0.013732478, 0.013732541, 0.013732541);
+        value += bloom_sampleRaw(center + vec2(15.000000000, -10.911191267), tile) * vec3(0.008079592, 0.008079661, 0.008079661);
+        value += bloom_sampleRaw(center + vec2(11.999999998, 4.273471230), tile) * vec3(0.013485972, 0.013486039, 0.013486039);
+        value += bloom_sampleRaw(center + vec2(28.999999978, -2.531970385), tile) * vec3(0.015935671, 0.015935755, 0.015935755);
+        value += bloom_sampleRaw(center + vec2(0.000000003, -18.000000008), tile) * vec3(0.007502114, 0.007502171, 0.007502171);
+        value += bloom_sampleRaw(center + vec2(-15.879712262, 3.733193490), tile) * vec3(0.019437695, 0.019437791, 0.019437791);
+        value += bloom_sampleRaw(center + vec2(-18.526230784, 12.000000122), tile) * vec3(0.013690440, 0.013690526, 0.013690526);
+        value += bloom_sampleRaw(center + vec2(21.469607182, -3.999947375), tile) * vec3(0.014857456, 0.014857552, 0.014857552);
+        value += bloom_sampleRaw(center + vec2(-2.490024424, 5.768412716), tile) * vec3(0.017216206, 0.017216332, 0.017216332);
+        value += bloom_sampleRaw(center + vec2(-20.152065101, 4.197525554), tile) * vec3(0.017202634, 0.017202565, 0.017202565);
+        value += bloom_sampleRaw(center + vec2(29.130305895, -4.653726234), tile) * vec3(0.015898291, 0.015898381, 0.015898381);
+        value += bloom_sampleRaw(center + vec2(-14.583031172, -22.287019815), tile) * vec3(0.019540136, 0.019540221, 0.019540221);
+        value += bloom_sampleRaw(center + vec2(-13.133383549, 7.665312369), tile) * vec3(0.012268097, 0.012268033, 0.012268033);
+        value += bloom_sampleRaw(center + vec2(2.640250144, -14.000141502), tile) * vec3(0.014456573, 0.014456656, 0.014456656);
+        value += bloom_sampleRaw(center + vec2(-1.380823029, 12.863337747), tile) * vec3(0.011885662, 0.011885736, 0.011885736);
+        value += bloom_sampleRaw(center + vec2(-5.551667842, -23.784834252), tile) * vec3(0.013656691, 0.013656775, 0.013656775);
+        value += bloom_sampleRaw(center + vec2(-9.354945907, -6.063707315), tile) * vec3(0.015434237, 0.015434366, 0.015434366);
+        value += bloom_sampleRaw(center + vec2(-15.348476834, -12.999999860), tile) * vec3(0.012815010, 0.012815087, 0.012815087);
+        value += bloom_sampleRaw(center + vec2(-2.872607989, 17.036945751), tile) * vec3(0.006999217, 0.006999276, 0.006999276);
+        value += bloom_sampleRaw(center + vec2(2.324195246, 15.860360381), tile) * vec3(0.007619077, 0.007619144, 0.007619144);
+        value += bloom_sampleRaw(center + vec2(-26.000000000, -8.626597747), tile) * vec3(0.007977047, 0.007977085, 0.007977085);
+        value += bloom_sampleRaw(center + vec2(8.916756248, -18.000000000), tile) * vec3(0.006484037, 0.006484093, 0.006484093);
+        value += bloom_sampleRaw(center + vec2(-26.591563021, 6.512115997), tile) * vec3(0.019055404, 0.019055487, 0.019055487);
+        value += bloom_sampleRaw(center + vec2(-13.556264330, 10.280013548), tile) * vec3(0.012645991, 0.012646091, 0.012646091);
+        value += bloom_sampleRaw(center + vec2(23.479387265, -1.701477260), tile) * vec3(0.011161479, 0.011161566, 0.011161566);
+        value += bloom_sampleRaw(center + vec2(14.362578629, -16.205894286), tile) * vec3(0.007411047, 0.007411068, 0.007411068);
+        value += bloom_sampleRaw(center + vec2(-0.465770952, 16.499733341), tile) * vec3(0.009770485, 0.009770536, 0.009770536);
+    }
+    if (all(greaterThanEqual(center + vec2(-25.788877004, -21.000000000), vec2(0.5))) &&
+        all(lessThanEqual(center + vec2(21.271491710, 18.956056378), tile.zw - 0.5))) {
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(11.415375692, -19.780242773)))).rgb * vec3(0.007211810, 0.007211829, 0.007211829);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(21.271491710, -11.924563620)))).rgb * vec3(0.006841061, 0.006841125, 0.006841125);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-21.000000000, -11.000000000)))).rgb * vec3(0.005305272, 0.005305318, 0.005305318);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(9.086238931, -21.000000000)))).rgb * vec3(0.005539359, 0.005539407, 0.005539407);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.754587643, -2.078641313)))).rgb * vec3(0.006026757, 0.006026812, 0.006026812);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-16.776451238, -17.169850986)))).rgb * vec3(0.006691152, 0.006691176, 0.006691176);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-18.411898022, 15.766869982)))).rgb * vec3(0.007149084, 0.007149104, 0.007149104);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-25.788877004, -3.600030673)))).rgb * vec3(0.006954588, 0.006954618, 0.006954618);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(4.971775492, -4.030114001)))).rgb * vec3(0.004605490, 0.004605497, 0.004605497);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(11.523228749, -16.492522220)))).rgb * vec3(0.009468987, 0.009469048, 0.009469048);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-1.000001709, -16.000000053)))).rgb * vec3(0.004610276, 0.004610312, 0.004610312);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(5.583630093, 14.594975927)))).rgb * vec3(0.008776621, 0.008776667, 0.008776667);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(6.999999722, -4.003435544)))).rgb * vec3(0.004126586, 0.004126600, 0.004126600);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(15.000000000, 10.999993864)))).rgb * vec3(0.004559653, 0.004559692, 0.004559692);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(8.234269207, 13.481721785)))).rgb * vec3(0.007885928, 0.007885986, 0.007885986);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-20.106543715, 18.000000000)))).rgb * vec3(0.004940954, 0.004941000, 0.004941000);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(10.379786571, 12.457389358)))).rgb * vec3(0.007351829, 0.007351879, 0.007351879);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-5.803889818, 16.381850423)))).rgb * vec3(0.005772499, 0.005772527, 0.005772527);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.949097622, -18.050477373)))).rgb * vec3(0.004710459, 0.004710472, 0.004710472);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.000000047, 16.564009477)))).rgb * vec3(0.005877495, 0.005877530, 0.005877530);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-9.000000000, -14.996457434)))).rgb * vec3(0.004252519, 0.004252555, 0.004252555);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(3.269884778, -19.878219790)))).rgb * vec3(0.005267884, 0.005267935, 0.005267935);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-3.481481046, -19.999999996)))).rgb * vec3(0.005866481, 0.005866513, 0.005866513);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-15.270475528, 18.257792861)))).rgb * vec3(0.004670509, 0.004670514, 0.004670514);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(6.331927447, -19.409143651)))).rgb * vec3(0.008841457, 0.008841498, 0.008841498);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-22.505755975, 16.453591726)))).rgb * vec3(0.008283988, 0.008284052, 0.008284052);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-13.429282066, -18.438854593)))).rgb * vec3(0.007672774, 0.007672803, 0.007672803);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-11.101365606, 18.956056378)))).rgb * vec3(0.004338317, 0.004338359, 0.004338359);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(12.542006564, 11.539769065)))).rgb * vec3(0.007311552, 0.007311605, 0.007311605);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-0.990346827, -20.999996291)))).rgb * vec3(0.003761333, 0.003761369, 0.003761369);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-12.091723530, 16.517596472)))).rgb * vec3(0.005313461, 0.005313500, 0.005313500);
+        value += transient_bloomRaw_sample(BloomInteriorTexel(tile.xy + (center + vec2(-1.414645872, 3.883934289)))).rgb * vec3(0.003112898, 0.003112955, 0.003112955);
+    } else {
+        value += bloom_sampleRaw(center + vec2(11.415375692, -19.780242773), tile) * vec3(0.007211810, 0.007211829, 0.007211829);
+        value += bloom_sampleRaw(center + vec2(21.271491710, -11.924563620), tile) * vec3(0.006841061, 0.006841125, 0.006841125);
+        value += bloom_sampleRaw(center + vec2(-21.000000000, -11.000000000), tile) * vec3(0.005305272, 0.005305318, 0.005305318);
+        value += bloom_sampleRaw(center + vec2(9.086238931, -21.000000000), tile) * vec3(0.005539359, 0.005539407, 0.005539407);
+        value += bloom_sampleRaw(center + vec2(-15.754587643, -2.078641313), tile) * vec3(0.006026757, 0.006026812, 0.006026812);
+        value += bloom_sampleRaw(center + vec2(-16.776451238, -17.169850986), tile) * vec3(0.006691152, 0.006691176, 0.006691176);
+        value += bloom_sampleRaw(center + vec2(-18.411898022, 15.766869982), tile) * vec3(0.007149084, 0.007149104, 0.007149104);
+        value += bloom_sampleRaw(center + vec2(-25.788877004, -3.600030673), tile) * vec3(0.006954588, 0.006954618, 0.006954618);
+        value += bloom_sampleRaw(center + vec2(4.971775492, -4.030114001), tile) * vec3(0.004605490, 0.004605497, 0.004605497);
+        value += bloom_sampleRaw(center + vec2(11.523228749, -16.492522220), tile) * vec3(0.009468987, 0.009469048, 0.009469048);
+        value += bloom_sampleRaw(center + vec2(-1.000001709, -16.000000053), tile) * vec3(0.004610276, 0.004610312, 0.004610312);
+        value += bloom_sampleRaw(center + vec2(5.583630093, 14.594975927), tile) * vec3(0.008776621, 0.008776667, 0.008776667);
+        value += bloom_sampleRaw(center + vec2(6.999999722, -4.003435544), tile) * vec3(0.004126586, 0.004126600, 0.004126600);
+        value += bloom_sampleRaw(center + vec2(15.000000000, 10.999993864), tile) * vec3(0.004559653, 0.004559692, 0.004559692);
+        value += bloom_sampleRaw(center + vec2(8.234269207, 13.481721785), tile) * vec3(0.007885928, 0.007885986, 0.007885986);
+        value += bloom_sampleRaw(center + vec2(-20.106543715, 18.000000000), tile) * vec3(0.004940954, 0.004941000, 0.004941000);
+        value += bloom_sampleRaw(center + vec2(10.379786571, 12.457389358), tile) * vec3(0.007351829, 0.007351879, 0.007351879);
+        value += bloom_sampleRaw(center + vec2(-5.803889818, 16.381850423), tile) * vec3(0.005772499, 0.005772527, 0.005772527);
+        value += bloom_sampleRaw(center + vec2(-9.949097622, -18.050477373), tile) * vec3(0.004710459, 0.004710472, 0.004710472);
+        value += bloom_sampleRaw(center + vec2(-9.000000047, 16.564009477), tile) * vec3(0.005877495, 0.005877530, 0.005877530);
+        value += bloom_sampleRaw(center + vec2(-9.000000000, -14.996457434), tile) * vec3(0.004252519, 0.004252555, 0.004252555);
+        value += bloom_sampleRaw(center + vec2(3.269884778, -19.878219790), tile) * vec3(0.005267884, 0.005267935, 0.005267935);
+        value += bloom_sampleRaw(center + vec2(-3.481481046, -19.999999996), tile) * vec3(0.005866481, 0.005866513, 0.005866513);
+        value += bloom_sampleRaw(center + vec2(-15.270475528, 18.257792861), tile) * vec3(0.004670509, 0.004670514, 0.004670514);
+        value += bloom_sampleRaw(center + vec2(6.331927447, -19.409143651), tile) * vec3(0.008841457, 0.008841498, 0.008841498);
+        value += bloom_sampleRaw(center + vec2(-22.505755975, 16.453591726), tile) * vec3(0.008283988, 0.008284052, 0.008284052);
+        value += bloom_sampleRaw(center + vec2(-13.429282066, -18.438854593), tile) * vec3(0.007672774, 0.007672803, 0.007672803);
+        value += bloom_sampleRaw(center + vec2(-11.101365606, 18.956056378), tile) * vec3(0.004338317, 0.004338359, 0.004338359);
+        value += bloom_sampleRaw(center + vec2(12.542006564, 11.539769065), tile) * vec3(0.007311552, 0.007311605, 0.007311605);
+        value += bloom_sampleRaw(center + vec2(-0.990346827, -20.999996291), tile) * vec3(0.003761333, 0.003761369, 0.003761369);
+        value += bloom_sampleRaw(center + vec2(-12.091723530, 16.517596472), tile) * vec3(0.005313461, 0.005313500, 0.005313500);
+        value += bloom_sampleRaw(center + vec2(-1.414645872, 3.883934289), tile) * vec3(0.003112898, 0.003112955, 0.003112955);
+    }
+    return value;
+}
+#elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 3
+void bloom_prepareInjection() {}
+vec3 bloom_injection(vec2 center, vec4 tile) {
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.103059672, 0.103059861, 0.103059861);
+}
+#elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 4
+void bloom_prepareInjection() {}
+vec3 bloom_injection(vec2 center, vec4 tile) {
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.087609177, 0.087610127, 0.087610127);
+}
+#elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 5
+void bloom_prepareInjection() {}
+vec3 bloom_injection(vec2 center, vec4 tile) {
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.124889272, 0.124890604, 0.124890604);
+}
+#elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 6
+void bloom_prepareInjection() {}
+vec3 bloom_injection(vec2 center, vec4 tile) {
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.093199710, 0.093200698, 0.093200698);
+}
+#elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 7
+void bloom_prepareInjection() {}
+vec3 bloom_injection(vec2 center, vec4 tile) {
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.130759723, 0.130751206, 0.130751206);
+}
+#elif !defined(BLOOM_DOWNSAMPLE) && BLOOM_PASS == 8
+void bloom_prepareInjection() {}
+vec3 bloom_injection(vec2 center, vec4 tile) {
+    return bloom_sampleRaw(center + vec2(0.000000000, 0.000000000), tile) * vec3(0.127374656, 0.127374698, 0.127374698);
+}
+#endif
+#ifdef BLOOM_FIRST_UPSAMPLE
+const vec3 bloom_deepestWeight = vec3(0.123340133, 0.123344541, 0.123344541);
+#endif
+
 #else // standard
 // Bloom DPF recipe f39980f47e927f18f8f749e9eeb10e27ce10e38c5588e6ed52e8b3a3d88e7dd1
 vec3 bloom_filter(vec2 center, vec4 tile) {

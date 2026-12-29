@@ -533,6 +533,7 @@ value.SETTING_BLOOM_SHAPE.2=横向光带
 value.SETTING_BLOOM_SHAPE.4=六芒星
 value.SETTING_BLOOM_SHAPE.11=细彩星芒
 value.SETTING_BLOOM_SHAPE.8=数字 67
+value.SETTING_BLOOM_SHAPE.9=巨魔脸
 value.SETTING_BLOOM_SHAPE.10=自定义
 option.SETTING_BLOOM_INTENSITY=泛光强度
 option.SETTING_BLOOM_INTENSITY.comment=泛光发光效果的亮度。数值越高，发光越强烈、越戏剧化。

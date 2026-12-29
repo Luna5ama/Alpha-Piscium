@@ -138,7 +138,7 @@ class KernelTests(unittest.TestCase):
         self.assertEqual(PRESET_NAMES, metadata)
         self.assertEqual(
             {key for key, item in metadata.items() if item["editor_only"]},
-            {"camera-ten", "cinema-star", "trollface"},
+            {"camera-ten", "cinema-star"},
         )
         ids = [int(row[0]) for row in shapes]
         self.assertEqual(set(ids), set(BUILTIN_PRESETS) | {10})
@@ -272,7 +272,7 @@ class KernelTests(unittest.TestCase):
     def test_generated_files_and_custom_preservation(self):
         selected = json.loads(KERNEL_INPUTS.read_bytes())
         self.assertEqual(set(selected["presets"]), set(BUILTIN_PRESETS.values()))
-        self.assertEqual(set(BUILTIN_PRESETS), {0, 2, 4, 8, 11})
+        self.assertEqual(set(BUILTIN_PRESETS), {0, 2, 4, 8, 9, 11})
         for key, entry in selected["presets"].items():
             self.assertEqual(entry["recipe_sha256"], Recipe(key).digest())
         with tempfile.TemporaryDirectory() as folder:

@@ -549,6 +549,7 @@ value.SETTING_BLOOM_SHAPE.2=Horizontal Streak
 value.SETTING_BLOOM_SHAPE.4=Six-Point Star
 value.SETTING_BLOOM_SHAPE.11=Fine Rainbow Star
 value.SETTING_BLOOM_SHAPE.8=Number 67
+value.SETTING_BLOOM_SHAPE.9=Trollface
 value.SETTING_BLOOM_SHAPE.10=Custom
 option.SETTING_BLOOM_INTENSITY=Bloom Intensity
 option.SETTING_BLOOM_INTENSITY.comment=How bright the bloom glow effect is. Higher values create more intense, dramatic glowing.
