@@ -31,12 +31,9 @@ float skConeInverse(float x) {
     return fma(p - float(lo), b - a, a);
 }
 mat3 skAnchorToXYZ() {
-    // HDR extends the 100-nit BT.709 anchor before allocating display gamut.
-    #if defined(HDR_MOD_INSTALLED) && defined(HDR_ENABLED)
+    // Both setup passes and the Look share a 100-nit BT.709 anchor.
+    // Only the later HDR extension uses the selected display primaries.
     return rec709ToXYZ();
-    #else
-    return targetGamutToXYZ();
-    #endif
 }
 vec3 skTargetRGB(float t, vec2 ab) {
     float j = t * skJWhite;
