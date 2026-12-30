@@ -2,6 +2,18 @@
 
 Start with the [project knowledge index](docs/README.md) for the question you are answering. Check which branch implements the behavior and where the decision was tested. Follow the [shader guide](shaders/AGENTS.md) for rendering and the [scripts guide](scripts/AGENTS.md) for registration, generation and packaging.
 
+## Research existing knowledge
+
+Before developing a new algorithm, mathematical model or substantial approximation, find out what is already known. Routine engineering and small changes need only the usual topic lookup.
+
+- Search the shared docs `main` for prior decisions, experiments, rejected approaches and known limitations. The `docs` checkout in a worktree is pinned and can be far behind, so run `git -C docs fetch origin main`, then `git -C docs grep -in "<term>" FETCH_HEAD`.
+- Search the local Graphics Library at `G:/Graphics` for relevant literature, including mathematically equivalent formulations under different terminology. From that directory, run `python search.py "<terms>" --json`. Its `AGENTS.md` covers the other queries.
+- Compare promising approaches against existing work. Identify shared assumptions, differences, limitations and opportunities for improvement.
+- Record the relevant references and the reasons for adopting, adapting or rejecting them in the owning topic.
+- When handing research to another session or subagent, name this section in the prompt and pass on the references and rejected approaches found so far. Older branches may lack this section.
+
+Independent derivation is encouraged and can run alongside the search. Complete the prior-art review before committing to a major research direction.
+
 ## Change the owner
 
 Trace the active path from its registration through the producer and consumers. Update the maintained source and its callers together. Extract a shared abstraction when two real uses need it. Remove replaced paths and unused options. Keep a compatibility path only for a required caller. Put derivable constraints in the existing code or generator and validate external inputs where they enter. Use the [topic record](docs/repository-structure.md) for the reason behind a choice, counterexamples and the conditions under which it holds.
