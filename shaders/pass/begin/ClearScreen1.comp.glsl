@@ -3,6 +3,12 @@
 layout(local_size_x = 16, local_size_y = 16) in;
 const vec2 workGroupsRender = vec2(1.0, 1.0);
 
+#if MC_VERSION >= 260400
+// Iris clears these targets, see Configs.glsl.
+void main() {
+}
+#else
+
 /*const*/
 #define CLEAR_IMAGE1 uimg_gbufferSolidData1
 #define CLEAR_IMAGE2 uimg_gbufferSolidData2
@@ -25,3 +31,4 @@ layout(rgba8) uniform writeonly image2D CLEAR_IMAGE5;
 /*const*/
 
 #include "/techniques/Clear.comp.glsl"
+#endif
