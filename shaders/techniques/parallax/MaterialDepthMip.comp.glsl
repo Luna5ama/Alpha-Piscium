@@ -12,7 +12,7 @@ void main() {
     ivec2 baseSize = textureSize(usam_blocksNormal, 0);
     ivec2 outputSize = parallax_mipPackedSize(baseSize, MATERIAL_DEPTH_MIP_LEVEL);
     ivec2 outputTexel = ivec2(gl_GlobalInvocationID.xy);
-#if MATERIAL_DEPTH_MIP_LEVEL == 0
+#if MATERIAL_DEPTH_MIP_LEVEL == 1
     if (all(equal(gl_GlobalInvocationID.xy, uvec2(0)))) {
         for (int level = 0; level < 15; level++) {
             global_parallaxMipPackedData[level] = ivec4(
@@ -26,12 +26,8 @@ void main() {
         return;
     }
 
-    float maxDepth;
-#if MATERIAL_DEPTH_MIP_LEVEL == 0
-    maxDepth = texelFetch(usam_blocksNormal, outputTexel, 0).a;
-#else
     ivec2 sourceSize = parallax_mipPackedSize(baseSize, MATERIAL_DEPTH_MIP_LEVEL - 1);
-    maxDepth = 0.0;
+    float maxDepth = 0.0;
 #if SETTING_PARALLAX_MODE == 4
 #if MATERIAL_DEPTH_MIP_LEVEL == 1
     for (int y = -2; y <= 3; y++) {
@@ -53,11 +49,14 @@ void main() {
         for (int x = 0; x < 2; x++) {
 #endif
             ivec2 sourceTexel = clamp(outputTexel * 2 + ivec2(x, y), ivec2(0), sourceSize - 1);
+            #if MATERIAL_DEPTH_MIP_LEVEL == 1
+            maxDepth = max(maxDepth, texelFetch(usam_blocksNormal, sourceTexel, 0).a);
+            #else
             ivec2 sourceStoreTexel = parallax_mipPackedOffset(baseSize, MATERIAL_DEPTH_MIP_LEVEL - 1) + sourceTexel;
             maxDepth = max(maxDepth, imageLoad(uimg_materialDepthMip, sourceStoreTexel).r);
+            #endif
         }
     }
-#endif
 
     ivec2 storeTexel = parallax_mipPackedOffset(baseSize, MATERIAL_DEPTH_MIP_LEVEL) + outputTexel;
     if (all(lessThan(storeTexel, imageSize(uimg_materialDepthMip)))) {

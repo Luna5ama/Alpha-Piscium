@@ -6,8 +6,15 @@
 uniform sampler2D usam_blocksNormal;
 uniform sampler2D usam_materialDepthMip;
 
-float _parallax_materialDepthMaxAlpha(ivec2 atlasTexel, ivec4 mipData) {
+float _parallax_packedMaxAlpha(ivec2 atlasTexel, ivec4 mipData) {
     return texelFetch(usam_materialDepthMip, mipData.zw + atlasTexel, 0).r;
+}
+
+float _parallax_materialDepthMaxAlpha(ivec2 atlasTexel, ivec4 mipData) {
+    if (mipData.z < 0) {
+        return texelFetch(usam_blocksNormal, atlasTexel, 0).a;
+    }
+    return _parallax_packedMaxAlpha(atlasTexel, mipData);
 }
 
 #if SETTING_PARALLAX_MODE != 0
@@ -24,6 +31,9 @@ float _parallax_wrappedMaterialDepth(ivec2 cell, ivec2 cellMin, ivec2 cellMax, i
 
 #if SETTING_PARALLAX_MODE > 1
 vec4 _parallax_gatherMaterialDepthAlpha(ivec2 cell, ivec4 mipData, vec2 packedTexelRcp) {
+    if (mipData.z < 0) {
+        return textureGather(usam_blocksNormal, (vec2(cell) + 1.0) / vec2(mipData.xy), 3).wzxy;
+    }
     vec2 texCoord = (vec2(mipData.zw + cell) + 1.0) * packedTexelRcp;
     return textureGather(usam_materialDepthMip, texCoord).wzxy;
 }
@@ -214,7 +224,7 @@ float _parallax_bSplineLineDerivative(mat2x4 coefficients, float position) {
 #endif
 
 bool parallax_traceParallax(
-    vec2 atlasTexCoord,
+    vec2 spriteTexel,
     vec4 spriteBounds,
     vec2 rayDeltaTexels,
     int minLevel,
@@ -236,9 +246,16 @@ bool parallax_traceParallax(
     vec2 packedTexelRcp = 1.0 / vec2(textureSize(usam_materialDepthMip, 0));
     #endif
     #endif
-    vec2 rayStart = clamp(atlasTexCoord * atlasSize, spriteMin + texelEpsilon, spriteMax - texelEpsilon);
+    // Stay in sprite-local texels for traversal. Adding a 16K atlas
+    // origin to a float position can erase the bias at a cell boundary.
+    ivec2 baseTexel = ivec2(spriteMin);
+    vec2 inset = spriteMin - vec2(baseTexel);
+    vec2 rayStart = clamp(spriteTexel, vec2(texelEpsilon), spriteExtent - texelEpsilon);
     vec2 rayStep = sign(rayDeltaTexels);
     bvec2 activeAxis = notEqual(rayDeltaTexels, vec2(0.0));
+    // A stationary axis on a texel boundary must choose the same cell on
+    // both sides of a model seam despite interpolation roundoff.
+    rayStart = mix(min(rayStart + texelEpsilon, spriteExtent - texelEpsilon), rayStart, activeAxis);
     vec2 rayBias = mix(vec2(0.0), rayStep * texelEpsilon, activeAxis);
     vec2 rayDeltaRcp = rayStep / max(abs(rayDeltaTexels), vec2(1e-20));
 
@@ -250,7 +267,9 @@ bool parallax_traceParallax(
     startLevel = max(startLevel - 1, 0);
     #endif
     minLevel = clamp(minLevel, 0, startLevel);
-    int level = startLevel;
+    // Start within a 16-texel cell when possible. A long ray can still
+    // climb the full hierarchy as it crosses empty regions.
+    int level = min(startLevel, max(minLevel, 4));
     float t = 0.0;
     #if SETTING_PARALLAX_MODE == 1
     float entryT = 0.0;
@@ -259,13 +278,14 @@ bool parallax_traceParallax(
 
     for (int iteration = 0; iteration < SETTING_PARALLAX_MAX_ITERATIONS && t <= rayMaxT; iteration++) {
         vec2 rawPosition = rayStart + rayDeltaTexels * t;
-        vec2 samplePosition = spriteMin + mod(rawPosition + rayBias - spriteMin, spriteExtent);
+        vec2 samplePosition = inset + mod(rawPosition + rayBias, spriteExtent);
         int cellScaleI = 1 << level;
         float cellScale = float(cellScaleI);
-        ivec2 cell = ivec2(samplePosition / cellScale);
+        ivec2 cell = (baseTexel + ivec2(samplePosition)) >> level;
         ivec4 mipData = global_parallaxMipPackedData[level];
-        vec2 cellMin = max(vec2(cell * cellScaleI), spriteMin);
-        vec2 cellMax = min(vec2((cell + 1) * cellScaleI), spriteMax);
+        vec2 relativeOrigin = vec2(cell * cellScaleI - baseTexel);
+        vec2 cellMin = max(relativeOrigin, inset);
+        vec2 cellMax = min(relativeOrigin + cellScale, spriteExtent + inset);
 
         vec2 cellExit = mix(cellMin, cellMax, greaterThan(rayStep, vec2(0.0)));
         vec2 tExitXY = mix(vec2(rayMaxT), t + (cellExit - samplePosition + rayStep * texelEpsilon) * rayDeltaRcp, activeAxis);
@@ -284,7 +304,7 @@ bool parallax_traceParallax(
             #else
             ivec2 leafCellMin = spriteTexelMin >> level;
             ivec2 leafCellMax = (spriteTexelMax + cellScaleI - 1) >> level;
-            vec2 localPosition = (samplePosition - rayBias) / cellScale - vec2(cell);
+            vec2 localPosition = (samplePosition - rayBias - relativeOrigin) / cellScale;
             float segmentLength = max(tExit - t, 0.0);
             vec2 segmentDelta = rayDeltaTexels * segmentLength / cellScale;
             #if SETTING_PARALLAX_MODE == 4
@@ -544,24 +564,24 @@ bool parallax_traceParallax(
             #endif
             #endif
             if (leafHit) {
-                vec2 hitTexel = spriteMin + mod(rayStart + rayDeltaTexels * hitT + rayStep * texelEpsilon - spriteMin, spriteExtent);
-                hitTexCoord = hitTexel / atlasSize;
+                vec2 hitTexel = spriteMin + mod(rayStart + rayDeltaTexels * hitT + rayStep * texelEpsilon, spriteExtent);
+                hitTexCoord = min(hitTexel, spriteMax - texelEpsilon) / atlasSize;
                 return true;
             }
         } else {
             #if SETTING_PARALLAX_MODE == 1
-            float surfaceDepth = 1.0 - _parallax_materialDepthMaxAlpha(cell, mipData);
+            float surfaceDepth = 1.0 - _parallax_packedMaxAlpha(cell, mipData);
             #else
             #if SETTING_PARALLAX_MODE == 4
             ivec2 mipCellMin = spriteTexelMin >> level;
             ivec2 mipCellMax = (spriteTexelMax + cellScaleI - 1) >> level;
             bool interiorCell = all(greaterThan(cell, mipCellMin))
                 && all(lessThan(cell + ivec2(1), mipCellMax));
-            float maxSurfaceAlpha = interiorCell ? _parallax_materialDepthMaxAlpha(cell, mipData) : 1.0;
+            float maxSurfaceAlpha = interiorCell ? _parallax_packedMaxAlpha(cell, mipData) : 1.0;
             #else
             ivec2 mipCellMax = (spriteTexelMax + cellScaleI - 1) >> level;
             bool interiorCell = all(lessThan(cell + ivec2(1), mipCellMax));
-            float maxSurfaceAlpha = interiorCell ? _parallax_materialDepthMaxAlpha(cell, mipData) : 1.0;
+            float maxSurfaceAlpha = interiorCell ? _parallax_packedMaxAlpha(cell, mipData) : 1.0;
             #endif
             float surfaceDepth = 1.0 - maxSurfaceAlpha;
             #endif
@@ -581,17 +601,24 @@ bool parallax_traceParallax(
         #if SETTING_PARALLAX_MODE == 1
         entryT = tExit;
         entryNormal = vec2(0.0);
-        if (activeAxis.x && tExitXY.x <= tExitXY.y) {
+        // Break corner ties consistently across separately interpolated quads.
+        if (activeAxis.x && tExitXY.x <= tExitXY.y + tEpsilon) {
             entryNormal.x = -rayStep.x;
         } else if (activeAxis.y) {
             entryNormal.y = -rayStep.y;
         }
         #endif
         t = nextT;
-        level = min(startLevel, level + 1);
+        // Crossing between siblings would immediately descend through
+        // the same parent again. Spend the step on the new cell instead.
+        bvec2 upperHalf = notEqual(cell & 1, ivec2(0));
+        bvec2 parentExit = equal(upperHalf, greaterThan(rayStep, vec2(0.0)));
+        bvec2 crossed = lessThanEqual(tExitXY, vec2(tExit + tEpsilon));
+        bool ascend = any(mix(bvec2(false), parentExit, crossed));
+        level = min(startLevel, level + int(ascend));
     }
 
-    hitTexCoord = atlasTexCoord;
+    hitTexCoord = (spriteMin + spriteTexel) / atlasSize;
     hitT = 0.0;
     hitSurfaceNormal = vec3(0.0, 0.0, 1.0);
     return false;
